@@ -6,6 +6,7 @@ from typing import Any
 from app.schemas.motion_production import MotionReview
 from app.schemas.motion_review_wire import (
     CompactMotionReview,
+    DesignMotionReview,
     EvolutionMotionReview,
     LinkedMotionReview,
     LocalizedMotionReview,
@@ -105,6 +106,8 @@ def review_contract() -> dict[str, Any]:
 
 
 def review_wire_model(context: dict[str, Any]) -> type[CompactMotionReview]:
+    if context.get("design_system_contract"):
+        return DesignMotionReview
     if staging_enabled(context):
         return StagedMotionReview
     if context.get("evolution") is not None:
@@ -178,6 +181,8 @@ def decode_review(request: MotionModelRequest, raw: str) -> MotionReview:
     for group in ("criteria", "creative_checks", "temporal_checks"):
         for check in data[group]:
             check["evidence"] = expand(check["evidence"])
+    for check in data.get("design_checks", []):
+        check["evidence"] = expand(check["evidence"])
     for check in data.get("baseline_checks", []):
         check["evidence"] = expand(check["evidence"])
     data["preference_evidence"] = expand(data["preference_evidence"])
@@ -200,17 +205,44 @@ def validate_review(request: MotionModelRequest, review: MotionReview) -> None:
             )
         except AuthError as exc:
             raise MotionReviewError(exc.code) from None
+    from app.services.motion_gallery import validate_gallery_plan
+
+    if review.verdict == "adequate" and request.composition is not None:
+        try:
+            validate_gallery_plan(request.composition, request.context)
+        except AuthError as exc:
+            raise MotionReviewError(exc.code) from None
+    from app.services.motion_design_review import validate_design_review
+
+    try:
+        validate_design_review(request, review)
+    except AuthError as exc:
+        raise MotionReviewError(exc.code) from None
     compact = compact_review_enabled(request.context)
     if staging_enabled(request.context):
         for issue in review.issues:
-            if issue.repair_kind is None or (issue.actionable and issue.repair_kind != "implementation"):
+            if issue.repair_kind is None or (
+                issue.actionable
+                and issue.repair_kind != "implementation"
+                and not (
+                    request.context.get("direction_loop_contract") and issue.repair_kind in {"direction", "material"}
+                )
+            ):
                 raise MotionReviewError("MOTION_REPAIR_KIND_INVALID")
         if any(i.repair_kind in {"direction", "material"} and i.severity != "minor" for i in review.issues):
-            if review.verdict != "reject":
+            if review.verdict != "reject" and not (
+                request.context.get("direction_loop_contract") and review.verdict == "needs_revision"
+            ):
                 raise MotionReviewError("MOTION_PLAN_REVISION_REQUIRED")
     if correction_enabled(request.context):
         for issue in review.issues:
-            if issue.actionable and issue.severity != "minor":
+            if (
+                issue.actionable
+                and issue.severity != "minor"
+                and not (
+                    request.context.get("direction_loop_contract") and issue.repair_kind in {"direction", "material"}
+                )
+            ):
                 if request.composition is None:
                     raise MotionReviewError("MOTION_CORRECTION_COMPOSITION_REQUIRED")
                 try:

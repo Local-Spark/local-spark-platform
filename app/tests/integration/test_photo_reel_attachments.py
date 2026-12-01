@@ -90,7 +90,9 @@ async def test_shared_photo_snapshot_uses_material_evidence_and_origin_approval(
     requests = LabMotionRequests(settings, database, run, administrative=origin == "lab")
 
     async def factual_capture(self, session, tenant, business, request, **kwargs):
-        return {"source": None, **capture_motion_guidance(request)}
+        from app.tests.unit.test_motion_gallery import context as gallery_context
+
+        return {"source": None, "kit": gallery_context()["kit"], **capture_motion_guidance(request)}
 
     # Real shared request assembler + restricted attachment SQL; no provider or storage IO.
     monkeypatch.setattr(MotionContext, "capture", factual_capture)
@@ -150,7 +152,7 @@ async def test_shared_photo_snapshot_uses_material_evidence_and_origin_approval(
         )
     body = MotionRequest.model_validate(snapshot["request"])
     assert not body.review_checkpoints
-    assert not body.storyboard
+    assert body.storyboard is (origin == "lab")
     assert body.automatic_plan
     if video:
         from app.services.motion_generation import VIDEO_CAPABILITY_GENERATION_CONTRACT, staged_generation_enabled
@@ -163,12 +165,19 @@ async def test_shared_photo_snapshot_uses_material_evidence_and_origin_approval(
         assert snapshot["quality_contract"] == QUALITY_CONTRACT
         assert snapshot["staging_contract"] == STAGING_CONTRACT
         assert snapshot["repertoire"]["id"] == "business-video-reel-v7"
-        assert snapshot["skill"]["id"] == "instagram-reel-video-v24"
+        assert snapshot["skill"]["id"] == "instagram-reel-video-v26"
         assert staged_generation_enabled(snapshot)
+        from app.services.motion_gallery import capture_brief, validate_brief
+
+        assert validate_brief(snapshot)["run_id"] == str(run)
         assert capture_motion_guidance(body, previous=snapshot) == {
-            key: value for key, value in snapshot.items() if key != "source"
+            key: value
+            for key, value in snapshot.items()
+            if key == "correction_contract" or key not in {"source", "kit", *capture_brief(snapshot, str(run), "now")}
         }
     else:
+        assert "creative_brief" not in snapshot
+        assert "design_system_contract" not in snapshot
         assert "video_scene_visibility_contract" not in snapshot
         assert body.preparation.evidence[0].asset_id == f"assets/photo-{photo}.png"
         assert snapshot["photo_readability_contract"]["version"] == "motion-photo-readability-v1"
@@ -178,7 +187,7 @@ async def test_shared_photo_snapshot_uses_material_evidence_and_origin_approval(
         assert snapshot["photo_intent_contract"]["version"] == "motion-photo-intent-v10"
         assert snapshot["skill"]["id"] == "instagram-reel-photo-v23"
         assert snapshot["repertoire"]["id"] == "business-reel-v13"
-        assert "makePhotoReelMotion" in snapshot["repertoire"]["examples"][-1]["content"]
+        assert any("makePhotoReelMotion" in example["content"] for example in snapshot["repertoire"]["examples"])
         assert snapshot["staging_contract"]["version"] == "motion-staging-photo-v2"
         assert snapshot["photo_motion"]["music_policy"] == "elevenlabs-music-v1"
         assert snapshot["sound_library"]["id"] == "public-cc0-v1"

@@ -45,7 +45,7 @@ from app.services.motion_staging import PHOTO_STAGING_CONTRACT, STAGING_CONTRACT
 from app.services.motion_styles import html_style_card, list_motion_styles
 from app.services.motion_temporal import POLICY_V3, POLICY_V4, POLICY_V5
 from app.services.motion_video_edit import capture_video_edit
-from app.services.motion_video_reel import VIDEO_REEL_CONTRACT_V4, video_reel_rules
+from app.services.motion_video_reel import VIDEO_REEL_CONTRACT_V5, video_reel_rules
 from app.services.motion_video_scene_visibility import capture_scene_visibility
 from app.services.motion_visual_direction import supplied_direction
 from app.services.reference_generation_context import ReferenceGenerationSnapshot, capture_generation_context
@@ -265,7 +265,7 @@ def capture_motion_guidance(
             photo_rules += " " + PHOTO_VISUAL_RULES
         creative = {**cast(dict[str, Any], creative), "media_visibility_policy": photo_rules}
     video_contract = (
-        {"video_reel_contract": dict(VIDEO_REEL_CONTRACT_V4)}
+        {"video_reel_contract": dict(VIDEO_REEL_CONTRACT_V5)}
         if previous is None and request.source_asset_id is not None and html_contract
         else {"video_reel_contract": previous["video_reel_contract"]}
         if previous is not None and "video_reel_contract" in previous

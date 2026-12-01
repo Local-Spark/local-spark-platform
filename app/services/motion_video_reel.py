@@ -37,6 +37,8 @@ VIDEO_REEL_CONTRACT = {
 }
 
 
+PANEL_CONTRAST_SHA = "0a34e98b201eb159ff4f134df3491a5870ef00c36156ace74aecc113e5f80ee7"
+
 VIDEO_REEL_CONTRACT_V2 = {
     "version": "motion-video-reel-v2",
     "dom_guard_sha256": "fbd4676a00dd35b20f212d6ef3b04bcd08d0065ad60e0e77d0e036c45c0558f7",
@@ -58,11 +60,40 @@ VIDEO_REEL_CONTRACT_V4 = {
     "rules": RULES_V5,
 }
 
-def video_reel_rules(context: dict[str, Any]) -> str:
+
+EDITORIAL_TYPE_RULES = (
+    "Escolha no kit a família, o peso, o tamanho e a cor segundo fundo, função e direção da cena. "
+    "Componha títulos e convites em frases; dê aos créditos uma hierarquia secundária. "
+    "Prefira espaço livre e pai transparente. Sobre movimento, confira legibilidade no tempo; "
+    "quando preciso use contorno discreto de contraste ou superfície local da paleta. "
+    "Reserve placas de alto contraste para necessidade de leitura ou direção explícita. "
+    "Evite caixas independentes por palavra."
+)
+VIDEO_REEL_CONTRACT_V5_INITIAL = {
+    **VIDEO_REEL_CONTRACT_V4,
+    "version": "motion-video-reel-v5",
+    "dom_guard_sha256": "22b7c3de7933130475dd5e28b89774e11a37a1896b62114949b195b379546149",
+    "rules": RULES_V5.replace("motion-video-reel-v4", "motion-video-reel-v5") + " " + EDITORIAL_TYPE_RULES,
+}
+
+
+VIDEO_REEL_CONTRACT_V5 = {
+    **VIDEO_REEL_CONTRACT_V5_INITIAL,
+    "dom_guard_sha256": "baf6689852fbb0738b67ff37ea5d9785453382fcaab9eca3407b76adac10e7fd",
+}
+
+
+def video_reel_contract(context):
     contract = context.get("video_reel_contract")
+    # This patch changes only the tolerance for checking a settled text plate.
+    return VIDEO_REEL_CONTRACT_V5 if contract == VIDEO_REEL_CONTRACT_V5_INITIAL else contract
+
+
+def video_reel_rules(context: dict[str, Any]) -> str:
+    contract = video_reel_contract(context)
     if contract is None:
         return ""
-    if contract in (VIDEO_REEL_CONTRACT_V2, VIDEO_REEL_CONTRACT_V3, VIDEO_REEL_CONTRACT_V4):
+    if contract in (VIDEO_REEL_CONTRACT_V2, VIDEO_REEL_CONTRACT_V3, VIDEO_REEL_CONTRACT_V4, VIDEO_REEL_CONTRACT_V5):
         if not enabled(context):
             raise AuthError("MOTION_VIDEO_CONTRACT_CHANGED", 409)
         return " " + str(contract["rules"])
@@ -166,14 +197,21 @@ def validate_video_reel(
 def guarded_video_scene_init(composition: HTMLMotionComposition, context: dict[str, Any], original: str) -> str:
     if not video_reel_rules(context):
         return original
-    contract = context.get("video_reel_contract")
-    current = contract in (VIDEO_REEL_CONTRACT_V2, VIDEO_REEL_CONTRACT_V3, VIDEO_REEL_CONTRACT_V4)
-    handoff = contract == VIDEO_REEL_CONTRACT_V4
+    contract = video_reel_contract(context)
+    current = contract in (
+        VIDEO_REEL_CONTRACT_V2,
+        VIDEO_REEL_CONTRACT_V3,
+        VIDEO_REEL_CONTRACT_V4,
+        VIDEO_REEL_CONTRACT_V5,
+    )
+    handoff = contract in (VIDEO_REEL_CONTRACT_V4, VIDEO_REEL_CONTRACT_V5)
     unlocked = contract == VIDEO_REEL_CONTRACT_V3
     active = contract if current else VIDEO_REEL_CONTRACT
     assert isinstance(active, dict)
     guard_name = (
-        "video-reel-v4.js"
+        "video-reel-v5.js"
+        if contract == VIDEO_REEL_CONTRACT_V5
+        else "video-reel-v4.js"
         if handoff
         else "video-reel-v3.js"
         if unlocked
@@ -196,5 +234,44 @@ def guarded_video_scene_init(composition: HTMLMotionComposition, context: dict[s
         if hashlib.sha256(runtime).hexdigest() != active["runtime_sha256"]:
             raise AuthError("MOTION_VIDEO_GUARD_CHANGED", 409)
         original += "\n;(" + runtime.decode() + ")(" + json.dumps(payload, ensure_ascii=True) + ");"
+    if contract == VIDEO_REEL_CONTRACT_V4 and (context.get("creative_brief") or {}).get("motion_reference"):
+        helper = GUARD_PATH.with_name("text-panel-contrast.js").read_bytes()
+        if hashlib.sha256(helper).hexdigest() != PANEL_CONTRAST_SHA:
+            raise AuthError("MOTION_VIDEO_GUARD_CHANGED", 409)
+        source = source.replace(b"  const original = window.seek;", helper + b"\n  const original = window.seek;")
+        source = source.replace(
+            b"bg.length!==4||bg.slice(0,3).some(v=>v!==0)||bg[3]<.75||bg[3]>.8",
+            b"(!(bg[3]===0&&readablePanel(el,scene))&&(bg.length!==4||bg.slice(0,3).some(v=>v!==0)||bg[3]<.75||bg[3]>.8))",
+        )
     guarded = original + "\n;(" + source.decode() + ")(" + json.dumps(payload, ensure_ascii=True) + ");"
     return guarded if current else guarded_video_edit_init(composition, context, guarded)
+
+
+def render_scene_init(composition: HTMLMotionComposition, context: dict[str, Any]) -> str:
+    """Install video layer owners after the generated scene has registered its seek."""
+    from app.services.motion_approved_insert import insert_scene_init
+    from app.services.motion_person_mask import person_mask_scene_init
+    from app.services.motion_photo_hard import guarded_photo_scene_init
+    from app.services.motion_progression import progression_scene_init
+    from app.services.motion_video_continuity import maybe_normalize_video_scene_init
+    from app.services.motion_video_scene_visibility import scoped_video_scene_init
+
+    original = guarded_photo_scene_init(composition, context)
+    video = bool(video_reel_rules(context))
+    scoped = scoped_video_scene_init(composition, context, "" if video else original, include_progression=not video)
+    guards = person_mask_scene_init(composition, context, guarded_video_scene_init(composition, context, scoped))
+    if not video:
+        return guards
+    assert composition.motion_plan is not None
+    original = maybe_normalize_video_scene_init(original, composition.motion_plan.model_dump(mode="json"), context)
+    # page.evaluate awaits this promise under the renderer's existing deadline.
+    # Some scenes register seek immediately, others wait for fonts and media.
+    return (
+        ";(async function(){\n"
+        + progression_scene_init(composition, context, original, await_scene=True)
+        + "\n"
+        + guards
+        + insert_scene_init(context)
+        + "\nObject.defineProperty(window, 'seek', {value: window.seek, writable: false, configurable: false});"
+        "\n})();"
+    )

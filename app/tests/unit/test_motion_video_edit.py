@@ -57,7 +57,7 @@ def test_canonical_plan_admission_and_execution_identity():
 def test_new_capture_and_old_replay_are_separate():
     new = capture_motion_guidance(natural_body(repertoire_id=None))
     assert new["video_edit_contract"] == EDIT_CONTRACT_V5
-    assert new["skill"]["id"] == "instagram-reel-video-v24"
+    assert new["skill"]["id"] == "instagram-reel-video-v26"
     assert new["repertoire"]["id"] == "business-video-reel-v7"
     assert "Sem EDL" not in new["executor_contract"]["integration_policy"]
     assert new["video_edit_contract"]["music"]["status"] == "supported"

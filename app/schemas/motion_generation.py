@@ -5,6 +5,8 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 
 from app.schemas.motion_audiovisual import MotionAudiovisualDesign
+from app.schemas.motion_editorial import EditorialBeat, SceneRecord
+from app.schemas.motion_gallery import CreativeEnvelope
 from app.schemas.motion_plan import (
     Description,
     Identifier,
@@ -56,6 +58,7 @@ class CompactMotionElement(MotionModel):
 
 
 class CompactMotionScene(MotionModel):
+    scene_record: SceneRecord | None = Field(default=None, exclude_if=lambda value: value is None)
     id: Identifier
     start_ms: Moment
     end_ms: Moment
@@ -69,6 +72,13 @@ class CompactMotionScene(MotionModel):
 
 
 class CompactMotionPlan(MotionModel):
+    creative_direction: CreativeEnvelope | None = Field(default=None, exclude_if=lambda value: value is None)
+    creative_brief_sha256: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda value: value is None
+    )
+    edit_plan: tuple[EditorialBeat, ...] | None = Field(
+        default=None, max_length=12, exclude_if=lambda value: value is None
+    )
     version: Literal["motion-plan-v1"]
     identity_source: Literal["business_kit"]
     duration_ms: int = Field(strict=True, gt=0, le=60000)

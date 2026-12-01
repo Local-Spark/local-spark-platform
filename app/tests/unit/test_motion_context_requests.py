@@ -28,6 +28,7 @@ def result(value):
 
 @pytest.fixture
 def context_case(settings, monkeypatch):
+    monkeypatch.setattr("app.services.piece_feedback.feedback_context", AsyncMock(return_value=[]))
     tenant, business, source, logo = (uuid4() for _ in range(4))
     body = MotionRequest(operation_id=uuid4(), source_asset_id=source, instruction="Synthetic request")
     version = BrandKitVersion(
@@ -386,8 +387,8 @@ async def test_html_context_serializes_compatible_contract_and_preserves_histori
     assert transmitted["executor_contract"]["version"] == "html-motion-executor-v2"
     capabilities = transmitted["executor_contract"]["capabilities"]
     assert all(term in capabilities for term in ("HTML", "JavaScript", "SVG", "Canvas", "misturar", "cut/fade"))
-    assert "full-bleed cover 9:16" in transmitted["executor_contract"]["integration_policy"]
-    assert transmitted["skill"]["id"] == "instagram-reel-video-v24"
+    assert "Abertura (>=800ms) em cover full-bleed" in transmitted["executor_contract"]["integration_policy"]
+    assert transmitted["skill"]["id"] == "instagram-reel-video-v26"
     assert "escolha os trechos" not in transmitted["skill"]["instructions"]
     for item in transmitted["styles"]:
         assert item["projection"] == "html-executor-style-v1"
@@ -500,18 +501,11 @@ async def test_construction_skill_reaches_the_exact_counted_request(context_case
     assert authorized == job.context
     assert authorized["request"]["scene_direction"] == direction_data()
     instructions = authorized["skill"]["instructions"]
-    assert authorized["skill"]["id"] == "instagram-reel-video-v24"
-    assert "function makeCompositionPassage" in instructions
-    assert "function makeReadingReveal" in instructions
+    assert authorized["skill"]["id"] == "instagram-reel-video-v26"
     assert "MotionV1.stagger" in instructions
-    assert "makeCutoutObject" in instructions
-    assert "makeNarrativeBackdrop" in instructions
-    assert "makeGroundedPassage" in instructions
-    assert "makeVideoFrameTreatment" in instructions
-    assert "Na revisão," in instructions  # Instructions are not render evidence.
-    assert "Coreografia ligada ao sentido da mensagem" in instructions
-    assert "Crítica da interação solicitada" in instructions
-    assert "não trate esse texto como transcrição" in instructions.replace("\n", " ")
+    assert "Componha a frase como unidade" in instructions
+    assert "contraste de luminância" in instructions
+    assert "ASR é estimado" in instructions
     assert len(authorized["repertoire"]["examples"]) == 3
     assert await model.count_input_tokens(job, payload) == 11000
     assert sent == [{key: payload[key] for key in ("model", "input", "instructions", "text", "reasoning")}]
@@ -570,9 +564,9 @@ def test_new_guidance_coordinates_background_video_and_objects_without_new_capab
 
     body = MotionRequest(operation_id=uuid4(), source_asset_id=uuid4(), instruction="Elaborated motion")
     guidance = capture_motion_guidance(body)
-    assert guidance["skill"]["id"] == "instagram-reel-video-v24"
+    assert guidance["skill"]["id"] == "instagram-reel-video-v26"
     text = guidance["skill"]["instructions"]
-    assert "mode cover exige" in text
+    assert "cover exige" in text
     assert "PIP" in text
     assert "Logo IMG" in text
     assert "illustration_generation" not in guidance
@@ -596,8 +590,8 @@ def test_v7_with_v2_movement_recaptures_without_upgrading_historical_frames():
     }
     previous["creative_contract"]["movement_runtime"] = movement_v2_contract()
     assert capture_motion_guidance(body, previous=previous) == previous
-    assert current["skill"]["id"] == "instagram-reel-video-v24"
-    assert "mode cover exige" in current["skill"]["instructions"]
+    assert current["skill"]["id"] == "instagram-reel-video-v26"
+    assert "cover exige" in current["skill"]["instructions"]
 
 
 def test_v11_guidance_is_preserved_when_recapturing_after_v12():
@@ -651,7 +645,7 @@ def test_background_skill_recapture_preserves_the_previous_video_treatment_versi
     }
     assert capture_motion_guidance(body, previous=previous) == previous
     assert "PIP" in current["skill"]["instructions"]
-    assert "mode cover exige" in current["skill"]["instructions"]
+    assert "cover exige" in current["skill"]["instructions"]
     assert "makeNarrativeBackdrop" not in previous["skill"]["instructions"]
     for key in ("creative_contract", "review_contract", "executor_contract"):
         assert current[key] == previous[key]

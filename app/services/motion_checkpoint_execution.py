@@ -16,6 +16,8 @@ from app.services.motion_illustrations import MotionIllustrations
 from app.services.motion_materials import prepare_implementation_materials
 from app.services.motion_music import MotionMusic
 from app.services.motion_sound_library import apply_planned_sound
+from app.services.motion_person_mask_execution import MotionPersonMask
+from app.services.motion_stock_execution import MotionStock
 from app.workflows.contracts import BusinessEvent
 
 if TYPE_CHECKING:
@@ -48,6 +50,19 @@ def restore_input(prepared: PreparedMotionInput, packet: dict[str, Any]) -> Prep
         "authorized_audio",
         "output",
         "creative_contract",
+        "creative_gallery_contract",
+        "design_system_contract",
+        "editorial_process_contract",
+        "direction_loop_contract",
+        "visual_progression_contract",
+        "stock_complement_contract",
+        "editorial_sound_contract",
+        "plan_repair_contract",
+        "correction_contract",
+        "inspection_contract",
+        "person_mask_contract",
+        "creative_brief",
+        "creative_brief_sha256",
         "preparation_contract",
         "generation_contract",
         "sound_library",
@@ -102,17 +117,42 @@ async def resume_checkpoint(runner: "MotionOrchestrator", event: BusinessEvent, 
             await runner.requests._admission(session, row["tenant_id"], row["business_id"])
         fresh = await runner.inputs.prepare(runner.requests.context.open(row["snapshot_ciphertext"]))
         fresh = await MotionMusic(runner.effects).prepare(row, token, fresh, restore=True)
+        fresh = await MotionStock(runner.effects).prepare(row, token, fresh, restore=True)
+        fresh = await MotionPersonMask(runner.effects).prepare(row, token, fresh, restore=True)
         prepared = restore_input(fresh, packet)
         if stage == "plan":
             plan = MotionConstructionPlan.model_validate(packet["artifact"])
             illustrations = MotionIllustrations(runner.effects, runner.store, runner.illustration_provider)
+            recovered = packet.get("recovered_model_operation")
+            implementation_row = {**row, "operation_id": UUID(recovered)} if recovered else row
             prepared, composition = await implement_motion(
-                runner.effects, runner.provider, row, token, prepared, plan, illustrations
+                runner.effects, runner.provider, implementation_row, token, prepared, plan, illustrations
             )
-            await checkpoints.capture(row, token, "render", prepared, composition, runner.effects)
+            if recovered:
+                await checkpoints.capture(
+                    row,
+                    token,
+                    "render",
+                    prepared,
+                    composition,
+                    runner.effects,
+                    recovery_model_operation=uuid5(UUID(recovered), "generate:0"),
+                )
+            else:
+                await checkpoints.capture(row, token, "render", prepared, composition, runner.effects)
             return "awaiting_render"
         composition = HTMLMotionComposition.model_validate(packet["artifact"])
-        await runner.storyboards().capture(row, token, prepared, composition, runner.renderer, runner.effects)
+        illustrations = MotionIllustrations(runner.effects, runner.store, runner.illustration_provider)
+        await runner.storyboards().capture(
+            row,
+            token,
+            prepared,
+            composition,
+            runner.renderer,
+            runner.effects,
+            provider=runner.provider,
+            illustrations=illustrations,
+        )
         return "awaiting_storyboard"
     except BaseException as exc:
         failure_event_id = uuid5(UUID(event.event_id), "motion.failed")

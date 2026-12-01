@@ -178,7 +178,7 @@ async def test_orchestration_uses_separate_effect_ids_and_validates_before_secon
         uuid5(c.row["operation_id"], "generate:0"),
     ]
     assert jobs[0].construction_plan is None and jobs[1].construction_plan == plan()
-    assert [call.args[-1] for call in c.runner.effects.capacity.await_args_list] == [300, 200]
+    assert [call.args[-1] for call in c.runner.effects.capacity.await_args_list] == [300, 100]
 
 
 @pytest.mark.parametrize("fail_image", [False, True])
@@ -290,6 +290,7 @@ async def test_v4_export_requires_resolved_image_and_rejects_changed_preview(art
     with pytest.raises(MotionAIError, match="MOTION_PLAN_REVISION_REQUIRED") as exc:
         await client.submit(built, client.build_request(built))
     assert exc.value.raw_response and exc.value.estimated_usd_micros is not None
+    assert exc.value.revision_reason == revision["revision_reason"]
     revision["html"] = "<div>unsafe</div>"
     client = provider(lambda _: httpx.Response(200, json=response_data(revision)))
     with pytest.raises(MotionAIError, match="MOTION_AI_RESPONSE_INVALID"):
@@ -432,3 +433,30 @@ async def test_implementation_checks_original_audio_and_empty_model_result(const
     c.runner.effects.model.side_effect = [MotionModelResult()]
     with pytest.raises(AuthError, match="GENERATION_RESULT_INVALID"):
         await implement_motion(c.runner.effects, c.runner.provider, c.row, c.token, c.prepared, plan(), None)
+
+
+@pytest.mark.parametrize("again", [False, True])
+async def test_implementation_revision_forwards_reason_only_once(construction_case, monkeypatch, again):
+    from app.services import motion_construction as service
+
+    c = construction_case
+    monkeypatch.setattr(service, "repair_enabled", lambda _: True)
+    monkeypatch.setattr(service, "accept_construction_plan", AsyncMock(return_value=plan()))
+    failure = MotionAIError("MOTION_PLAN_REVISION_REQUIRED", revision_reason="Logo lacks contrast in scene 3")
+    c.row["max_corrections"] = 1
+    c.runner.effects.model.side_effect = [
+        MotionModelResult(construction_plan=plan()),
+        failure,
+        MotionModelResult(construction_plan=plan()),
+        failure if again else MotionModelResult(composition=planned()),
+    ]
+    if again:
+        with pytest.raises(MotionAIError, match="MOTION_PLAN_REVISION_REQUIRED"):
+            await construct(c)
+    else:
+        assert await construct(c) == planned()
+    jobs = [call.args[-1] for call in c.runner.effects.model.await_args_list]
+    assert len({job.operation_id for job in jobs}) == 4
+    assert jobs[2].context["plan_repair_feedback"] == failure.revision_reason
+    assert jobs[2].context["previous_construction_plan"] == plan().model_dump(mode="json")
+    assert "previous_construction_plan" not in jobs[3].context

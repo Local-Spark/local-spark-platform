@@ -103,6 +103,29 @@ class LabMotionEffects(MotionEffects):
             raise AuthError("CREATION_LAB_RUN_MISMATCH", 409)
         return self.run
 
+    async def read_response(self, row: dict[str, Any], operation: UUID) -> tuple[str, dict[str, Any] | None] | None:
+        run = self.bound_run(row)
+        async with self.requests.database.transaction(ZERO, row["actor_id"]) as session:
+            await self.execution.guard(session, row["actor_id"], run, "admin.creation_lab.effect.read", read_only=True)
+            saved = (
+                (
+                    await session.execute(
+                        text("""SELECT e.state,t.payload_ciphertext FROM creation_lab_effects e
+                    LEFT JOIN creation_lab_trace t ON t.run_id=e.run_id AND t.effect_id=e.id AND t.slot='response'
+                    WHERE e.run_id=:run AND e.id=:operation"""),
+                        {"run": run, "operation": operation},
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+        if saved is None:
+            return None
+        value = (
+            self.requests.context.open(saved["payload_ciphertext"])["value"] if saved["payload_ciphertext"] else None
+        )
+        return saved["state"], value
+
     async def persist_payload(self, row: dict[str, Any], token: UUID, operation: UUID, slot: str, value: object) -> str:
         self.bound_run(row)
         if len(json.dumps(value, default=str).encode()) > 48 * 1024 * 1024:

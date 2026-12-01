@@ -1,5 +1,36 @@
 # Paridade de processo Maestros — D1–D7 (especificação)
 
+## Estado da implementação — 25/11/2026
+
+D1/D2/D5/D6 e subset D3/D4 implementados tecnicamente. Evidências e parciais por
+fatia em [sequência B](motion-maestros-html-sequencia-pos-programa-a-2026-11-25.md).
+`edit_plan`/`scene_record` sobrevivem ao wire compacto; checks do modelo começam
+not_checked, nunca pass inventado. QCR liga strings a IDs/intervalos, verifica
+complemento com ASR/EDL, headline, leitura simultânea e hold real; runtime confere
+texto/margens. Não inclui OCR geral, count-up/overshoot completo nem learning D7.
+As notas “só docs/não autoriza código” abaixo são históricas e foram supersedidas
+pela instrução posterior do titular; gasto e Café continuam não autorizados.
+
+## Implementação D1/D2 — 25/11/2026
+
+Autorização posterior do titular permite implementar a fila, sem Café nem gasto.
+Novas capturas vídeo pinam `motion-design-system-v1`. Review compacto carrega
+10 design_checks, expandidos a refs de frames reais. Adequate exige checks pass
+(ou complement não aplicável sem transcript), os três terços e ambos os lados
+das bordas (até 200ms). Complement é fiscalizado pelo critic com ASR/EDL e regra
+≤3 palavras; a exceção kinetic-only autoriza uma linha falada, não duplicatas.
+**Limite:** nesta fatia é checklist fundamentado em frames, não OCR nem prova
+algorítmica de todas as palavras/pixels; QCR determinístico fica em D4.
+14 testes D1 + 30 galeria passaram, cobertura integral dos módulos medidos.
+
+D2 resolve soft-pause/warm-ritual/soft-curiosity dentro da mesma identity calma,
+com headline_formula correspondente; small-list permanece indisponível enquanto
+promo é candidate. Spine plant/re-hook/close é persistida no brief; validação não
+recalcula. Consulta local ao último snapshot visível do mesmo negócio respeita
+RLS e não faz IO em workflow. Ausência de histórico legível mantém default;
+não inventa histórico nem abre acesso entre negócios. 5 testes D2 passaram.
+Verificação dos papéis/timeline da spine é responsabilidade de D5, a seguir.
+
 **Data:** 25/11/2026  
 **Estado:** docs completos para estes gaps; **não autoriza** implementação,
 schema, chamada paga, pin de QCR em código nem geração Café.  

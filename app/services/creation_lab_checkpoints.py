@@ -1,5 +1,6 @@
 """Exact-byte administrative decisions and private adapters for productive checkpoints."""
 
+import asyncio
 import base64
 import hashlib
 from typing import Any
@@ -31,17 +32,32 @@ class LabCheckpoints:
             await self.execution.guard(session, row["actor_id"], self.run_id, "admin.creation_lab.checkpoint.pause"),
             token,
         )
-        await session.execute(
-            text("""INSERT INTO creation_lab_checkpoints(run_id,stage,trace_id,content_sha256)
-          VALUES(:run,:stage,:trace,:sha)"""),
-            {"run": self.run_id, "stage": stage, "trace": trace, "sha": digest(payload)},
-        )
+        previous = row.get("supersedes_board") if stage == "storyboard" else None
+        if previous:
+            updated = await session.scalar(
+                text("""UPDATE creation_lab_checkpoints SET trace_id=:trace,content_sha256=:sha
+                WHERE run_id=:run AND stage='storyboard' AND trace_id=:previous
+                AND decision IS NULL RETURNING trace_id"""),
+                {"run": self.run_id, "trace": trace, "sha": digest(payload), "previous": previous},
+            )
+            if not updated:
+                raise AuthError("MOTION_CHECKPOINT_DECISION_CONFLICT", 409)
+        else:
+            await session.execute(
+                text("""INSERT INTO creation_lab_checkpoints(run_id,stage,trace_id,content_sha256)
+              VALUES(:run,:stage,:trace,:sha)"""),
+                {"run": self.run_id, "stage": stage, "trace": trace, "sha": digest(payload)},
+            )
         await session.execute(
             text("UPDATE creation_lab_runs SET state='awaiting_approval',execution_token=NULL WHERE id=:run"),
             {"run": self.run_id},
         )
         await self.execution.event(
-            session, self.run_id, uuid5(self.run_id, f"{stage}:ready"), f"checkpoint.{stage}_ready", trace
+            session,
+            self.run_id,
+            uuid5(trace if previous else self.run_id, f"{stage}:ready"),
+            f"checkpoint.{stage}_ready",
+            trace,
         )
         if row["origin"] == "whatsapp" and payload.get("questions"):
             from app.services.message_creation_delivery import record_product_message
@@ -170,8 +186,13 @@ class LabCheckpoints:
 
     async def begin(self, event: BusinessEvent, stage: str) -> tuple[dict[str, Any], UUID, dict[str, Any]] | None:
         actor = UUID(event.actor_id)
-        if UUID(event.operation_id) != self.run_id or UUID(event.event_id) != uuid5(
-            self.run_id, f"motion.{stage}_approved"
+        from app.services.creation_lab_motion_resume import is_final_render_retry
+
+        retry = stage == "storyboard" and is_final_render_retry(self.run_id, UUID(event.event_id))
+        if (
+            UUID(event.operation_id) != self.run_id
+            or not retry
+            and UUID(event.event_id) != uuid5(self.run_id, f"motion.{stage}_approved")
         ):
             raise AuthError("CREATION_LAB_EVENT_MISMATCH", 409)
         async with self.requests.database.transaction(ZERO, actor) as session:
@@ -191,9 +212,23 @@ class LabCheckpoints:
             )
             if cp is None or cp["decision"] != "approve":
                 raise AuthError("MOTION_CHECKPOINT_NOT_APPROVED", 409)
-            if cp["consumed"]:
+            if retry:
+                if row["state"] != "queued" or row["execution_event_id"] != UUID(event.event_id):
+                    return None
+                cipher = await session.scalar(
+                    text("""SELECT payload_ciphertext FROM creation_lab_trace
+                    WHERE run_id=:run AND id=:event AND stage='storyboard_recovery' AND slot='evidence'"""),
+                    {"run": self.run_id, "event": UUID(event.event_id)},
+                )
+                if (
+                    not cp["consumed"]
+                    or not cipher
+                    or self.requests.context.open(cipher)["value"].get("approved_board") != cp["content_sha256"]
+                ):
+                    raise AuthError("MOTION_CHECKPOINT_CHANGED", 409)
+            elif cp["consumed"]:
                 return None
-            if row["state"] != "awaiting_approval":
+            elif row["state"] != "awaiting_approval":
                 raise AuthError("MOTION_CHECKPOINT_NOT_WAITING", 409)
             normalized = await self.requests.normalized(session, row)
             await self.requests.current(session, normalized)
@@ -213,8 +248,13 @@ class LabCheckpoints:
                 {"run": self.run_id, "token": token, "event": UUID(event.event_id)},
             )
             await self.execution.event(
-                session, self.run_id, uuid5(self.run_id, f"{stage}:resumed"), f"checkpoint.{stage}_resumed"
+                session,
+                self.run_id,
+                uuid5(UUID(event.event_id) if retry else self.run_id, f"{stage}:resumed"),
+                f"checkpoint.{stage}_resumed",
             )
+            if retry:
+                normalized = {**normalized, "render_namespace": UUID(event.event_id)}
             return normalized, token, payload
 
 
@@ -271,31 +311,49 @@ class LabMotionStoryboards(MotionStoryboards):
         super().__init__(requests, store)
         self.lab = LabCheckpoints(requests)
 
+    async def restore(self, row, board, prepared):
+        payload = await self.payloads.open(row, board["payload_ciphertext"])
+        descriptor = payload["context"].get("approved_visual_insert")
+        if descriptor:
+            from app.services.motion_approved_insert import restore_insert
+
+            if digest(payload) != board["content_sha256"]:
+                raise AuthError("MOTION_STORYBOARD_BYTES_CHANGED", 409)
+            prepared = await restore_insert(self.requests, row, prepared, descriptor)
+        return await super().restore(row, board, prepared)
+
     async def persist_frame(self, row, token, operation, manifest, data, effects):
         # Frames are diagnostic evidence, not retained customer assets. Keep their
         # bytes in the expiring encrypted board instead of orphaning S3 objects.
         return {k: v for k, v in manifest.items() if k != "object_key"} | {"data": base64.b64encode(data).decode()}
 
-    async def read_png(self, manifest):
+    async def read_png(self, manifest: dict[str, Any]) -> bytes:
         if "data" not in manifest:
             return await super().read_png(manifest)
-        data = base64.b64decode(manifest["data"], validate=True)
-        if len(data) != manifest["size_bytes"] or hashlib.sha256(data).hexdigest() != manifest["sha256"]:
-            raise AuthError("MOTION_STORYBOARD_BYTES_CHANGED", 409)
-        return data
+
+        def decode() -> bytes:
+            data = base64.b64decode(manifest["data"], validate=True)
+            if len(data) != manifest["size_bytes"] or hashlib.sha256(data).hexdigest() != manifest["sha256"]:
+                raise AuthError("MOTION_STORYBOARD_BYTES_CHANGED", 409)
+            return data
+
+        return await asyncio.to_thread(decode)
 
     async def persist_board(self, row: dict[str, Any], token: UUID, operation: UUID, sha: str, ciphertext: str) -> None:
         payload = self.requests.context.open(ciphertext)
         if digest(payload) != sha:
             raise AuthError("MOTION_STORYBOARD_BYTES_CHANGED", 409)
         trace = uuid5(operation, "board")
+        sealed = await asyncio.to_thread(self.requests.context.seal, {"value": payload})
         async with self.requests.database.transaction(ZERO, row["actor_id"]) as session:
             await self.requests.locked_running(session, row, token)
+            await session.execute(text("SET LOCAL statement_timeout = '60s'"))
             await session.execute(
                 text("""INSERT INTO creation_lab_trace(id,run_id,stage,slot,payload_ciphertext)
               VALUES(:id,:run,'storyboard','evidence',:payload)"""),
-                {"id": trace, "run": row["id"], "payload": self.requests.context.seal({"value": payload})},
+                {"id": trace, "run": row["id"], "payload": sealed},
             )
+            await session.execute(text("SET LOCAL statement_timeout = '10s'"))
             await self.lab.pause(session, row, token, "storyboard", trace, payload)
 
     async def begin_resume(self, event: BusinessEvent) -> tuple[dict[str, Any], UUID, dict[str, Any]] | None:
@@ -303,6 +361,8 @@ class LabMotionStoryboards(MotionStoryboards):
         if started is None:
             return None
         row, token, payload = started
+        if row.get("origin") == "lab" and "visual_corrections" in payload:
+            row = {**row, "max_corrections": max(0, row["max_corrections"] - payload["visual_corrections"])}
         return (
             row,
             token,

@@ -53,7 +53,8 @@ class MessageCreation:
             if not await session.scalar(
                 text("""SELECT 1 FROM whatsapp_material_events e
                 JOIN whatsapp_material_assets a ON a.id=e.id
-                JOIN whatsapp_channel_links l ON l.tenant_id=e.tenant_id AND l.business_id=e.business_id AND l.sender_hash=e.sender_hash
+                JOIN whatsapp_channel_links l ON l.tenant_id=e.tenant_id AND l.business_id=e.business_id
+              AND l.sender_hash=e.sender_hash
                 WHERE e.id=:source AND e.tenant_id=:tenant AND e.business_id=:business AND e.state='processed'
                   AND l.active AND l.actor_id=:actor AND a.delete_requested_at IS NULL
                   AND (e.expires_at IS NULL OR e.expires_at>now()) AND (a.expires_at IS NULL OR a.expires_at>now())"""),
@@ -67,7 +68,8 @@ class MessageCreation:
                 raise AuthError("MESSAGE_SOURCE_UNAVAILABLE", 409)
             invalid = await session.scalar(
                 text("""SELECT 1 FROM creation_lab_attachments m WHERE m.run_id=:run
-                AND NOT EXISTS(SELECT 1 FROM whatsapp_material_assets a WHERE a.tenant_id=:tenant AND a.business_id=:business
+                AND NOT EXISTS(SELECT 1 FROM whatsapp_material_assets a
+                  WHERE a.tenant_id=:tenant AND a.business_id=:business
                   AND a.object_key=m.object_key AND a.sha256=m.sha256 AND a.delete_requested_at IS NULL
                   AND (a.expires_at IS NULL OR a.expires_at>now())) LIMIT 1"""),
                 {"run": self.run, "tenant": row["tenant_id"], "business": row["business_id"]},
@@ -151,7 +153,8 @@ class MessageCreation:
             token = uuid4()
             await session.execute(
                 text(
-                    "UPDATE creation_lab_runs SET state='running',execution_token=:token,execution_event_id=:event WHERE id=:run"
+                    "UPDATE creation_lab_runs SET state='running',execution_token=:token,"
+                    "execution_event_id=:event WHERE id=:run"
                 ),
                 {"token": token, "event": uuid5(self.run, "motion.requested"), "run": self.run},
             )
@@ -272,16 +275,16 @@ class MessageCreation:
                     "context_changed",
                 }:
                     raise AuthError("MESSAGE_INTENT_" + resolution.status.upper(), 409)
-                await image_runner.pause(
-                    row,
-                    token,
-                    "catalog",
-                    {
-                        "questions": [
-                            "O que você quer divulgar e em qual formato? Confirme os detalhes necessários para criar a peça."
-                        ]
-                    },
+                question = (
+                    "Qual produto ou serviço entra nessa peça? Se for do negócio inteiro, responda "
+                    "assim: do negócio / da marca."
+                    if resolution.intent == "content_request"
+                    else (
+                        "O que você quer divulgar e em qual formato? "
+                        "Confirme os detalhes necessários para criar a peça."
+                    )
                 )
+                await image_runner.pause(row, token, "catalog", {"questions": [question]})
                 return "awaiting_reply"
             catalog = resolution.snapshot
             kind = materials[0]["kind"] if materials else "text"
@@ -318,6 +321,9 @@ class MessageCreation:
                     text("UPDATE creation_lab_runs SET format=:format WHERE id=:run"), {"format": fmt, "run": self.run}
                 )
                 await requests._admission(session, row["tenant_id"], row["business_id"])
+                if fmt == "reel":
+                    # Café UI often sends $2–$3; plan_motion admits 3× reservation before generate.
+                    row = await requests.ensure_reel_budget(session, row)
                 try:
                     snapshot = await requests.build_snapshot(session, row, body)
                 except AuthError as exc:
@@ -329,10 +335,14 @@ class MessageCreation:
                 trace = uuid5(self.run, "snapshot")
                 await session.execute(
                     text(
-                        "INSERT INTO creation_lab_trace(id,run_id,stage,slot,payload_ciphertext) VALUES(:id,:run,'context','evidence',:value)"
+                        "INSERT INTO creation_lab_trace(id,run_id,stage,slot,payload_ciphertext) "
+                        "VALUES(:id,:run,'context','evidence',:value)"
                     ),
                     {"id": trace, "run": self.run, "value": self.cipher.seal({"value": snapshot})},
                 )
+                from app.services.motion_gallery import persist_brief
+
+                await persist_brief(session, self.run, snapshot, self.cipher.seal)
                 fingerprint = self.cipher.fingerprint(snapshot)
                 await session.execute(
                     text(
@@ -379,6 +389,8 @@ class MessageCreation:
             return "awaiting_reply"
         except BaseException as exc:
             code = getattr(exc, "code", "MESSAGE_CREATION_FAILED")
+            if not (isinstance(code, str) and code.isupper() and len(code) <= 100):
+                code = "MESSAGE_CREATION_FAILED"
             # The motion runner owns its new fence after dispatch.
             async with self.database.transaction(ZERO, actor) as session:
                 fresh = await self.execution.guard(session, actor, self.run, "creation.message.fail")

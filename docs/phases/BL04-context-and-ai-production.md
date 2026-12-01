@@ -1,5 +1,545 @@
 # BL04 — contexto seletivo e produção visual com IA
 
+## 01/12/2026 — Continuidade nas passagens do Reel
+
+A revisão editorial recebe a ordem de atenção por cena e avalia as duas bordas da inserção visual. A prévia local de Café Aurora liga o aro da xícara ao traço do coador e passa da xícara filmada à foto em tela cheia com deslocamento até o croissant. A versão registrada no Lab permanece a v0 até aprovação da nova montagem.
+
+## 01/12/2026 — Render final da composição aprovada
+
+A guarda editorial v5 aplicava a margem da placa em repouso enquanto o texto ainda se movia 0,44 px. O ajuste mantém a verificação em repouso e os demais limites durante a animação. O diagnóstico de 336 quadros e o cenário Chromium com placa sem padding exercitam o intervalo.
+
+O executor anterior interrompeu a captura no limite de 10 minutos. O ensaio retomou com o digest da imagem corrigida. O MP4 31c4ebb5 foi registrado e baixado com verificação de tamanho e SHA-256. O coador consta do arquivo em 4,2 s. A revisão automática posterior parou em MOTION_AI_REQUEST_TOO_LARGE e o custo permaneceu em US$ 3,548433.
+
+## 01/12/2026 — Recuperação do checkpoint revisado
+
+A migração 0135 concede ao runtime atualização das duas colunas de referência do checkpoint. A retomada valida a revisão recebida com os PNGs originais antes de substituir o checkpoint pendente. No ensaio 1285d943, o evento 687 liberou a versão com 48 quadros e o coador. O custo acumulado permaneceu em US$ 3,548433.
+
+## 01/12/2026 — Inserção de motion no storyboard pendente
+
+A captura c1b44b1b reutilizou o clipe de pour-over solicitado para este Reel. A cena começa em 2,80 s e o traço está visível em 3,10 s; a volta à xícara passa pela abertura circular. Foram comparados os 48 quadros da captura.
+
+A captura d74e5984 contém a versão com margens verticais corrigidas. O parecer marcou a margem lateral do título durante a entrada em 2,80 s como falha menor e simultaneamente declarou o conjunto adequado. O Lab recusou o parecer contraditório. O novo storyboard não substituiu o checkpoint e o custo acumulado ficou em US$ 3,153375.
+
+## 01/12/2026 — Rastreabilidade da recaptura do Reel
+
+Duas atividades locais de recaptura foram executadas pelo worker 66324, iniciado antes do reparo tipográfico. O worker 30477 recebeu as atividades de encerramento dessas falhas. Com o worker antigo ocioso encerrado e o reparo reaplicado ao recibo mais recente, a operação d42b931b renderizou os 44 quadros com identidade de bytes frente ao ensaio isolado.
+
+O parecer original adequado foi revalidado pelos recibos sem nova chamada. O evento checkpoint.storyboard_ready (563) abriu a aprovação no mesmo ensaio. Restam a decisão humana, o render final e a verificação audiovisual.
+
+## 30/11/2026 — Ajuste tipográfico no render salvo
+
+O ensaio 1285d943 reutiliza o render de cardápio e as gravações originais para testar leitura do título e margem do crédito. O checkpoint depende da revisão das novas amostras.
+
+## 30/11/2026 — Retomada com revisão do plano de recorte
+
+O ensaio 1285d943 retomou com as duas ofertas declaradas no briefing apresentadas como texto, a gravação original de mãos e tronco e o recorte da cena 3 centralizado.
+
+## 30/11/2026 — Reparo local após replanejamento
+
+O ensaio 1285d943 enviou um plano revisado com deslocamento vertical de −0,015 na cena 3 em escala 1×. A validação antecipada interrompeu a execução. A centralização local das duas pontas passou pelos gates de construção com o contexto salvo. Essa verificação em memória não renderizou mídia.
+
+## 30/11/2026 — Tipografia por cena nos Reels
+
+O plano admite cores de texto do kit. Nos quadros com texto sustentado, o navegador verifica contraste de 4,5:1 por amostragem da área de leitura na mídia ou por contraste com a superfície ou o contorno. O teste de navegador exercita repetição e busca reversa com gravação sintética. A avaliação estética de uma peça nova continua no storyboard do Lab.
+
+## 30/11/2026 — Substituição do trecho revisado
+
+No ensaio 0849b927 foi autorizada uma revisão adicional da correção das margens do cartão de pour-over dentro do teto de US$ 8,59. O recibo 24e3b265 contém 48 quadros. A crítica apontou margem esquerda do título durante a entrada, com os glifos inteiros. Áudio e determinismo ficaram inconclusivos. O Lab interrompeu a etapa antes do checkpoint. Comprometido US$ 7,683140.
+
+## 30/11/2026 — Evidência de leitura do convite
+
+No ensaio 0849b927, o operador autorizou o teto de US$ 8,59 para a revisão do storyboard e a revisão do MP4. A captura eb0b695a ligou a evidência de 64 quadros consecutivos do convite (2,13 s) aos PNGs efetivamente enviados. A revisão confirmou reading_time e coordination. O parecer foi inconclusivo e registrou safe_margins como falha de gravidade menor no rótulo e na assinatura. O MP4 e sua revisão continuam pendentes. Comprometido US$ 7,276212.
+
+## 30/11/2026 — Reavaliação da passagem aprovada
+
+Reamostragem do ensaio 0849b927 com uma revisão e o mesmo teto financeiro. O recibo 0edf40a9 contém 48 quadros verificados, incluindo os dois lados do limite do trecho. O parecer manteve incerteza sobre o tempo de leitura do convite entre 9,60 e 11,167 s. Áudio e codificação dependem do MP4. Saldo para novas reservas de US$ 0,773566. Aprovação e MP4 pendentes.
+
+## 30/11/2026 — Trecho visual aprovado no Reel
+
+O ensaio 0849b927 reaproveitou a composição e os materiais arquivados. A primeira captura revelou uma instalação prematura da camada visual. Cinco instantes de verificação no renderizador isolado confirmaram a correção. A captura seguinte forneceu 48 quadros reais, com desenho progressivo do coador e retorno à xícara filmada. O parecer foi inconclusivo sobre o tempo de leitura e o fim da passagem. O seletor passou a priorizar esses limites antes das amostras opcionais. Oito quadros suplementares locais cobrem 8,40–9,40 s. Checkpoint e MP4 pendentes. Comprometido US$ 6,483346 de US$ 7,66.
+
+## 30/11/2026 — Retomada após recarga
+
+O ensaio 0849b927 retomou a etapa plan após a confirmação da recarga.
+
+Validação: 95 testes focados passaram. A única chamada após a recarga retornou plano e consumo estimado de US$ 0,370198. Cena 3 voltou a declarar material ausente. Um estudo de cartão independente e um plano alternativo passaram pela verificação local com o contexto desta requisição. Pendente implementação e aprovação dos quadros reais. Comprometido: US$ 5,686493 de US$ 7,66. CI geral interrompida por 61 erros de lint preexistentes.
+
+## 30/11/2026 — Planejamento após interrupção do stream
+
+Ensaio 0849b927: tentativa única autorizada para recuperar o planejamento da segunda correção. Teto de US$ 7,66 e reserva anterior preservados.
+
+Validação no Lab: uma chamada de planejamento registrada, resposta do provedor credit_balance_exhausted / insufficient_quota, sem plano e sem medição de tokens. Nenhuma repetição. Comprometido US$ 5,316295 de US$ 7,66. Validação focal com 94 testes. CI geral bloqueada no lint preexistente.
+
+## 30/11/2026 — Segunda correção de storyboard
+
+Ensaio 0849b927: operador autorizou a segunda correção visual dentro do teto de US$ 7,66. Objetivos de montagem: cartão de oferta com leitura independente do leite, retorno à pausa, preservação de áudio e contraste do logo.
+
+Validação: 48 testes focados passaram. A retomada real enviou a direção autorizada ao planejador, mas terminou com MOTION_AI_STREAM_INCOMPLETE, sem resposta terminal ou fragmentos no trace. Reserva da chamada incerta: US$ 0,85. Comprometido: US$ 4,466295 de US$ 7,66. Nenhum novo quadro ou MP4. CI global interrompida pelos 61 erros de lint preexistentes.
+
+## 30/11/2026 — Intenção da cena na revisão editorial
+
+Verificação offline da cena 3 do ensaio 0849b927 confirmou que a intenção de apresentar a oferta no cardápio chega ao contexto da crítica. Pendente validação de um novo parecer do modelo.
+
+## 30/11/2026 — Conciliação do custo de motion no Lab
+
+Ensaio 0849b927: sete recibos de motion conciliados. US$ 3,463066 liberados e US$ 2,489622 comprometidos antes da retomada. Teto autorizado de US$ 7,66. A revisão usa o plano da cena 3 medido com tipografia branca.
+
+Na captura sobre placa declarada, o contraste passa a medir os limites do conteúdo do texto via Range. A retomada de uma captura local sem custo pode reutilizar a composição recebida após falha de legibilidade. Na peça 0849b927, 48 quadros capturados; revisão visual rejeitou a apresentação do pour-over e indicou contraste insuficiente no logo da cena 3. Limite de revisão atingido; sem MP4. Comprometido do Lab após a revisão: US$ 3,221255 de US$ 7,66.
+
+## 30/11/2026 — Verificação da tipografia planejada
+
+Na peça 0849b927, verificação offline reproduziu a separação incorreta de palavras, dois excessos de largura e a cor de texto indevida nas revisões históricas. O último plano corrigido passou. Ensaio parado, US$ 5,952688 comprometidos, teto US$ 7,66; quadros e MP4 ainda pendentes.
+
+## 30/11/2026 — Revisão da direção de cena
+
+Ensaio 0849b927 retomado com direção editorial aprovada para a cena 3. Plano validado contra os materiais da peça. Aprovação dos quadros e qualidade visual dependem da captura pelo Lab.
+
+O implementador apontou duas palavras no primeiro elemento e largura insuficiente no segundo. A revisão usa uma palavra por elemento e foi medida com a fonte do kit. O ensaio permanece sem quadros, com US$ 5,102688 comprometidos de US$ 7,50. São necessárias três reservas de US$ 0,85 para implementação e revisões de storyboard e MP4. Validação focal de 41 testes unitários e dois de integração. CI geral interrompida por 61 ocorrências de lint já presentes.
+
+## 30/11/2026 — Retomada após a correção do recorte
+
+No ensaio 0849b927, o worker retomou o plano confirmado, registrou os dois reparos locais e terminou com MOTION_STAGING_REQUIRES_PLAN_REVISION antes da chamada de implementação. A cena 3 pede uma imagem autorizada de pour-over. Comprometido acumulado de US$ 4,252688. Nenhum quadro novo disponível para aprovação.
+
+## 30/11/2026 — Recorte estático em escala nativa
+
+No ensaio 0849b927, as cenas 2 e 3 pediam translação vertical em escala 1. Após o reparo, o ajuste editorial existente aplica zoom final de 1,04 na cena 2. O plano salvo passou pelos gates de construção; oito amostras da fonte foram comparadas nas entradas, saídas e cortes. A cena 3 ainda declara falta de material demonstrativo de pour-over. Storyboard composto e MP4 permanecem pendentes.
+
+## 27/11/2026 — Rejeição de direção no storyboard
+
+No ensaio 0849b927, o crítico detectou aos 4600 ms a falta de representação das ofertas solicitadas. Aos 6700 ms apontou uma ressalva menor sobre contraste da marca. O parecer reject foi interpretado como falta de evidência por considerar somente issues marcadas actionable. O tratamento foi corrigido sem promover a peça rejeitada.
+
+## 27/11/2026 — Logo sobre o vídeo no storyboard
+
+No renderizador isolado, a composição salva no ensaio 0849b927 reproduziu o erro do logo. Com a correção de empilhamento, a mesma composição passou nos 48 quadros solicitados. A retomada mantém os materiais e o plano já pagos. A crítica visual e a aprovação humana continuam no fluxo.
+
+## 27/11/2026 — Direção e revisão do gesto gráfico
+
+No MP4 histórico recuperado do Café, o plano e o render permitiram extrair três amostras localizadas em cada uma de três cenas, com 44 amostras totais. O ensaio 899f9912 tem uma geração com 485 parciais e sem resposta final registrada. O laboratório mantém a reserva e o bloqueio de continuidade por efeito incerto. Permanece pendente a geração pelo worker com nova direção e comparação artística com o MP4 aprovado.
+
+## 27/11/2026 — Referência de movimento e revisão do Reel
+
+A UI do laboratório permite consultar referência, cenas, vizinhança dos cortes e galeria completa. A política de texto para novos briefs admite um painel uniforme com contraste mínimo de 4,5:1. A mixagem mapeia fala transcrita para os intervalos usados no corte e recupera o nível da música nas pausas. Sem marcação completa de fala, aplica compressão leve. Permanecem a avaliação artística de um Reel novo de ponta a ponta e a curadoria de referências para outras intenções editoriais.
+
+## 27/11/2026 — Retomada da mesma peça
+
+Validação do ensaio 899f9912. A atividade recuperou a composição e confirmou 40 quadros. Houve uma falha entre a captura e a persistência da revisão. Com aprovação explícita dos 40 quadros, a recuperação assistida gerou uma versão privada de 11,2 segundos com áudio e vídeo, confirmada por download. Ainda falta validar a seleção automática de ponta a ponta após uma retomada.
+
+## 27/11/2026 — inicialização do vídeo antes da captura
+
+Storyboard e MP4 usam a mesma sequência de inicialização. O executor preserva a instrumentação de MotionV1, aguarda o seek da cena e sua prontidão e instala a cadeia final de camadas e validações antes da primeira captura. A implementação original do ensaio 899f9912 passou nos 40 quadros do storyboard no renderizador isolado; aos 6400 ms, a foto de mesa e o fundo voltaram a aparecer. Prova local somente visual, sem chamada ao modelo. Passaram 182 testes focados, incluindo inicialização síncrona, assíncrona e seeks reversos. O MP4 dessa execução ainda não foi validado.
+
+## 27/11/2026 — Reel do laboratório com provedores reais
+
+O worker oficial executa o ensaio pela UI. A configuração local autoriza US$ 7,50 por Reel e uma rodada de correção visual. O snapshot fixa o limite, e a aprovação do storyboard desconta a rodada visual já utilizada antes do MP4. A configuração comercial permanece independente. Validação: 84 testes focados passaram. A entrega de uma nova peça depende da execução e da aprovação do storyboard.
+
+## 27/11/2026 — capacidade de saída da crítica de design
+
+No ensaio 1128edf4, com 107012 tokens de entrada, a crítica atingiu 8000 tokens de saída, incluindo 5696 de raciocínio. A crítica com checklist de design usa o limite configurado e a contagem de entrada para dimensionar a saída dentro da reserva. Com os valores registrados, cabem 58247 tokens na reserva de US$ 0,85. Quadros diferentes exigem nova avaliação. Validação: 139 testes focados passaram. A revisão concluída para os novos quadros e a entrega do MP4 seguem pendentes.
+
+## 27/11/2026 — crítica visual com ausência de ícones
+
+No ensaio 26255649, o crítico rejeitou o storyboard e registrou ausência de ícones adicionados. O checklist aceita esse item como não aplicável em reject/needs_revision. Adequate continua exigindo verificação. O prompt de replano usa o problema priorizado pelo storyboard. A resposta original passou na validação com os 39 quadros e na leitura do replay. Passaram 72 testes focados. Replano e MP4 seguem pendentes.
+
+## 27/11/2026 — revisão solicitada pela implementação
+
+No ensaio 4ce3c277, o implementador identificou possível perda de contraste do logo nas cenas 3 e 4 antes do storyboard. Em uma construção automática com reparo habilitado, correções autorizadas e sem ilustrações já compradas, o planejador recebe o motivo e o plano anterior. Há uma tentativa adicional de implementação, com nova identidade de efeito, sujeita ao orçamento e aos gates do plano. Planos que exigem aprovação explícita continuam sujeitos à aprovação. Validação: 116 testes focados passaram. A avaliação visual do logo e a entrega do MP4 seguem pendentes.
+
+## 27/11/2026 — recorte do vídeo no storyboard
+
+No ensaio 84c01ce0, a implementação aplicava clip-path:inset ao vídeo em cada seek. O executor já realizava o recorte na janela declarada pela cena. A normalização de HTML atribui esse recorte à janela do executor nos planos com design de vídeo. Na reprodução local, os 39 quadros passaram pela guarda original com o runtime registrado e sem trilha musical. Passaram 104 testes focados. Aprovação e MP4 deste ensaio seguem sem validação.
+
+## 27/11/2026 — limite de saída por chamada de motion
+
+No ensaio 328fdbf0, o planejamento usou respostas gravadas com reserva zero. A implementação parou na admissão financeira. Quando entrada medida e saída máxima ultrapassam juntas a reserva, a geração limita a saída ao saldo em tokens inteiros, respeitando o mínimo de 1024. O payload assinado e o enviado usam esse limite. Validação local: 119 testes focados passaram. A geração do MP4 com o pedido original segue pendente.
+
+## 27/11/2026 — ritmo como orientação para o Gauntlet
+
+Maestros guia as decisões de edição. Para o ritmo, o brief estabelece a intenção e a referência; a crítica compara o efeito observado ao pedido e prioriza a lacuna demonstrável. A duração média fora da faixa e da tolerância gera MOTION_EDIT_PACING_OUTSIDE_GUIDE. O plano segue para implementação. Storyboard e revisão pós-render recebem perfil, média, faixa e intervalos das cenas. O crítico deve fundamentar eventual revisão em trecho e efeito observável. A revisão pós-render usa sequências amostradas do MP4, com limites explícitos para cadência contínua. Integridade da timeline, materiais e áudio continuam validados. Regressão cobre média fora da margem com entrega do aviso ao crítico; 172 testes focados aprovados. Avaliação criativa da nova execução segue pendente.
+
+## 27/11/2026 — tolerância do ritmo editorial
+
+O ensaio 637d179a teve média de 2800 ms no perfil rapid-fire. O validador agora aplica à média dos beats a tolerância de 500 ms declarada no contrato para cada perfil. A orientação de replanejamento usa a mesma margem. O último plano persistido passou integralmente em validate_construction_gates com seu contexto original. 74 testes focados passaram, incluindo limites inclusivos e valores imediatamente fora. O render desse ensaio encerrado não foi executado.
+
+## 27/11/2026 — foto editorial e reenquadramento no corte
+
+No ensaio 593c8c60, a foto de espresso entra aos 2200 ms sobre a gravação contínua. A validação de montagem agora compara o conjunto de imagens editoriais com o mesmo critério da progressão, excluindo o logo. Aos 4480 ms o corte muda a escala de 1 para 1,25 e sustenta o close. A validação de intenção e o diagnóstico de reparo consideram também o crop da cena anterior. O último plano persistido passou integralmente em validate_construction_gates com contexto e materiais da chamada original. 133 testes focados passaram. Implementação, render e aprovação deste plano permanecem sem prova neste ensaio encerrado.
+
+## 27/11/2026 — corte entre janelas de vídeo
+
+No ensaio 7dedada5 a passagem de cena3 para cena4 manteve o modo PiP e a fonte contínua, mas reposicionou a janela em 23% da altura. O gate editorial e o reparo agora reconhecem deslocamento ou redimensionamento de ao menos 8% do canvas. Transições realmente idênticas continuam sujeitas à revisão. As quatro bordas do último plano passaram na reavaliação em leitura e 64 testes focados passaram. O MP4 desta execução não foi gerado.
+
+## 27/11/2026 — direção de atenção por cena
+
+Nos novos planos de vídeo, motion-progression-v3 aceita ação na gravação,
+corte, reenquadramento ou animação gráfica como recurso editorial. O plano
+descreve a intenção em concept.gain. A ação exige vídeo e intervalo coerente
+com a EDL. Corte exige entrada por corte e reenquadramento exige mudança de
+crop. O arco gráfico segue disponível por padrão. A revisão recebe os tempos
+da fonte e da montagem para avaliar o efeito nas amostras. O replanejamento
+recebe as cenas afetadas e a causa por cena. Contratos v1/v2 conservam suas
+regras. Testes focados cobrem compatibilidade e diagnóstico de várias cenas.
+A qualidade visual da próxima peça depende da execução e da revisão.
+
+## 27/11/2026 — execução real e separação de alterações
+
+Titular autorizou respostas novas dentro dos orçamentos configurados. .env local
+usa motion_ai_mode=openai; worker do laboratório reiniciado. Runtime não aceita
+replay como modo de geração. Código experimental, CLI, testes e configuração
+de replay foram comentados e ficam fora do index; fixtures gravadas preservadas
+somente na árvore de trabalho. Melhorias/correções e respectivas provas ficam
+em staged, sem commit/push. API local de debug ainda precisa de F5 para carregar
+a captura de brief e contratos atualizados. Verificação final: 107 arquivos Python staged compilam sintaticamente; nenhum
+import/caminho de replay está no index. Nenhuma chamada paga foi iniciada
+pelo agente nesta ativação: o titular iniciará o novo ensaio pela UI.
+
+## 27/11/2026 — qualidade editorial e retomada do MP4 (validação focal concluída)
+
+Escopo autorizado: intensidade promo, padrões executáveis Maestros, crítica visual,
+recorte temporal e aprovação até MP4. Evidência PNG limitada a 128 MiB no runner,
+decoder e storyboard (antes 32), mantendo 8 MiB/quadro, até 64 amostras e resolução.
+Frontend preserva galeria ao renovar token; retry continua autenticado.
+Promo explícita rápida/intensa usa high/rapid-fire; gancho promo não vira soft-pause.
+Seis fontes originais (S11/S13/S15/S20/S21/S33), cfg e biblioteca com hashes,
+fornecidas ao planejamento/implementação; aprovação da origem não certifica adaptação.
+Gauntlet remove concept/source_usage da projeção do crítico, S/M/L=2/4/8 sob
+orçamento vigente e acrescenta revisão de rasters antes de aprovação, com até
+duas revisões de direção fundamentadas. Não há julgamento de áudio pelos PNGs.
+RVM ONNX local opcional substitui a elipse nas novas execuções; pesos fixados,
+15 máscaras/s em atlas, runtime sincronizado ao tempo da fonte. Restore histórico
+continua byte-idêntico. A gravação Café teve apenas 66/168 máscaras com sujeito
+identificado; o gate de cobertura recusa esse recorte, mantém vídeo original e
+impede M02, em vez de fingir uma silhueta.
+Validação em andamento: 179 unitários de renderer/gallery/archetypes, 79 testes
+Node do renderer, 93 unitários de máscara/direção/AI e 18 testes web passaram.
+Render local do board aprovado concluído (detalhes abaixo); CI global e ensaio
+com modelo vivo ainda não certificados. Replay demonstra mecânica, não melhora criativa.
+
+
+### Validação concluída desta fatia
+
+393 testes unitários focados passaram após a retirada do replay; 80 testes Node do renderer e cinco da
+máscara (incluindo atlas, tempo da fonte e seek reverso); 18 testes web e build
+aprovados. Ruff focal e mypy dos seis serviços/adapters novos/alterados passam.
+`make ci` segue bloqueado por 65 erros de lint no conjunto existente; cobertura
+global de 100% não certificada. Os serviços novos de catálogo e revisão pré-storyboard
+têm 100% de linhas/ramos. Não foram relaxados/excluídos módulos de cobertura.
+
+Prova local sem fornecedor pago nem mudança de estado: restore do storyboard
+aprovado de 426c437a, 12 assets idênticos, MP4 720x1280/30fps de 2.691.879 bytes,
+38 quadros PNG somando 33.651.533 bytes (acima do antigo teto 33.554.432).
+Imagem local corrigida `sha256:752bddca5cf925b7cdb9503e0b26f85707b63b437460213775fb9153a5dd91c6`
+configurada em .env. Worker local atualizado iniciado; API de debug requer F5
+para capturar os novos contratos. Nenhum ensaio antigo foi resetado.
+
+Limites da prova anterior: render do board gravado comprova fluxo, não nova
+qualidade criativa. Após autorização, o ambiente foi alterado para respostas novas. Fontes Maestros são fornecidas
+para adaptação pelo implementador; não são seis templates já certificados no kit.
+Crítico omite concept/source_usage/código, mas comparação A/B inteiramente
+cega e embaralhada ainda não está implementada. RVM não recorta de forma confiável
+esta fonte específica (torso/mãos sem rosto): cobertura insuficiente bloqueia
+M02 e preserva a gravação. Nova geração viva e aprovação estética ainda necessárias
+para afirmar equivalência à edição Maestros; não há essa certificação.
+
+## 27/11/2026 — retomada de storyboard restaura efeitos do laboratório
+
+Falha pós-aprovação `MOTION_STORYBOARD_BYTES_CHANGED`: máscara de pessoa
+persistida em `creation_lab_effects`/trace, mas o restore procurava somente
+`motion_effects`. O hash do board e o source_fingerprint estavam corretos;
+a comparação de materiais recusava a máscara ausente. Stock tinha a mesma
+inconsistência. `MotionEffects.read_response` e override `LabMotionEffects`
+centralizam leitura no armazenamento correspondente, com guard/RLS e leitura
+do payload fora da transação. Stock/máscara preservam a recusa de resultado
+incerto e a verificação SHA; restore não chama fornecedores nem gera material.
+
+Validação: 83 unitários focados passaram. Revalidação somente de leitura do
+ensaio existente: 12 assets sem ausências/drift, runtime e direção iguais,
+restore aprovado com quatro cenas. Trilha recuperada do cache já persistido;
+sem alteração de estado, render ou gasto. Integração PostgreSQL _test aprovada com runtime restrito,
+isolamento por run e revogação de staff. Mypy focal ainda aponta quatro erros preexistentes em métodos
+sem anotação e PixelAccess; CI global não certificado. Worker precisa de
+reinício. Execução antiga permanece failed/consumed; não foi resetada ou
+reemitida aprovação, e sua recuperação operacional continua pendente.
+
+Inspeção visual dos 38 quadros e do vídeo original: quatro cenas de ~2,8 s,
+texto de abertura, detalhe, composição com fotografia e CTA final. Avanço
+estrutural, sem evidência de salto para promo rápida. Texto pequeno, logo
+quase ilegível e terceira cena com grande campo marrom e vídeo reduzido;
+texto sobre o torso nas cenas cheias. Fonte mostra torso/mãos vertendo leite,
+não rosto ou preparo de pour-over. Frames não comprovam música, ducking,
+SFX ou ritmo contínuo. Configuração local atual está em replay de respostas
+gravadas: não é evidência de nova criação pelo modelo. Aceite criativo pendente.
+
+
+## 27/11/2026 — leitura única da galeria de quadros
+
+Correção do carregamento concorrente: o checkpoint indicado pelo titular tem
+42.366.244 bytes cifrados e 38 quadros. A antiga galeria fazia uma chamada por
+imagem, e cada chamada buscava/decifrava o conjunto inteiro duas vezes. Isso
+amplificava transferência do banco, memória e bloqueio do event loop.
+
+`GET /admin/creation-lab/runs/{run_id}/storyboard/frames` devolve hash do
+checkpoint e PNGs em base64 numa única resposta privada/no-store. O serviço
+consulta o payload uma vez, decifra e verifica bytes em threads fora das
+transações, e revalida acesso, expiração, trace_id e content_sha256 por uma
+consulta pequena antes de responder. RLS, auditoria e locks compartilhados
+continuam ativos; nenhuma cache global de conteúdo. Endpoint individual
+preservado para compatibilidade. A UI confere hash/quantidade, cria blobs
+locais e cancela/libera no cleanup. Um microtask antes do fetch evita o
+primeiro download descartado pelo StrictMode. Retry continua só de leitura.
+
+Validação: 14 testes backend passaram; serviço novo com 100% linhas/branches,
+Ruff e mypy focal aprovados. 18 testes web focados e build passaram, incluindo
+37 imagens/uma chamada em StrictMode, expiração, hash divergente, corrupção,
+renovação de token e cleanup. Leitura autenticada do checkpoint real existente
+retornou 38 quadros/31.580.244 bytes base64 em 7,48 s, sem erro, regeneração ou
+chamada paga. Chromium aprovado em 1440px e 390px: 37 imagens decodificadas
+com uma única chamada autenticada e sem overflow. CI integral mantém os bloqueios
+registrados na entrada anterior. API em debug sem reload requer reinício (F5);
+recarregar a página e reabrir o mesmo ensaio após a API atualizar.
+
+
+## 27/11/2026 — quadros visíveis no checkpoint do laboratório
+
+Concluída a correção iniciada no frontend `local-spark-web`: a projeção da
+composição preserva `frames`, que chega como campo irmão no checkpoint.
+A galeria lê PNGs pela rota administrativa autenticada existente, mostra
+instante/cena/mensagem e permite repetir uma leitura que falhou. Mudança do
+hash do checkpoint remonta a galeria; desmontagem cancela leituras e libera
+URLs temporárias. Nenhuma aprovação, geração ou chamada paga automática.
+
+Validação: 13 testes web focados (incluindo renderização do componente,
+renovação de token, retry, troca de hash, cancelamento e dados ausentes), build
+TypeScript/Vite e cinco testes backend de leitura privada passaram. `make ci`
+parou em 66 erros de lint preexistentes; a suíte web global foi interrompida após encontrar falhas em testes de
+descoberta, kit, contexto editorial e conteúdo fora desta mudança. Cobertura
+global de 100% não atestada.
+Verificação Chromium e confirmação visual do ensaio real ainda pendentes.
+Reabrir o ensaio existente após recarregar o frontend; não é necessário gerar
+novamente se o checkpoint e seus quadros ainda estiverem dentro da retenção.
+
+
+## 27/11/2026 — gallery-v1 aceita glifo RGB≥240
+
+Seek da galeria recusava `#FFFFFF` (`MOTION_CREATIVE_BRIEF_DRIFT`) depois
+do repair de overlay. Cor do kit ou glifo branco; o resto continua drift.
+
+## 27/11/2026 — brief scrim legível (entrada do modelo)
+
+`palette.roles.scrim` deixa de ser primary@55% (`#000000C7` + RULES de
+glifo `#FFFFFF` / safe zone). Corrige discrepância kit vs guarda DOM.
+
+## 27/11/2026 — UI replay readable-overlay repair
+
+Pack Café: scrim/cor/y=990 → `READABLE_ACTION_OVERLAY_REQUIRED`. Repair só
+no replay (rgba preto .78, `#FFFFFF`, y=880); gate DOM inalterado.
+
+## 27/11/2026 — UI replay plan = implement dump
+
+Replay deriva o plano de `07_implement` para casar com o HTML no render
+(`MOTION_VIDEO_SCENE_SCOPE_INVALID` quando plan retry ≠ 4 cenas).
+
+## 27/11/2026 — UI replay mode (Café pack)
+
+`MOTION_AI_MODE=replay`: UI gera com responses gravadas (sem OpenAI motion).
+CLI de gates continua auxiliar.
+
+## 27/11/2026 — gate replay offline (Café pack)
+
+Pack com responses reais do pedido Reel Instagram; harness local para
+gates/repair sem OpenAI (`creation_lab_gate_replay`).
+
+## 26/11/2026 — lab reel budget floor 4× (Café)
+
+UI $3 < 4×$0.85. `LabMotionRequests` sobe budget no start. Sem run nova
+após `c4dedc87` — Motivo na UI era a falha antiga.
+
+## 26/11/2026 — BUDGET após plan_replanned (c4dedc87)
+
+Mesmo padrão: replan ok; redo pedia 2× com ~1× livre. Default implement=1;
+storyboard exige 2× livres antes do replan + redo `calls=1`. Worker
+reiniciado (pid novo).
+
+## 26/11/2026 — BUDGET após plan_replanned no storyboard
+
+Run `f8f8e358`: replan ok; re-implement pedia 2× reserva com ~1,3M livres.
+Fix: `calls=1` no redo do gauntlet.
+
+## 26/11/2026 — SOUND_ACTION_INVALID após snap editorial
+
+Run `367468c8`: snap 3000→2800 manteve `action_end` 4630 além do enter
+2800–3040. Repair local agora clipe a janela (ou omite). Código inválido
+não passa mais pelo repair de pin.
+
+## 26/11/2026 — PROGRESSION_NOT_EXECUTED por alias window.MotionV1
+
+Run `5768e765`: peça chamava stagger; `const MotionV1 = window.MotionV1`
+sombreava a API instrumentada (`MotionV1` frozen). Inject remove o alias.
+Skill v25 alerta. Sem strip de cinética.
+
+## 26/11/2026 — Gauntlet no pré-storyboard (KINETIC)
+
+Café: KINETIC pós-implement falhava seco no storyboard (só local). Agora
+pré-storyboard = accept Gauntlet (feedback + 1 replan + re-implement).
+Skill-v25 alinha stagger sem ghost hold. Sem mutar beats no validador.
+
+## 26/11/2026 — ANCHOR phrase vs word cues
+
+`34037d7c` (Café): phrases reais no plano, âncoras ok nos cues, mas o gate
+pedia phrase ⊆ um cue. ASR word-level → sempre ANCHOR. Fix: phrase ⊆ texto
+juntado; repair limpa todas as cenas de uma vez.
+
+## 26/11/2026 — storyboard repair namespace + ANCHOR strip
+
+`bbc46991` falhou ANCHOR pós-implement: accept já usava `plan-repair:1/2`.
+Storyboard agora `plan-repair:storyboard:{n}`; ANCHOR com strip de fallback.
+
+## 26/11/2026 — STATE_PROGRESSION local repair
+
+`MOTION_VIDEO_STATE_PROGRESSION_REQUIRED` → completa states causais no accept e
+pré-storyboard (caso Café Aurora 27edcef5).
+
+## 26/11/2026 — catálogo: audiência com “não” não vira clarify
+
+`resolve_catalog_context` só short-circuita em recusa explícita; “ainda não
+conhece” vai ao interpretador (caso Vértice).
+
+## 26/11/2026 — ANCHOR local + timeline de repair/falha
+
+`MOTION_SCENE_ANCHOR_UNVERIFIED` → repair local (âncoras/phrase vs cues) no
+accept e no pré-storyboard. UI lab nomeia repair/replan e o `failure_code`.
+
+## 26/11/2026 — plan_motion defers gates to accept/repair
+
+`validate_declarations` removed from `plan_motion` so repairable editorial
+sound/EDL codes hit `accept_construction_plan` (snap/omit/replan). Repair
+timeline kinds are `effect.plan_repaired|replanned|repair_failed` (DB CHECK).
+
+## 26/11/2026 — lab: storyboard frames antes do MP4
+
+`LabMotionRequests` com `origin=lab` pina `storyboard=true` (video/foto
+automáticos). Sem `review_checkpoints`. PRD/WhatsApp inalterado. Frontend:
+grade em `CreationLabExecution` + `GET .../storyboard/frames/{i}`.
+
+## 26/11/2026 — inventário fechado R1–R10
+
+Resto Maestros in-scope após os 14: R1–R10 no gallery freeze + gates.
+Veredito WA E2E adiado. Spec:
+[inventario-fechado](../design/motion-maestros-inventario-fechado-2026-11-26.md).
+
+## 26/11/2026 — items 1–14/14 processo Maestros no lab
+
+Repair plano, Gauntlet gap#1, trecho, Veredito mapa A/R/M, Capricho docs,
+learning D7, identity, M01–M05/operation, stages, samples, sound layers,
+subtitles suppress, stock §7b. Spec:
+[process-gaps-14](../design/motion-maestros-process-gaps-14-2026-11-26.md).
+
+## 25/11/2026 — plan decode: clamp boxes (MOTION_AI_RESPONSE_INVALID)
+
+Ellipse/accent fora do canvas no JSON da AI: fit de boxes antes do schema;
+normalize de beats depois do expand compact. Reenviar peça após restart do lab.
+
+## 25/11/2026 — intent: SKU incerto não repergunta formato
+
+Content + formato claro com offering incerto → peça da marca (`none`).
+
+## 25/11/2026 — B5 person matte + identities multi-ACTIVE
+
+Multi-ACTIVE calm/promo + resolve por mensagem no registry. B5: contrato M02,
+adapter `local-ellipse-v1` gated, guarda seek externa, restore selado. Sem ML
+rembg, sem Café regen, D7 fora. Ver gallery §0 e sequência B5.
+
+## 25/11/2026 — identities multi-mode + resolve por mensagem (docs)
+
+Kit com várias identities ACTIVE; mensagem resolve o modo; ambíguo → default.
+Atalho calm-only da fatia 0 fechado na entrada B5 acima. Ver gallery envelope §0.
+
+## 25/11/2026 — implementação técnica 0 → B4; aceite audiovisual pendente
+
+Evidência final desta mudança: **469 testes Python focados**, **305 testes Node**
+e **8 integrações PostgreSQL `_test`** passaram. Subconjunto de 127 testes dos
+11 services/adapters medidos: **100% linhas e branches**; Node: **100% linhas,
+branches e funções**. Mypy focal: 13 arquivos sem erro. Ruff: 48 arquivos Python
+tocados limpos e formatados. `git diff --check` limpo. `make ci` interrompido por
+62 lints globais preexistentes, sem atestar cobertura global do projeto.
+
+Autorização do titular: avançar em código sem regenerar Café nem gastar providers;
+parar antes de B5. A fila tem contratos e execução inicial em services, sem novo
+runner, sem IO em workflow, sem troca de kit. Galeria: freeze por schema/hash e
+enter/exit por dial corrigidos; photo-only fora desta linha; AGENTS sem estado ativo.
+
+- D1/D2: checklist de 10 itens com evidência real, archetypes soft e spine congelada.
+- D5/D6: edit_plan contíguo, spine/pacing/formato, scene-record e âncoras verificadas;
+  warning de variedade chega ao critic. Schema compacto preserva esses campos.
+- B1: um replano de direção no mesmo run/atividade Temporal, receipt auditável antes
+  do builder, efeito `correct` com purpose `direction_replan`, teto e budget originais.
+  Checkpoints humanos conservam handoff explícito; não são pulados pelo loop.
+- B2: progressão entre terços, estados/deltas e stagger observado na timeline real.
+- Stock: Pexels **desligado por default**, credencial + reserva/budget explícitos;
+  uma busca limitada por run, query atmosférica pinada por mood, claim antes da rede,
+  proveniência e bytes criptografados, restore sem redownload. Nunca identidade.
+- B3/D3: EDL com mudança real de crop/layout/span; mood, drop da música automática,
+  duck existente, SFX ligados à ação. Seleção explícita conserva timing; riser/click
+  sem pin são skip. Escuta humana pendente.
+- B4/D4: até 64 samples, duas janelas adaptativas, QCR de complemento/texto/hold/
+  headline/orçamento de leitura e margem real no DOM. Correção por trecho conserva
+  os gates existentes. D7 e B5 **não implementados** nesta mudança.
+
+Evidência: 8 integrações PostgreSQL dedicado `_test`; 305 testes Node com 100%
+linhas/branches/functions; módulos novos medidos com 100% linhas/branches; mypy
+focado passou. `make ci` ainda encontra 62 lints preexistentes fora do recorte.
+Relatório final de contagens e comandos no design da sequência B.
+Chromium real: 360 frames, seek reverso, stagger, texto/cor alterados rejeitados;
+MP4 técnico em `.local/evals/maestros-process-contract-20261125/technical-proof.mp4`.
+Esse ensaio sintético **não é** peça do Café nem aprovação de qualidade criativa.
+
+Parcial: sem score perceptual certificado, OCR geral, detecção automática de faces
+no stock, count-up/overshoot completo, learning D7 ou aceite audiovisual do cliente.
+Chrome/settle/accent_strength permanecem parcialmente no critic; não declarar
+paridade visual concluída. Renderer precisa de nova qualificação/pin para propagar
+os novos códigos estáveis; não houve deploy ou rebuild de imagem nesta mudança.
+
+## 25/11/2026 — correções contratuais da galeria e D1/D2
+
+Freeze corrigido: schema + hash persistido, sem re-resolver contra registry,
+regras ou kit vivos. Enter/exit usa enter_ms capturado ± meia largura da faixa
+low/med/high, limitado à faixa correspondente. 30 testes de galeria passaram,
+100% linhas/branches; mudanças posteriores de registry não invalidam o resume.
+Photo-only permanece sem brief; nota de fatia ativa retirada de AGENTS.md.
+
+D1: novo contrato de checklist com 10 checks, evidência atual de três terços e
+bordas; complement sem transcript fica não aplicável, nunca presumido. D2:
+archetypes soft dentro da identity calma, spine curta capturada e consulta do
+último snapshot visível do mesmo negócio para evitar repetição. Fixtures locais,
+nenhuma chamada paga ou geração Café. Detalhes, testes e limites nos designs da
+galeria e D1–D7. Execução audiovisual dos dials/chrome/pacing continua nas fatias
+correspondentes; aceite humano e B5 permanecem separados.
+
+## 25/11/2026 — galeria/creative_brief: primeira fatia de implementação
+
+Autorização vigente: implementar paridade de processo, começando pela galeria;
+regenerar Café somente a pedido explícito. Novas capturas de vídeo no fluxo
+compartilhado lab/mensagem resolvem `motion-creative-gallery-v1` a partir dos
+**overrides confirmados** do kit. Identity calma ACTIVE; promo continua candidate.
+Brief + hash persistidos no snapshot e em trace criptografado
+`stage=creative_brief, slot=evidence`, na transação existente de contexto/evento.
+Retomadas conservam o envelope; snapshots históricos e photo não são promovidos.
+
+Plano declara envelope/hash; validação antes do provider, no plano e no review
+recusa drift. Música automática usa o mood como chave de cache/prompt, preservando
+silêncio explícito, credenciais, orçamento e duck existentes. Guarda pinada no
+seek compartilhado por storyboard/render confere fonte, cor e tamanho do texto
+executado. Contratos de crop/full-bleed, Temporal, identidade durável e kit intactos.
+
+Estado: implementação técnica inicial, **não paridade concluída nem aceite visual**.
+Ainda precisam fechar enforcement perceptual de todos os dials/chrome/pacing,
+D1, D2, D5/D6 e B1–B4 na ordem solicitada; stock gated depois de B2; B5 exige
+OK humano nos MP4s. CI global e aceite audiovisual continuam gates abertos.
+Validação: 181 testes Python, 301 Node, 6 integrações PostgreSQL `_test` e
+prova Chromium sintética aprovados. Cobertura dos módulos novos: 100% de linhas
+e branches; CI global ainda para em 62 lints remanescentes (70 no HEAD isolado).
+Evidência e limites no design da galeria; nenhum Café, fornecedor pago, reload
+ou deploy executado nesta mudança.
+
 ## 25/11/2026 — D1–D7 + galeria kit (docs)
 
 Specs de paridade de edição fechadas; sem código. Café pausado.

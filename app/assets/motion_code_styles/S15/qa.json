@@ -1,0 +1,102 @@
+{
+ "style": "S15-tile-mosaic-build",
+ "generated": "2026-09-29 04:01:00",
+ "mode": "quick",
+ "elapsed_s": 4.6,
+ "status": "PASS",
+ "checks": {
+  "frames": {
+   "name": "frames",
+   "status": "PASS",
+   "notes": [
+    "nb_frames=148 = 5.92×25"
+   ],
+   "nb_frames": 148,
+   "fps": "25/1",
+   "resolution": "1920x1080",
+   "duration_source": "cfg.duration",
+   "expected_frames": 148,
+   "duration": 5.92
+  },
+  "stillness": {
+   "name": "stillness",
+   "status": "PASS",
+   "notes": [
+    "3 holds ≥15 q, nenhum trecho morto >20 q em 148 quadros"
+   ],
+   "dead": [],
+   "holds": [
+    {
+     "start": "1.16s",
+     "end": "2.00s",
+     "frames": 22
+    },
+    {
+     "start": "3.16s",
+     "end": "4.00s",
+     "frames": 22
+    },
+    {
+     "start": "5.12s",
+     "end": "5.88s",
+     "frames": 20
+    }
+   ],
+   "n_holds_ge15": 3
+  },
+  "determinism": {
+   "name": "determinism",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "hostile_cfg": {
+   "name": "hostile_cfg",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "prohibitions": {
+   "name": "prohibitions",
+   "status": "PASS",
+   "notes": [
+    "nenhuma proibição fora de comentário"
+   ],
+   "hits": []
+  },
+  "readme_cfg": {
+   "name": "readme_cfg",
+   "status": "PASS",
+   "notes": [
+    "22 tokens citados no CFG do README, todos lidos pela cena"
+   ],
+   "missing": [],
+   "cited": [
+    "accent",
+    "accent_chars",
+    "bed",
+    "bl",
+    "bpm",
+    "br",
+    "burst",
+    "cols",
+    "comps",
+    "duration",
+    "flip",
+    "frame",
+    "kicker",
+    "lit",
+    "off",
+    "origin",
+    "rows",
+    "span",
+    "tag",
+    "tl",
+    "tr",
+    "waves"
+   ]
+  }
+ }
+}

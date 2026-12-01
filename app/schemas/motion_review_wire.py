@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from app.schemas.motion_correction import MotionCorrectionRegion
+from app.schemas.motion_design_review import DesignCheckName
 from app.schemas.motion_production import CriterionName, MotionModel
 
 EvidenceID = Annotated[str, Field(pattern=r"^(current|previous|source|baseline)-[0-9]{1,2}$")]
@@ -100,3 +101,14 @@ class CompactBaselineCheck(MotionModel):
 class EvolutionMotionReview(LocalizedMotionReview):
     baseline_video_sha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
     baseline_checks: tuple[CompactBaselineCheck, ...] = Field(min_length=5, max_length=5)
+
+
+class CompactDesignCheck(MotionModel):
+    name: DesignCheckName
+    status: Literal["pass", "fail", "uncertain", "not_applicable"]
+    observation: Observation
+    evidence: tuple[EvidenceID, ...] = Field(max_length=32)
+
+
+class DesignMotionReview(StagedMotionReview):
+    design_checks: tuple[CompactDesignCheck, ...] = Field(min_length=10, max_length=10)

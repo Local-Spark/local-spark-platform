@@ -152,3 +152,17 @@ async def test_negation_blocks_lookup_and_unmatched_text_can_be_classified_witho
         interpret_unmatched=True,
     )
     assert result.status == "none" and result.intent == "question" and result.snapshot is None
+
+
+async def test_audience_nao_does_not_skip_interpreter(setup):
+    interpreter = SimpleNamespace(
+        interpret=AsyncMock(return_value=CatalogIntent("none", intent="content_request", format="photo"))
+    )
+    message = (
+        "Faz um post pro feed apresentando a Vértice pra quem ainda não conhece. "
+        "Pode escolher uma foto nossa."
+    )
+    result = await _resolve(setup, interpreter, message)
+    assert result.status == "none" and result.intent == "content_request" and result.format == "photo"
+    interpreter.interpret.assert_awaited_once()
+    assert (await _resolve(setup, interpreter, "sem glúten no cardápio")).status == "clarify"

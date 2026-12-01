@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S21 · masked-type-reveal — tipografia cinética (FACTS S21, lote C).
+  Título revelado por máscara na direção da escrita: as letras já estão no lugar e uma janela
+  de borda suave (56 px) as descobre da esquerda para a direita; o texto desliza ~20 px em
+  contra-parallax. Sem letra voando, sem digitação. Linha 1 desde 0,18 s (1ª letra antes de
+  0,3 s), linha 2 defasada, hold, subtítulo, hold, barra de acento com mola, micro-assentamento
+  de câmera (1,00 → 1,02 com a borda esquerda do bloco fixa) e hold final.
+  Determinismo: TUDO desenhado num canvas dentro de seek(t) após fonts.ready (layout medido uma
+  vez); máscara por gradiente em canvas de trabalho, deslize em px inteiro. Nenhum DOM mutável.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #cv { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 5.6,
+    paper: "#f2ede2", ink: "#211e19", accent: "#e2531f", ink_soft: "rgba(33,30,25,.62)",
+    kicker: "SUA MARCA — ANÁLISE",
+    line1: "A ERA DOS", line2: "AGENTES",
+    sub: "o que muda quando a IA começa a agir sozinha",
+    t1: 0.18, t2: 0.36, t_sub: 1.95, t_bar: 3.25,     // inícios (s)
+    d_line: 0.80, d_sub: 0.60,                         // durações de máscara
+    slide: 20, feather: 56,                            // deslize interno (px) e borda suave da máscara (px)
+    t_settle: [3.90, 4.80], settle: 1.02               // micro-assentamento de câmera
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const { clamp, inv, sp, P, easeInOut, easeOut } = window.CM;
+  document.body.style.background = C.paper;
+  const cv = document.getElementById("cv"), g = cv.getContext("2d");
+  const work = document.createElement("canvas"); work.width = 1920; work.height = 1080;
+  const w = work.getContext("2d");
+
+  const BX = 200, BY = 224, MAXW = 1560;
+  let Lt = null;                                         // layout medido (uma vez)
+  function font(weight, size, fam) { return weight + " " + size + 'px "' + fam + '"'; }
+  function layout() {
+    const l1 = C.line1.toLocaleUpperCase("pt-BR"), l2 = C.line2.toLocaleUpperCase("pt-BR");
+    let fs = 288;
+    const ls = f => (-0.03 * f) + "px";
+    const meas = (s, f) => { g.font = font(800, f, "Archivo"); g.letterSpacing = ls(f); const m = g.measureText(s); g.letterSpacing = "0px"; return m; };
+    const wmax = Math.max(meas(l1, fs).width, meas(l2, fs).width);
+    if (wmax > MAXW) fs = Math.floor(fs * MAXW / wmax);
+    const m1 = meas(l1, fs), m2 = meas(l2, fs);
+    const asc = m1.fontBoundingBoxAscent, desc = m1.fontBoundingBoxDescent, lh = fs * 1.05;
+    const top1 = BY + 34 + 40;                            // kicker (34) + margem (40)
+    const b1 = top1 + (lh - (asc + desc)) / 2 + asc, b2 = b1 + lh;
+    // subtítulo: 50 px numa linha até 1560 (mín. 40 px); se não couber, 2 linhas equilibradas
+    let sf = 50; g.font = font(480, sf, "Inter");
+    while (g.measureText(C.sub).width > MAXW && sf > 40) { sf -= 1; g.font = font(480, sf, "Inter"); }
+    let subLines = [C.sub];
+    if (g.measureText(C.sub).width > MAXW) {
+      const wd = C.sub.split(" "); let best = null;
+      for (let k = 1; k < wd.length; k++) {
+        const a = wd.slice(0, k).join(" "), b = wd.slice(k).join(" ");
+        const m = Math.max(g.measureText(a).width, g.measureText(b).width);
+        if (!best || m < best.m) best = { m, lines: [a, b] };
+      }
+      subLines = best.lines;
+    }
+    const sm = g.measureText("Hg"), slh = sf * 1.3;
+    const stop = top1 + 2 * lh + 38, sb = stop + (slh - (sm.fontBoundingBoxAscent + sm.fontBoundingBoxDescent)) / 2 + sm.fontBoundingBoxAscent;
+    const subW = Math.max(...subLines.map(s => g.measureText(s).width));
+    const blockBottom = stop + slh * subLines.length;
+    Lt = { l1, l2, fs, b1: Math.round(b1), b2: Math.round(b2), w1: m1.width, w2: m2.width,
+           barY: Math.round(top1 + 2 * lh - 6), sf, subLines, sb: Math.round(sb), slh, subW,
+           cy: Math.round((BY - 69 + blockBottom) / 2) };
+  }
+
+  function drawLine(ctx, text, f, fam, weight, x, y, color, lsp) {
+    ctx.font = font(weight, f, fam); ctx.letterSpacing = lsp || "0px"; ctx.fillStyle = color;
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillText(text, x, y); ctx.letterSpacing = "0px";
+  }
+  // revela uma camada (desenhada por paint) com janela de borda suave na direção da escrita
+  function reveal(u, x0, width, paint) {
+    if (u <= 0) return;
+    if (u >= 1) { paint(g, 0); return; }
+    const F = C.feather, front = x0 - F + (width + 2 * F) * u;
+    const dx = Math.round(C.slide * (1 - easeOut(u)));
+    w.setTransform(g.getTransform()); w.clearRect(-50, -50, 2100, 1200);
+    paint(w, dx);
+    w.globalCompositeOperation = "destination-in";
+    const gr = w.createLinearGradient(front - F, 0, front, 0);
+    gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    w.fillStyle = gr; w.fillRect(-50, -50, 2100, 1200);
+    w.globalCompositeOperation = "source-over";
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(work, 0, 0); g.restore();
+  }
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1920, 1080);
+    // micro-assentamento: push-in lento com a borda esquerda do bloco fixa
+    const us = easeInOut(inv(C.t_settle[0], C.t_settle[1], t)), sc = 1 + (C.settle - 1) * us;
+    if (us > 0) g.setTransform(sc, 0, 0, sc, BX * (1 - sc), Lt.cy * (1 - sc));
+    // estáticos desde o quadro 0: ponto, fio e kicker
+    g.fillStyle = C.accent; g.fillRect(BX, BY - 69, 18, 18);
+    g.fillStyle = "rgba(33,30,25,.26)"; g.fillRect(BX + 36, BY - 62, 1180, 4);
+    drawLine(g, C.kicker, 34, "JetBrains Mono", 560, BX, BY + 29, C.ink_soft, "8.16px");
+    // linhas do título e subtítulo (máscara com borda suave; frente em easeOut = no ritmo da leitura)
+    const ls = (-0.03 * Lt.fs) + "px";
+    reveal(easeOut(inv(C.t1, C.t1 + C.d_line, t)), BX, Lt.w1, (ctx, dx) => drawLine(ctx, Lt.l1, Lt.fs, "Archivo", 800, BX + dx, Lt.b1, C.ink, ls));
+    reveal(easeOut(inv(C.t2, C.t2 + C.d_line, t)), BX, Lt.w2, (ctx, dx) => drawLine(ctx, Lt.l2, Lt.fs, "Archivo", 800, BX + dx, Lt.b2, C.ink, ls));
+    reveal(easeOut(inv(C.t_sub, C.t_sub + C.d_sub, t)), BX, Lt.subW, (ctx, dx) =>
+      Lt.subLines.forEach((s, k) => drawLine(ctx, s, Lt.sf, "Inter", 480, BX + dx, Lt.sb + k * Lt.slh, C.ink_soft)));
+    // barra de acento com mola, da esquerda
+    let ub = sp(t, C.t_bar, P.MORPH); if (Math.abs(ub - 1) < 0.0015) ub = 1;
+    if (ub > 0.001) { g.fillStyle = C.accent; g.fillRect(BX + 4, Lt.barY, (Lt.w2 - 2) * ub, 14); }
+  };
+
+  Promise.all([
+    document.fonts.load('800 288px "Archivo"'), document.fonts.load('480 50px "Inter"'),
+    document.fonts.load('560 34px "JetBrains Mono"')
+  ]).then(() => document.fonts.ready).then(() => { layout(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

@@ -1,0 +1,95 @@
+{
+ "style": "S11-variable-weight-wave",
+ "generated": "2026-09-29 04:00:43",
+ "mode": "quick",
+ "elapsed_s": 3.2,
+ "status": "WARN",
+ "checks": {
+  "frames": {
+   "name": "frames",
+   "status": "PASS",
+   "notes": [
+    "nb_frames=145 = 5.8×25"
+   ],
+   "nb_frames": 145,
+   "fps": "25/1",
+   "resolution": "1920x1080",
+   "duration_source": "cfg.duration",
+   "expected_frames": 145,
+   "duration": 5.8
+  },
+  "stillness": {
+   "name": "stillness",
+   "status": "WARN",
+   "notes": [
+    "só 2 holds ≥15 q (esperado ≥3 janelas de leitura)"
+   ],
+   "dead": [],
+   "holds": [
+    {
+     "start": "1.76s",
+     "end": "3.44s",
+     "frames": 43
+    },
+    {
+     "start": "4.60s",
+     "end": "5.76s",
+     "frames": 30
+    }
+   ],
+   "n_holds_ge15": 2
+  },
+  "determinism": {
+   "name": "determinism",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "hostile_cfg": {
+   "name": "hostile_cfg",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "prohibitions": {
+   "name": "prohibitions",
+   "status": "PASS",
+   "notes": [
+    "nenhuma proibição fora de comentário"
+   ],
+   "hits": []
+  },
+  "readme_cfg": {
+   "name": "readme_cfg",
+   "status": "PASS",
+   "notes": [
+    "20 tokens citados no CFG do README, todos lidos pela cena"
+   ],
+   "missing": [],
+   "cited": [
+    "accent",
+    "accent_ink",
+    "def_in",
+    "definition",
+    "duration",
+    "ink",
+    "kicker",
+    "max_px",
+    "muted",
+    "paper",
+    "pass1",
+    "pass1_dur",
+    "pass2",
+    "pass2_dur",
+    "sigma",
+    "syllables",
+    "w_base",
+    "w_peak",
+    "w_settle",
+    "word"
+   ]
+  }
+ }
+}

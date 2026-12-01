@@ -71,7 +71,18 @@ def _center_floor(box: dict[str, Any], *, min_width: float, min_height: float) -
     return {**box, "x": x, "y": y, "width": width, "height": height}
 
 
+def _fit_box_to_canvas(box: dict[str, Any]) -> dict[str, Any]:
+    """Keep declared origin; shrink overflow so schema (x+width≤1) accepts soft accents."""
+    x = min(max(0.0, float(box.get("x") or 0)), 1.0 - 1e-6)
+    y = min(max(0.0, float(box.get("y") or 0)), 1.0 - 1e-6)
+    width = min(max(float(box.get("width") or 0), 1e-6), 1.0 - x)
+    height = min(max(float(box.get("height") or 0), 1e-6), 1.0 - y)
+    return {**box, "x": x, "y": y, "width": width, "height": height}
+
+
 def _clamp_layer_floors(design: dict[str, Any], elements: dict[str, dict[str, Any]]) -> None:
+    if isinstance(design.get("viewport"), dict):
+        design["viewport"] = _fit_box_to_canvas(design["viewport"])
     for layer in design.get("layers") or []:
         box = layer.get("box") or {}
         element = elements.get(layer.get("element_id") or "")
@@ -85,6 +96,8 @@ def _clamp_layer_floors(design: dict[str, Any], elements: dict[str, dict[str, An
             and (float(box.get("width") or 0) + 1e-9 < 0.5 or float(box.get("height") or 0) + 1e-9 < 0.5)
         ):
             layer["box"] = _center_floor(box, min_width=0.5, min_height=0.5)
+            box = layer["box"]
+        layer["box"] = _fit_box_to_canvas(box)
 
 
 def _safe_handoff_transition(layout: dict[str, Any], design: dict[str, Any]) -> None:
@@ -93,8 +106,7 @@ def _safe_handoff_transition(layout: dict[str, Any], design: dict[str, Any]) -> 
         return
     full = {"x": 0, "y": 0, "width": 1, "height": 1}
     if any(
-        (layer.get("box") or {}) == full and int(layer.get("z_index") or 0) < 10
-        for layer in design.get("layers") or []
+        (layer.get("box") or {}) == full and int(layer.get("z_index") or 0) < 10 for layer in design.get("layers") or []
     ):
         return
     edit["transition"] = "cut"
@@ -163,6 +175,34 @@ def _video_plan(plan: dict[str, Any] | None) -> bool:
     return any(isinstance(scene.get("video_layout"), dict) for scene in (plan or {}).get("scenes") or [])
 
 
+def fit_video_plan_boxes(plan: dict[str, Any]) -> dict[str, Any]:
+    """Clamp design boxes only — safe on compact AI beats before expand."""
+    result = deepcopy(plan)
+    for scene in result.get("scenes") or []:
+        layout = scene.get("video_layout")
+        if not isinstance(layout, dict):
+            continue
+        design = layout.get("design")
+        if not isinstance(design, dict):
+            continue
+        elements = {e["id"]: e for e in scene.get("elements") or [] if isinstance(e, dict) and "id" in e}
+        _clamp_layer_floors(design, elements)
+        _safe_handoff_transition(layout, design)
+    return result
+
+
+def maybe_fit_video_boxes(plan: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
+    # Run whenever design is present — overflow fails schema even if the reel
+    # flag is missing from a partial context during decode recovery.
+    del context
+    if not any(
+        isinstance(scene.get("video_layout"), dict) and isinstance(scene["video_layout"].get("design"), dict)
+        for scene in (plan or {}).get("scenes") or []
+    ):
+        return plan
+    return fit_video_plan_boxes(plan)
+
+
 def maybe_normalize_video_plan(plan: dict[str, Any], context: dict[str, Any]) -> dict[str, Any]:
     if not design_schema_enabled(context):
         return plan
@@ -173,7 +213,27 @@ def maybe_normalize_video_html(html: str, plan: dict[str, Any] | None, context: 
     del context  # API symmetry with plan normalize; video chrome is safe whenever video_layout exists.
     if not _video_plan(plan):
         return html
-    return normalize_video_html(html)
+    html = normalize_video_html(html)
+    # The capabilities runtime crops via its viewport after every model seek.
+    # A second inset on the video itself would clip the already cropped source.
+    viewport_style = "<style>#video-c-viewport > video{clip-path:none!important}</style>"
+    if any((scene.get("video_layout") or {}).get("design") for scene in (plan or {}).get("scenes", [])):
+        # The executor reparents the video viewport and declared media layers to body.
+        # An isolated main would trap its logo/text below those siblings, regardless of z-index.
+        html = _SHELL_STYLE.sub(
+            lambda m: (
+                m[1]
+                + re.sub(r"(?i)(^|;)\s*isolation\s*:\s*isolate(?:\s*!important)?\s*(?=;|$)", r"\1isolation:auto", m[2])
+                + m[3]
+                if m[1].lower().startswith("<main")
+                else m[0]
+            ),
+            html,
+        )
+        if viewport_style in html:
+            return html
+        html = re.sub(r"(<body\b[^>]*>)", lambda match: match[0] + viewport_style, html, count=1, flags=re.I)
+    return html
 
 
 def _design_layer_ids(plan: dict[str, Any] | None) -> list[str]:

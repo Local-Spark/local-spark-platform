@@ -16,12 +16,15 @@ CORRECTION_POLICY = {
     "comparison": "all-preencode-frames-exact-sha256",
     "margin_limit_ms": 1000,
     "rules": (
+        "Gauntlet trecho: corrija só o gap #1 de implementação (primeiro issue actionable "
+        "blocking/major por severidade e at_ms) dentro de localization. "
         "Cada issue major/blocking acionável inclui localization: scene_id, element_ids, start_ms, end_ms, "
         "margin_before_ms e margin_after_ms explícitos (0 quando dispensáveis, máximo 1000). "
         "Use tempos absolutos, intervalo central dentro da cena e contendo a evidência; margens dentro da fonte. "
-        "correction descreve o resultado esperado. A correção trata somente o primeiro problema priorizado, "
-        "sem trocar plano, direção, texto planejado, assets ou áudio. Fora do intervalo com margens, todos os "
-        "quadros devem ser idênticos. Se exigir replanejamento ou mudança global, marque não acionável. "
+        "correction descreve o resultado esperado. Sem trocar plano, direção, texto planejado, assets ou áudio. "
+        "Fora do intervalo com margens, todos os quadros devem ser idênticos. "
+        "Defeito de direção/material → replano (B1), nunca correct de trecho. "
+        "Se exigir replanejamento ou mudança global, marque não acionável. "
         "Não alegue isolamento de elementos pelo código nem qualidade comprovada pelo hash."
     ),
 }
@@ -67,13 +70,27 @@ def validate_location(composition: HTMLMotionComposition, issue: MotionIssue) ->
 
 
 def correction_scope(composition: HTMLMotionComposition, review: MotionReview) -> dict[str, Any]:
-    index, issue = next(
-        (i, item) for i, item in enumerate(review.issues) if item.actionable and item.severity in {"blocking", "major"}
-    )
+    rank = {"blocking": 0, "major": 1, "minor": 2}
+    candidates = [
+        (i, item)
+        for i, item in enumerate(review.issues)
+        if item.actionable
+        and item.severity in {"blocking", "major"}
+        and item.repair_kind not in {"direction", "material"}
+    ]
+    if not candidates:
+        # Legacy reviews without repair_kind still admit the first actionable major.
+        candidates = [
+            (i, item)
+            for i, item in enumerate(review.issues)
+            if item.actionable and item.severity in {"blocking", "major"}
+        ]
+    index, issue = sorted(candidates, key=lambda pair: (rank.get(pair[1].severity, 9), pair[1].at_ms, pair[0]))[0]
     region = validate_location(composition, issue)
     return {
         "version": "motion-correction-scope-v1",
         "issue_index": index,
+        "gap_index": 1,
         "region": region.model_dump(mode="json"),
         "expected_result": issue.correction,
         "evidence": {"at_ms": issue.at_ms, "sha256": issue.evidence_sha256},

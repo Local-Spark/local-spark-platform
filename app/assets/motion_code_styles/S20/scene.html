@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S20 · color-flood — transição (FACTS S20, lote B).
+  A cor da próxima seção INUNDA o quadro a partir de um ponto com significado: (1) o clique do cursor em
+  "próximo capítulo"; (2) o trecho que acabou de ser marcado. Máscara circular (arco + clip do canvas) com
+  raio em mola rápida criticamente amortecida, frente dura (sem feather); o conteúdo antigo fica ESTÁTICO sob
+  a máscara; o novo já nasce dentro do círculo (numeral do capítulo, título por blur-in). Nunca passa pelo
+  cinza sujo de um crossfade; duas inundações com >= 2 s entre elas. Fecho: régua no acento sob o carimbo e
+  a linha de apoio por máscara.
+  Tudo é desenhado num canvas, inteiro, a cada seek(t) (determinismo sob qualquer ordem de seeks).
+  Todas as cores derivam das 6 cores do CFG (paper, ink, wine, green, cream, accent).
+-->
+<style>
+  @font-face { font-family: "Fraunces"; src: url("../_fonts/Fraunces.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "JetBrainsMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f3eee2; }
+  #cv { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, spring, sp, P, rand } = window.CM;
+  const ease3 = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const D = {
+    duration: 5.52,
+    ch1: { kick: "CAPÍTULO 1 · O VETO", num: "1", title: "O tribunal\ndecidiu.", btn: "próximo capítulo →" },
+    ch2: { kick: "CAPÍTULO 2 · A REAÇÃO", num: "2", title: "E a resposta\nveio em horas.",
+           line_pre: "O conselho ", line_hl: "aprovou a proposta", line_pos: " na mesma noite." },
+    ch3: { kick: "CAPÍTULO 3 · A DECISÃO", num: "3", stamp: "APROVADO", meta: "decisão unânime · em vigor imediato" },
+    tag: "conteúdo de exemplo",
+    title1_in: 0.00,                 // título 1 por máscara (quadro 0 já tem capítulo, numeral, botão e cursor)
+    click1: 1.06,                    // clique -> inundação vinho (o cursor viaja de ~0,32 s até ~1,02 s)
+    mark_in: 2.16,                   // marca-texto no trecho
+    flood2: 3.26,                    // inundação verde nasce no trecho marcado (2,08 s depois da 1ª)
+    rule_in: 3.82,                   // régua do carimbo (enquanto ele assenta)
+    meta_in: 4.60,                   // linha de apoio por máscara (12 q depois da régua; o congelado medido fica em ~18 q)
+    paper: "#f3eee2", ink: "#2a2119", wine: "#571f27", green: "#1d4a38", cream: "#f2ead9", accent: "#c9531a"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  for (const k of ['ch1', 'ch2', 'ch3']) C[k] = Object.assign({}, D[k], (window.CFG || {})[k] || {});
+  window.DURATION = C.duration;
+  document.body.style.background = C.paper;
+
+  // ---------- cores: tudo derivado das 6 do CFG ----------
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mix = (a, b, u, al = 1) => { const A = hex(a), B = hex(b);
+    return `rgba(${Math.round(lerp(A[0], B[0], u))},${Math.round(lerp(A[1], B[1], u))},${Math.round(lerp(A[2], B[2], u))},${al})`; };
+  const PAL = [
+    { bg: C.paper, num: mix(C.paper, C.ink, 0.075), kick: C.accent, text: C.ink },
+    { bg: C.wine,  num: mix(C.wine, C.cream, 0.085), kick: mix(C.accent, C.cream, 0.55), text: C.cream, line: mix(C.cream, C.wine, 0.14) },
+    { bg: C.green, num: mix(C.green, C.cream, 0.07), kick: mix(C.green, C.cream, 0.62), text: C.cream, meta: mix(C.cream, C.green, 0.08) }
+  ];
+
+  const F = {
+    num: "300 900px Fraunces", kick: "600 32px JetBrainsMono", title: px => `560 ${px}px Fraunces`,
+    line: px => `480 ${px}px Archivo`, lineB: px => `700 ${px}px Archivo`, btn: px => `640 ${px}px Archivo`,
+    stamp: px => `820 ${px}px Archivo`, meta: px => `500 ${px}px JetBrainsMono`, tag: "500 28px JetBrainsMono"
+  };
+  for (const f of [F.num, F.kick, F.title(136), F.line(56), F.lineB(56), F.btn(44), F.stamp(220), F.meta(40), F.tag])
+    await document.fonts.load(f);
+  await document.fonts.ready;
+
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const setFont = (f, ls = '0px', stretch = 'normal') => { g.font = f; g.letterSpacing = ls; g.fontStretch = stretch; };
+  const W = (txt, f, ls, st) => { setFont(f, ls, st); return g.measureText(txt).width; };
+  const metrics = (f) => { setFont(f); const m = g.measureText('Hg'); return { A: m.fontBoundingBoxAscent, D: m.fontBoundingBoxDescent }; };
+  const baseOf = (top, px, lh, f) => { const m = metrics(f); return top + (px * lh - (m.A + m.D)) / 2 + m.A; };   // linha de base num box CSS
+
+  // ---------- layout medido (nada passa da área útil 150..1770) ----------
+  const fitPx = (lines, fontFn, px0, maxW, minPx, st = 'normal') => { let px = px0;
+    while (Math.max(...lines.map(l => W(l, fontFn(px), '0px', st))) > maxW && px > minPx) px -= 1; return px; };
+  const t1Lines = C.ch1.title.split('\n'), t2Lines = C.ch2.title.split('\n');
+  const t1px = fitPx(t1Lines, F.title, 136, 1500, 64), t2px = fitPx(t2Lines, F.title, 136, 1500, 64);
+  const lineTxt = C.ch2.line_pre + C.ch2.line_hl + C.ch2.line_pos;
+  let lpx = 56;
+  while ((W(C.ch2.line_pre, F.line(lpx)) + W(C.ch2.line_hl, F.lineB(lpx)) + W(C.ch2.line_pos, F.line(lpx))) > 1620 && lpx > 40) lpx -= 1;
+  const btnPx = fitPx([C.ch1.btn], F.btn, 44, 1400, 40);
+  const metaPx = fitPx([C.ch3.meta], F.meta, 40, 1620, 28);
+  // carimbo: 1 linha até 150 px; senão 2 linhas no maior corpo que cabe
+  let stampLines = [C.ch3.stamp], stampPx = fitPx([C.ch3.stamp], F.stamp, 220, 1620, 150, 'expanded');
+  if (W(C.ch3.stamp, F.stamp(stampPx), '0px', 'expanded') > 1620) {
+    const words = C.ch3.stamp.split(/\s+/); let best = null;
+    for (let k = 1; k < words.length; k++) { const L = [words.slice(0, k).join(' '), words.slice(k).join(' ')];
+      const px = fitPx(L, F.stamp, 220, 1620, 90, 'expanded'); if (!best || px > best.px) best = { L, px }; }
+    stampLines = best.L; stampPx = best.px;
+  }
+  const kickLS = 32 * 0.2 + 'px';
+  const t1Top = 330, t2Top = 330;
+  const lnTop = Math.max(690, t2Top + t2Lines.length * t2px * 1.02 + 70);
+  const stTop = 380, stLH = 0.98;
+  const stBottom = stTop + stampLines.length * stampPx * (stampLines.length > 1 ? stLH : 1);
+  const ruleTop = stBottom + 26, metaTop = stBottom + 70;
+  const stampW = Math.max(...stampLines.map(l => W(l, F.stamp(stampPx), '0px', 'expanded')));
+  // botão
+  const bw = W(C.ch1.btn, F.btn(btnPx)) + 96, bh = btnPx + 60, bx = 150, by = 700;
+  const P1 = { x: bx + bw / 2, y: by + bh / 2 };
+  // trecho marcado (causa da 2ª inundação)
+  const preW = W(C.ch2.line_pre, F.line(lpx)), hlW = W(C.ch2.line_hl, F.lineB(lpx));
+  const lnBase = baseOf(lnTop, lpx, 1.3, F.line(lpx));
+  const P2 = { x: 150 + preW + hlW / 2, y: lnTop + lpx * 1.3 * 0.55 };
+  const RMAX = p => Math.hypot(Math.max(p.x, 1920 - p.x), Math.max(p.y, 1080 - p.y)) * 1.02;
+  const R1 = RMAX(P1), R2 = RMAX(P2);
+
+  // ---------- grão fixo ----------
+  const grain = document.createElement('canvas'); grain.width = 960; grain.height = 540;
+  { const gx = grain.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.43 + 31) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 7; }
+    gx.putImageData(id, 0, 0); }
+  const cursorPath = new Path2D("M5.2 2.8 L5.2 19.6 L9.5 15.6 L12.3 21.8 L15.3 20.4 L12.5 14.3 L18.4 13.9 Z");
+
+  // ---------- primitivas ----------
+  const text = (s, x, y, f, col, ls = '0px', st = 'normal', align = 'left') => { setFont(f, ls, st); g.textAlign = align;
+    g.textBaseline = 'alphabetic'; g.fillStyle = col; g.fillText(s, x, y); };
+  const pill = (x, y, w, h, r, col) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = col; g.fill(); };
+  const clipLeft = (x0, u) => { g.beginPath(); g.rect(-10, -10, x0 + u, 1100); g.clip(); };      // máscara na direção da escrita
+  const q = x => Math.round(x * 4) / 4;
+
+  function common(k) {
+    const L = PAL[k], ch = C['ch' + (k + 1)];
+    g.fillStyle = L.bg; g.fillRect(0, 0, 1920, 1080);
+    text(ch.num, 1830, baseOf(40, 900, 1, F.num), F.num, L.num, '-36px', 'normal', 'right');
+    text(ch.kick, 150, baseOf(132, 32, 1, F.kick), F.kick, L.kick, kickLS);
+    g.fillStyle = L.kick; g.beginPath(); g.roundRect(150, 188, 140, 5, 3); g.fill();
+  }
+  function titleBlock(lines, px, top, col, x = 150) {
+    const b0 = baseOf(top, px, 1.02, F.title(px));
+    lines.forEach((l, i) => text(l, x, b0 + i * px * 1.02, F.title(px), col, `${(-0.022 * px).toFixed(2)}px`));
+  }
+  function layer0(t) {
+    common(0);
+    const u = clamp(inv(C.title1_in, C.title1_in + 0.72, t));   // reveal em ritmo de leitura: cobre a abertura até o cursor ganhar velocidade
+    if (u > 0) { g.save(); const tw = Math.max(...t1Lines.map(l => W(l, F.title(t1px)))); clipLeft(150, u * (tw + 40));
+      titleBlock(t1Lines, t1px, t1Top, PAL[0].text); g.restore(); }
+    pill(bx, by, bw, bh, bh / 2, C.ink);
+    text(C.ch1.btn, bx + 48, baseOf(by + 28, btnPx, 1, F.btn(btnPx)), F.btn(btnPx), C.cream);
+  }
+  function layer1(t) {
+    common(1);
+    // título 2 entra DENTRO do círculo por blur-in 0,26 s, sem cruzar com o texto velho
+    const tb = clamp(inv(C.click1 + 0.34, C.click1 + 0.60, t));
+    if (tb > 0) { g.save(); g.globalAlpha = Math.round(tb * 64) / 64;
+      if (tb < 1) g.filter = `blur(${((1 - tb) * 12).toFixed(2)}px)`;
+      titleBlock(t2Lines, t2px, t2Top + q(lerp(26, 0, clamp(sp(t, C.click1 + 0.34, P.SLOW)))), PAL[1].text); g.restore(); }
+    const lb = clamp(inv(C.click1 + 0.52, C.click1 + 0.78, t));
+    if (lb > 0) {
+      const dy = q(lerp(22, 0, clamp(sp(t, C.click1 + 0.52, P.SLOW))));
+      g.save(); g.globalAlpha = Math.round(lb * 64) / 64; if (lb < 1) g.filter = `blur(${((1 - lb) * 10).toFixed(2)}px)`;
+      const y = lnBase + dy;
+      // marca-texto atrás do trecho (velocidade constante)
+      const mp = clamp(inv(C.mark_in, C.mark_in + 0.48, t));
+      if (mp > 0) { g.fillStyle = C.accent; g.beginPath();
+        g.roundRect(150 + preW - 0.12 * lpx, y - lpx * 0.80, (hlW + 0.24 * lpx) * mp, lpx * 1.02, 6); g.fill(); }
+      text(C.ch2.line_pre, 150, y, F.line(lpx), PAL[1].line);
+      text(C.ch2.line_hl, 150 + preW, y, F.lineB(lpx), C.cream);
+      text(C.ch2.line_pos, 150 + preW + hlW, y, F.line(lpx), PAL[1].line);
+      g.restore();
+    }
+  }
+  function layer2(t) {
+    common(2);
+    const su = clamp(sp(t, C.flood2 + 0.26, P.MORPH)), sb = clamp(inv(C.flood2 + 0.24, C.flood2 + 0.50, t));
+    if (sb > 0) {
+      g.save(); g.globalAlpha = Math.round(sb * 64) / 64; if (sb < 1) g.filter = `blur(${((1 - sb) * 12).toFixed(2)}px)`;
+      const s = lerp(0.965, 1, su), dy = lerp(30, 0, su);
+      g.translate(150, stTop + dy); g.scale(s, s);
+      const b0 = baseOf(0, stampPx, stampLines.length > 1 ? stLH : 1, F.stamp(stampPx));
+      stampLines.forEach((l, i) => text(l, 0, b0 + i * stampPx * stLH, F.stamp(stampPx), C.cream, `${(-0.015 * stampPx).toFixed(2)}px`, 'expanded'));
+      g.restore();
+    }
+    const ru = clamp(inv(C.rule_in, C.rule_in + 0.30, t));
+    if (ru > 0) { g.fillStyle = C.accent; g.beginPath(); g.roundRect(156, ruleTop, Math.max(22, (stampW - 12) * ru), 22, 11); g.fill(); }
+    const mu = clamp(inv(C.meta_in, C.meta_in + 0.30, t));
+    if (mu > 0) { const mw = W(C.ch3.meta, F.meta(metaPx), '2px');
+      g.save(); clipLeft(150, mu * (mw + 30));
+      text(C.ch3.meta, 150, baseOf(metaTop, metaPx, 1.5, F.meta(metaPx)), F.meta(metaPx), PAL[2].meta, `${(0.05 * metaPx).toFixed(2)}px`);
+      g.restore();
+      // cabeça da revelação: bloco no acento correndo na frente da máscara (entrada decisiva, some no fim)
+      if (mu < 1) { g.fillStyle = C.accent; g.beginPath();
+        g.roundRect(150 + mu * (mw + 30), metaTop + metaPx * 0.75 - metaPx * 0.62, metaPx * 0.42, metaPx * 1.06, 4); g.fill(); }
+    }
+  }
+
+  window.seek = function (t) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none';
+    layer0(t);
+    // inundação 1: vinho nasce no clique (mola criticamente amortecida, frente dura)
+    const r1 = R1 * clamp(spring(t - (C.click1 + 0.12), P.FAST[0] * 0.62, 1));
+    if (r1 > 0.5) { g.save(); g.beginPath(); g.arc(P1.x, P1.y, r1, 0, Math.PI * 2); g.clip(); layer1(t); g.restore(); }
+    // inundação 2: verde nasce no trecho marcado
+    const r2 = R2 * clamp(spring(t - C.flood2, P.FAST[0] * 0.62, 1));
+    if (r2 > 0.5) { g.save(); g.beginPath(); g.arc(P2.x, P2.y, r2, 0, Math.PI * 2); g.clip(); layer2(t); g.restore(); }
+    // cursor: viaja do repouso ao botão do quadro ~8 até ~1 s (a abertura nunca fica parada), clica, some
+    const rest = { x: 1360, y: 930 }, onBtn = { x: P1.x + 40, y: P1.y + 12 };
+    const fade = 1 - clamp(inv(C.click1 + 0.30, C.click1 + 0.60, t));
+    if (fade > 0) {
+      const cu = ease3(clamp(inv(C.click1 - 0.74, C.click1 - 0.04, t)));
+      const dx = onBtn.x - rest.x, dy = onBtn.y - rest.y, len = Math.hypot(dx, dy) || 1, arc = Math.sin(Math.PI * cu) * 0.06 * len;
+      const cx = lerp(rest.x, onBtn.x, cu) - dy / len * arc, cy = lerp(rest.y, onBtn.y, cu) + dx / len * arc;
+      const press = clamp(spring(t - C.click1, 45, 0.72)) - clamp(spring(t - (C.click1 + 0.10), 22, 0.72));
+      const s = (70 / 24) * (1 - 0.13 * clamp(press, 0, 1));
+      g.save(); g.globalAlpha = Math.round(fade * 64) / 64;
+      g.translate(q(cx - 10 + 70 * 0.14), q(cy - 8 + 70 * 0.10)); g.scale(s, s); g.translate(-24 * 0.14, -24 * 0.10);
+      g.lineJoin = 'round'; g.lineWidth = 1.5; g.fillStyle = C.ink; g.strokeStyle = C.paper;
+      g.fill(cursorPath); g.stroke(cursorPath); g.restore();
+    }
+    // selo "conteúdo de exemplo" (sempre visível)
+    setFont(F.tag, `${(0.06 * 28).toFixed(2)}px`); const tw = g.measureText(C.tag).width;
+    pill(1830 - tw - 32, 1010 - 51, tw + 32, 51, 6, mix(C.ink, C.ink, 0, 0.45));
+    text(C.tag, 1830 - tw - 16, 1010 - 17, F.tag, C.cream, `${(0.06 * 28).toFixed(2)}px`);
+    g.drawImage(grain, 0, 0, 1920, 1080);
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

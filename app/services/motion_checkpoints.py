@@ -72,10 +72,14 @@ class MotionCheckpoints:
         prepared: PreparedMotionInput,
         artifact: MotionConstructionPlan | HTMLMotionComposition,
         effects: MotionEffects,
+        *,
+        recovery_model_operation: UUID | None = None,
     ) -> None:
-        if not prepared.context.get("request", {}).get("review_checkpoints"):
+        if not recovery_model_operation and not prepared.context.get("request", {}).get("review_checkpoints"):
             raise AuthError("MOTION_CHECKPOINT_NOT_REQUESTED", 409)
-        model_operation = uuid5(row["operation_id"], "generate:plan:0" if stage == "plan" else "generate:0")
+        model_operation = recovery_model_operation or uuid5(
+            row["operation_id"], "generate:plan:0" if stage == "plan" else "generate:0"
+        )
         async with self.requests.database.transaction(row["tenant_id"], row["actor_id"]) as session:
             await self.requests.locked_running(session, row, token)
             model = await self.effect(session, row, model_operation)
@@ -108,6 +112,16 @@ class MotionCheckpoints:
                 "Plan approval permits implementation; render approval permits storyboard capture only.",
             ],
         }
+        if stage == "plan" and isinstance(artifact, MotionConstructionPlan):
+            import asyncio
+
+            from app.services.motion_composition_cards import composition_cards
+
+            cards = await asyncio.to_thread(composition_cards, artifact, prepared)
+            if cards:
+                packet["composition_cards"] = cards
+        if recovery_model_operation:
+            packet["recovered_model_operation"] = str(recovery_model_operation)
         operation = checkpoint_id(row["operation_id"], stage)
         await effects.claim(row, token, operation, "review", packet)
         await effects.received(row, token, operation, {"content_sha256": digest(packet)}, 0)

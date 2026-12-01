@@ -3,7 +3,7 @@
 import base64
 import hashlib
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 from uuid import UUID, uuid5
 
@@ -27,6 +27,28 @@ class MotionEffects:
         self.payloads = MotionPayloads(
             requests.context, store if store is not None else MaterialStore(requests.settings)
         )
+
+    async def read_response(self, row: dict[str, Any], operation: UUID) -> tuple[str, dict[str, Any] | None] | None:
+        """Restore from this adapter's durable effect store, without dispatching."""
+        async with self.requests.database.transaction(row["tenant_id"], row["actor_id"]) as session:
+            saved = (
+                (
+                    await session.execute(
+                        text("""SELECT state,response_ciphertext FROM motion_effects
+                    WHERE tenant_id=:tenant AND business_id=:business AND request_id=:request
+                    AND operation_id=:operation"""),
+                        dict(
+                            tenant=row["tenant_id"], business=row["business_id"], request=row["id"], operation=operation
+                        ),
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+        if saved is None:
+            return None
+        value = await self.payloads.open(row, saved["response_ciphertext"]) if saved["response_ciphertext"] else None
+        return saved["state"], value
 
     async def persist_payload(self, row: dict[str, Any], token: UUID, operation: UUID, slot: str, value: object) -> str:
         upload_operation = uuid5(operation, "payload:" + slot)
@@ -194,13 +216,24 @@ class MotionEffects:
             if type(maximum) is not int or maximum <= 0 or rate <= 0:
                 raise AuthError("MOTION_OUTPUT_COST_BOUND_REQUIRED", 409)
             output_bound = (maximum * rate + 999999) // 1000000
-            if output_bound > reserve:
+            # Detailed design reviews share the configured generation ceiling. Count
+            # their inputs before sizing the actual output to the existing hold.
+            design_review = request.kind == "review" and request.context.get("design_system_contract")
+            if output_bound > reserve and not design_review:
                 raise AuthError("MOTION_OUTPUT_COST_EXCEEDS_RESERVATION", 409)
             validate_tariff(provider.model, settings.motion_ai_input_usd_micros_per_million_tokens, rate)
             count = await provider.count_input_tokens(request, payload)
             bound = cost_bound(count, maximum, settings.motion_ai_input_usd_micros_per_million_tokens, rate)
             if bound["maximum_usd_micros"] > reserve:
-                raise AuthError("MOTION_TOTAL_COST_EXCEEDS_RESERVATION", 409)
+                # The count endpoint prices only input. Bind the affordable output limit
+                # to both the signed payload and the request rebuilt by submit().
+                input_rate = settings.motion_ai_input_usd_micros_per_million_tokens
+                affordable = (reserve * 1_000_000 - count * input_rate) // rate
+                if affordable < 1024:
+                    raise AuthError("MOTION_TOTAL_COST_EXCEEDS_RESERVATION", 409)
+                request = replace(request, output_token_cap=affordable)
+                payload = {**payload, "max_output_tokens": affordable}
+                bound = cost_bound(count, affordable, input_rate, rate)
         signed = {
             "provider": provider.provider,
             "model": provider.model,

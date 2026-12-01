@@ -3,6 +3,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),{test}=require(
 const {chromium}=require(process.env.MOTION_PLAYWRIGHT_PATH||'playwright');
 const {failureCode}=require('../../assets/motion_html_renderer/runner.cjs');
 const guard=fs.readFileSync('app/assets/motion_video/video-reel-v1.js','utf8');
+const editorialGuard=fs.readFileSync('app/assets/motion_video/video-reel-v5.js','utf8');
 const plan=JSON.parse(fs.readFileSync('app/tests/fixtures/motion_video_reel.json','utf8'));
 const skill=fs.readFileSync('app/assets/motion_skills/instagram-reel-video-v19.md','utf8');
 const scrimHelper=skill.split('```javascript\n')[1].split('```')[0];
@@ -30,16 +31,24 @@ body{margin:0}#sourcewrap{position:absolute;inset:0}video{position:absolute;widt
   border:'FULL_BLEED',textfill:'READABLE',textbackground:'READABLE',textclip:'READABLE',rounded:'FULL_BLEED',rotated:'FULL_BLEED',behind:'KIT_OVERLAY',textbehind:'READABLE',unloaded:'FULL_BLEED',duplicate:'DOM_ID',poster:'KIT_OVERLAY',label:'UNPLANNED',logo:'KIT_OVERLAY',
   hero:'KIT_OVERLAY',footer:'READABLE',contrast:'READABLE',static:'TEXT_NOT',cancel:'TEXT_NOT',small:'READABLE',
   text_br:'READABLE',text_span:'READABLE',fading_scrim:'READABLE',fading_parent:'READABLE',declared_graphic:'UNPLANNED',transparent:'READABLE',pseudo:'UNPLANNED',duplicate_id:'DOM_ID',endpoint:'TEXT_NOT'};
- for(const mode of ['valid','v19','multiline',...Object.keys(failures)]){
+ const editorial=['editorial-cream','editorial-dark','editorial-stroke','editorial-illegible'];
+ for(const mode of ['valid','v19','multiline',...editorial,...Object.keys(failures)]){
   await page.goto('http://motion.test/',{waitUntil:'domcontentloaded'});
   await page.evaluate(async()=>{await Promise.all([...document.images].map(i=>i.decode()));const v=document.querySelector('video');if(v.readyState<2)await Promise.race([new Promise(r=>v.addEventListener('loadeddata',r,{once:true})),new Promise((_,r)=>setTimeout(()=>r(new Error('media readyState='+v.readyState+' error='+v.error?.code)),5000))]);});
   const executionPlan=structuredClone(plan);
+  if(editorial.includes(mode)) executionPlan.scenes[0].video_layout.design={layers:[]};
   if(mode==='declared_graphic') executionPlan.scenes[0].elements.push({
     ...structuredClone(plan.scenes[0].elements[2]),id:'decorative-stroke',role:'graphic'
   });
   await page.evaluate(({helper,scrimHelper,plan,mode})=>{
    (0,eval)(helper);window.seek=ms=>videoTextSeek(document.getElementById('cta'),plan.scenes[0].elements[2].beats,mode==='static'?700:mode==='endpoint'&&ms!==0&&ms!==3000?700:ms);
    const v=document.getElementById('recording'),b=document.getElementById('backing'),t=document.getElementById('cta'),logo=document.getElementById('logo');
+   if(mode.startsWith('editorial-')){
+    if(mode==='editorial-cream') b.style.padding='0'; // Exercises tight plates during the subpixel tail of a beat.
+    b.style.background=mode==='editorial-dark'?'#FFF8EC':'transparent';
+    t.style.color=['editorial-dark','editorial-illegible'].includes(mode)?'#3b241c':'#FFF8EC';
+    if(mode==='editorial-stroke'){t.style.color='#8E473F';t.style.webkitTextStroke='1px #FFF8EC';}
+   }
    if(['v19','multiline','text_br','text_span','fading_scrim','fading_parent','declared_graphic'].includes(mode)) {
     (0,eval)(scrimHelper);
     const seek=window.seek;
@@ -84,8 +93,9 @@ body{margin:0}#sourcewrap{position:absolute;inset:0}video{position:absolute;widt
    if(mode==='pseudo'){const s=document.createElement('style');s.textContent='#sourcewrap::after{content:"brand";position:absolute;inset:0;background:beige}';document.head.append(s);}
    if(mode==='duplicate_id')t.after(t.cloneNode(true));
   },{helper,scrimHelper,plan:executionPlan,mode});
-  await page.evaluate(({guard,plan})=>(0,eval)('('+guard+')')(plan),{guard,plan:executionPlan});
-  if(['valid','v19','multiline'].includes(mode)){
+  await page.evaluate(({guard,plan})=>(0,eval)('('+guard+')')(plan),{guard:editorial.includes(mode)?editorialGuard:guard,plan:executionPlan});
+  if(mode==='editorial-illegible') await assert.rejects(page.evaluate(()=>window.seek(700)),/READABLE_ACTION_OVERLAY_REQUIRED/);
+  else if(['valid','v19','multiline',...editorial].includes(mode)){
    for(let i=0;i<=90;i++)await page.evaluate(ms=>window.seek(ms),i*100/3);
    for(const ms of [3000,2700,1200,700,699,300,299,150,0])await page.evaluate(ms=>window.seek(ms),ms);
   } else if(mode==='text_br'||mode==='text_span') {

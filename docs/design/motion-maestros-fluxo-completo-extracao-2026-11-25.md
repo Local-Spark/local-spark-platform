@@ -1,5 +1,18 @@
 # Extração do fluxo Maestros da IA → lab HTML (inventário máximo)
 
+## Atualização de execução — 25/11/2026
+
+Implementação inicial 0 → B4 autorizada posteriormente, com evidência e parciais
+em [sequência B](motion-maestros-html-sequencia-pos-programa-a-2026-11-25.md).
+§7b agora tem adapter Pexels de fotos, desligado/sem budget por default: seleção
+por menor ID entre até três resultados; queries de textura atmosférica por mood,
+preview ao builder/critic, proveniência pinada e restauração dos bytes sem busca.
+Threshold inicial: menos de 3 fotos úteis; uma busca por run. Não cobre clips,
+seleção multi-provider ou detecção automática de faces/texto. Rejeição visual é
+responsabilidade explícita do review. Configuração em `.env.example`; testes usam
+MockTransport, sem API real. B5 local gated entregue; aceite humano e Café regen
+continuam pendentes.
+
 **Data:** 25/11/2026  
 **Estado:** documentação de extração; **não autoriza** implementação, chamada
 paga, geração Café, Remotion, HeyGen/TTS/avatar, inventar assets nem colar 41
@@ -286,51 +299,51 @@ Maestros. Não substituído por score automático.
 Marcar na implementação: **já** / **B#** / **fora** / **programa C**.
 
 ### Processo
-- [ ] Preflight doctor (deps renderer, ffmpeg, keys, Temporal)
-- [ ] Estado por run + resume só de estágio verificado
-- [ ] Hierarquia processo > brief > modelo
-- [ ] Creative brief de registry (1 identity / peça)
-- [ ] Scene-record por insert
-- [ ] Loop Gauntlet (critic cego + teto)
-- [ ] Correção por trecho vs replano direção
-- [ ] Veredito humano nos MP4s
-- [ ] Capricho: prova executável por fatia
+- [x] Preflight doctor (deps renderer, ffmpeg, keys, Temporal) — R1
+- [x] Estado por run + resume só de estágio verificado
+- [x] Hierarquia processo > brief > modelo — R2
+- [x] Creative brief de registry (1 identity / peça)
+- [x] Scene-record por insert
+- [x] Loop Gauntlet (critic cego + teto)
+- [x] Correção por trecho vs replano direção
+- [ ] Veredito humano nos MP4s — mapa A/R/M no lab; **WA E2E adiado**
+- [x] Capricho: prova executável por fatia — docs/CI only
 
 ### Direção / edição
-- [ ] Formato M01–M05 declarado
-- [ ] Operação explicativa (relação) antes do estilo
-- [ ] Edit plan por beat (palette EDIT_STYLES traduzida)
-- [ ] Progressão temporal forçada (terços / estados)
-- [ ] Beats prep / acento / repouso
-- [ ] Pacing ~2–2,5s por tela (heurística)
-- [ ] Safe margins 9:16
-- [ ] Gap-free timeline / sem flash de camada
-- [ ] Anti style-drift / anti-(21)
+- [x] Formato M01–M05 declarado
+- [x] Operação explicativa (relação) antes do estilo
+- [x] Edit plan por beat (palette EDIT_STYLES traduzida)
+- [x] Progressão temporal forçada (terços / estados)
+- [x] Beats prep / acento / repouso — R3 progression-v2
+- [x] Pacing ~2–2,5s por tela (heurística)
+- [x] Safe margins 9:16
+- [x] Gap-free timeline / sem flash de camada
+- [x] Anti style-drift / anti-(21) — R10
 
 ### Visual / camadas
-- [ ] Cover full-bleed abertura (A)
-- [ ] Anti fundo lavagem / collage (A)
-- [ ] PIP/janela M04 com fundo real
-- [ ] Stagger / kinetic caption
-- [ ] Graphic SVG / layers com função
-- [ ] Região protegida do sujeito (M03)
-- [ ] Máscara pessoa M02 (B5)
-- [ ] Evidence real only (sem print inventado como prova do cliente)
-- [ ] Stock Pexels gated (§7b) quando kit insuficiente
-- [ ] Code-motion rules (sem portar 70 estilos)
+- [x] Cover full-bleed abertura (A)
+- [x] Anti fundo lavagem / collage (A)
+- [x] PIP/janela M04 com fundo real
+- [x] Stagger / kinetic caption — R5
+- [ ] Graphic SVG / layers com função — parcial (layers com função; SVG catálogo fora)
+- [x] Região protegida do sujeito (M03)
+- [x] Máscara pessoa M02 (B5) — local-ellipse gated; rembg/Café opcional a pedido
+- [x] Evidence real only (sem print inventado como prova do cliente) — R4
+- [x] Stock Pexels gated (§7b) quando kit insuficiente
+- [x] Code-motion rules (sem portar 70 estilos) — R6
 
 ### Áudio / fala
-- [ ] ASR palavras + confiança
-- [ ] EDL speech-safe + remonte perceptível
-- [ ] Música + duck
-- [ ] SFX em acento declarado
-- [ ] Suppress subtítulo quando caption cinética
+- [x] ASR palavras + confiança
+- [x] EDL speech-safe + remonte perceptível
+- [x] Música + duck
+- [x] SFX em acento declarado — + R7 fases
+- [x] Suppress subtítulo quando caption cinética
 
 ### Fiscal
-- [ ] Samples densos / adaptativos (B4)
-- [ ] Issues com `t_ms`
-- [ ] QCR determinísticos pinados
-- [ ] QC graduado opcional (se budget)
+- [x] Samples densos / adaptativos (B4)
+- [x] Issues com `t_ms`
+- [x] QCR determinísticos pinados
+- [x] QC graduado opcional (se budget) — R9 off default
 
 ### Explicitamente fora deste programa
 - [ ] Remotion como renderer

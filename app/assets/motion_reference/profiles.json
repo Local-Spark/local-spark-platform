@@ -1,0 +1,44 @@
+{
+  "showreel": {
+    "slug": "showreel",
+    "video_sha256": "81e4240a2279689f8e9bf784c17ca7c6cc58c5e45e813eab5a5a9f966012f94f",
+    "video": "galeria/videos/showreel.mp4",
+    "sheet": "estilos/showreel/ESTILO.md",
+    "mechanism": "Um objeto ou gesto conduz o olhar entre planos; alternar impulso e repouso para a leitura.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 10.46,
+      "near_still_fraction": 0.515,
+      "peak_times_s": [
+        10.5,
+        11.0,
+        11.5,
+        13.0,
+        14.5
+      ]
+    },
+    "filmstrip_sha256": "d634cfebdb57dadb9a8e7f1efd16486fff77622281ebf379bd06d3fc51b4bd6d",
+    "preview_sha256": "d7d19299af57fb74e1fa3c5c6f15b8581fa04505b1a7dfdbcdceaca779d3f923"
+  },
+  "barco-e-montanha": {
+    "slug": "barco-e-montanha",
+    "video_sha256": "39d5ca3f48a7bd9bf010dd0bac8b167ec31c11b60cdce382c3bcebcb1ada0b9e",
+    "video": "galeria/videos/barco-e-montanha.mp4",
+    "sheet": "estilos/barco-e-montanha/ESTILO.md",
+    "mechanism": "Camadas em planos de profundidade distintos mantêm o foco enquanto luz e cenário evoluem gradualmente.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 3.85,
+      "near_still_fraction": 0.0,
+      "peak_times_s": [
+        7.5,
+        8.0,
+        12.0,
+        12.5,
+        14.0
+      ]
+    },
+    "filmstrip_sha256": "96e2cb6e0eea6ff9f61c656959267dcd1a996da87019c4c16d6c4b706b3ba8a9",
+    "preview_sha256": "4ed5be45a2359f88e25e598060fa3f7f99d621c965538b5f161b38bdb866da98"
+  }
+}

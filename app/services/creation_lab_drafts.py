@@ -106,6 +106,22 @@ class CreationLabDrafts:
             if row is None:
                 raise AuthError("CREATION_LAB_RUN_NOT_FOUND", 404)
             result = self.present(dict(row))
+            if row["origin"] == "lab" and row["format"] == "reel" and row["state"] in {"failed", "uncertain"}:
+                result["can_resume_storyboard"] = bool(
+                    await session.scalar(
+                        text("""
+                    SELECT r.trace_expires_at > now()
+                    AND r.failure_code IS DISTINCT FROM 'MOTION_STAGING_REQUIRES_PLAN_REVISION' AND EXISTS(
+                        SELECT 1 FROM creation_lab_effects e
+                        WHERE e.run_id=r.id AND e.kind='render' AND (e.state='received' OR
+                          (r.failure_code='MOTION_VIDEO_KIT_OVERLAY_REQUIRED' AND e.state='claimed'
+                           AND e.provider IS NULL AND e.reserved_usd_micros=0)))
+                    AND NOT EXISTS(SELECT 1 FROM creation_lab_versions WHERE run_id=r.id)
+                    AND NOT EXISTS(SELECT 1 FROM creation_lab_checkpoints WHERE run_id=r.id AND stage='storyboard')
+                    FROM creation_lab_runs r WHERE r.id=:run"""),
+                        {"run": run},
+                    )
+                )
             # Explain historical generic failures from existing evidence only.
             # Never rewrite their financial state or repeat the provider call.
             if row["failure_code"] == "CREATION_LAB_IMAGE_EXECUTION_FAILED":

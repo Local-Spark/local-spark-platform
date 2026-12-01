@@ -7,6 +7,7 @@ selected.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, Protocol, cast
@@ -15,7 +16,15 @@ from uuid import UUID
 from app.db.session import Database
 from app.services.auth import AuthError
 from app.services.creative_catalog import catalog_candidates, selected_catalog_snapshot
-from app.services.editorial_conversation import NEGATION
+
+# Rejective phrasing only — not every "não"/"sem" in natural copy
+# (e.g. "ainda não conhece" is brand audience, not a catalog refusal).
+_CATALOG_REJECTION = re.compile(
+    r"\b(?:não|nao)\s+(?:quero|queria|faz(?:er)?|fa[cç]a|envie|usa|use|mostre|inclua|coloque|ponha)\b|"
+    r"\b(?:nunca|jamais|nenhum|nenhuma|ninguém|ninguem)\b|"
+    r"\bsem\s+[\wÀ-ÿ]",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -85,9 +94,9 @@ async def resolve_catalog_context(
         if status not in {"no_text", "not_found", "catalog_too_large", "too_many_matches"}:
             return CatalogResolution("invalid_decision")
         return CatalogResolution(cast(Literal["no_text", "not_found", "catalog_too_large", "too_many_matches"], status))
-    # The lexical candidate is never an affirmative instruction. Negation is
-    # conservatively routed to clarification, including benign "sem glúten".
-    if NEGATION.search(bounded_message):
+    # Lexical candidates are never affirmative. Only rejective phrasing skips
+    # the interpreter (ex.: "não quero X", "sem glúten") — not "ainda não conhece".
+    if _CATALOG_REJECTION.search(bounded_message):
         return CatalogResolution("clarify")
     choices = cast(list[dict[str, str]], result["candidates"])
     version = cast(int, result["catalog_version"])

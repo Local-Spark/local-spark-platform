@@ -275,14 +275,9 @@ def validate_photo_polish(
             related = {i for p in photos for i in p.related_element_ids}
             # V8: energia/continuidade da cena pode vir da primária ou de text/graphic related.
             candidates = (
-                photos
-                + [e for e in scene.elements if e.id in related and e.role in {"text", "graphic"}]
+                photos + [e for e in scene.elements if e.id in related and e.role in {"text", "graphic"}]
                 if context["photo_polish_contract"] == PHOTO_POLISH_CONTRACT
-                else [
-                    e
-                    for e in scene.elements
-                    if scene.photo_layout and e.id == scene.photo_layout.primary_element_id
-                ]
+                else [e for e in scene.elements if scene.photo_layout and e.id == scene.photo_layout.primary_element_id]
             )
             intervals = [
                 (max(scene.start_ms, b.start_ms), min(scene.end_ms, b.end_ms))

@@ -1,8 +1,91 @@
 # Galeria criativa do produto — envelope completo (kit = STYLE_GALLERY)
 
+## Fechamento dos ajustes contratuais 1–2
+
+Freeze e duração pelos dials passaram nos testes e na integração de persistência.
+Revalidação usa exclusivamente brief persistido, schema e SHA; registry vivo não
+é consultado. Escopo é reel com source de vídeo. Photo-only não ganha brief.
+Fatia 0 tecnicamente corrigida; dials/chrome/pacing perceptuais seguem parcialmente
+fiscalizados conforme [sequência B](motion-maestros-html-sequencia-pos-programa-a-2026-11-25.md),
+sem declarar paridade ou aceite visual. A nota de fatia ativa foi retirada de AGENTS.
+
+## Implementação em andamento — 25/11/2026
+
+O pedido posterior do titular autoriza código, começando por esta fatia; as
+menções históricas abaixo a “não implementar” descrevem o estado da especificação
+antes desse pedido. Não há autorização de nova geração Café ou gasto externo.
+
+### Decisões executadas
+
+- Registry do serviço `motion_gallery`: calma ACTIVE e promo candidate. A tabela
+  numérica foi pinada em low=320ms/56ms, med=240ms/40ms, high=180ms/30ms
+  (entrada/stagger); somente low está selecionável nesta fatia. Uso de 56ms
+  segue a tabela §3, em vez do exemplo preliminar de 40ms no §2.
+- Paleta e fontes vêm de `kit.overrides`, incluindo revisão confirmada. Scrim
+  deriva de primary com alpha `8C` (~55%). Não se lê a paleta default do demo
+  como identidade do cliente. Kit desconhecido continua gate real; seleção
+  criativa inválida/candidate usa calm do mesmo kit e warning estável.
+- Wire: propriedades criativas agrupadas em `creative_brief.envelope`; o plano
+  declara `creative_direction` igual ao envelope e `creative_brief_sha256`.
+  Essa separação evita pedir ao modelo que reemita metadados do servidor.
+- Captura no lab context antes de provider, snapshot durável mais trace dedicado
+  (`stage=creative_brief`, `slot=evidence`, pois esse é o enum existente do banco).
+  Escrita no coordenador compartilhado v2 e no caminho legado, sem migration,
+  commit separado ou novo efeito externo. Snapshot/checkpoints reutilizam valores
+  capturados; ausência histórica não ativa a galeria retroativamente.
+- Decode/validação compara hash/envelope, cores das layers e faixa de duração
+  enter/exit de texto pelo enter_ms persistido e tolerância da tabela; `adequate` revalida o vínculo. Código de
+  falha: `MOTION_CREATIVE_BRIEF_DRIFT`. Brief corrompido não é fallback criativo.
+- Guarda JS pinada, injetada no mesmo assembly de storyboard e render: após
+  `await seek(t_ms)`, verifica fonte/cor/tamanho dos textos planejados visíveis.
+  Erro atravessa o renderer sem virar falha genérica. Não substitui os guards
+  existentes de vídeo, crop, full-bleed e residual.
+- Música automática usa exatamente o mood da galeria em cache/prompt. Silêncio
+  explícito e seleção de áudio do titular mantêm precedência; ausência de chave,
+  budget ou cache elegível permanece indisponibilidade explícita, sem nova chamada.
+  Nenhum burn de legendas foi introduzido; kinetic-only orienta plan/HTML.
+
+### Limites de fechamento
+
+Ajustes contratuais 1–2 fechados com 30 testes: validação usa schema + hash
+persistido, sem REGISTRY/RULES/kit vivos; enter_ms é o centro da tolerância de
+meia largura da faixa da intensidade, intersectada com a faixa. A nota de estado
+foi retirada de AGENTS.md. Fatia 0 aplica-se somente a reel com source de vídeo.
+Matching declarativo não comprova execução
+integral de parallax, overshoot, stagger, chrome e pacing nem semântica da
+headline. A guarda atual prova tipografia/cor/tamanho e os gates existentes
+continuam; B2 posterior verifica stagger executado e D5 verifica pacing médio;
+parallax/overshoot/chrome perceptuais ainda não estão integralmente certificados. Pack de
+legendas é consumido como contrato; não há novo renderer ASS. Trilha escolhida
+explicitamente pelo titular não ganha classificação acústica inventada.
+Freshness/archetypes múltiplos ficam em D2. MP4/aceite humano dependem de pedido
+explícito; nenhuma geração Café realizada. CI/cobertura globais pendentes.
+
+### Validação local
+
+Testes novos cobrem fallback candidate, kit confirmado, adulteração de brief,
+replay histórico, hash/envelope do plano, cores/duração de entrada, wire do
+provider, mood/cache sem gasto, runtime pinado e escrita sem commit próprio.
+Integração PostgreSQL `_test` com runtime restrito prova trace criptografado,
+rollback/isolamento e captura de vídeo por lab/WhatsApp; photo-only é somente
+regressão de ausência do brief (6 casos aprovados no recorte anterior).
+Chromium local com HTML sintético: seeks em 0/320/1500/2999ms e reverso; alteração
+real de fonte/cor falha com código de drift. Não é MP4 nem prova de acabamento.
+
+Recorte final: **181 testes Python**, **301 testes Node**, **6 integrações**
+aprovados. Schema+serviço novos têm 100% linhas/branches no recorte; guarda JS tem 100%
+linhas/branches/funções. CI amplo não passou: baseline HEAD isolado reproduz
+70 erros Ruff e 18 falhas em `test_motion_context_requests` (fixtures de feedback).
+Árvore final: `make ci` ainda para em **62 erros Ruff** globais; lint e formato
+dos 18 arquivos Python tocados passam. Foram corrigidos apenas lints nos arquivos
+tocados; não se excluiu produção da
+cobertura. Tipagem dos módulos novos aprovada; tipagem ampliada encontra erros
+anteriores no streaming do adapter e chamadas sem tipos do fluxo de mensagem.
+
+
 **Data:** 25/11/2026  
-**Estado:** especificação de produto; **não autoriza** mudança de schema, pin de
-kit, chamada paga nem implementação.  
+**Estado:** especificação de produto + decisão de identities abaixo; código
+resolve calm **e** promo ACTIVE pela instrução (fatia B5/identities).
 **Norte:** `STYLE_GALLERY.md` + `choose-creative-direction` (maestro-video) +
 kit/acervo/skills já existentes.  
 **Pele:** sempre do **negócio** (palette/fonts/logo do kit). Não copiar
@@ -15,12 +98,65 @@ pack — consumido por generate / render / review / áudio.
 
 ---
 
+## 0. Decisão de produto — identities (25/11/2026, titular)
+
+### O que identity **não** é
+
+- Não é “um negócio = um jeito para sempre”.
+- Não é desculpa para travar **toda** peça em `motion_intensity: low`.
+- O default calm da fatia 0 (`cafe-pausas-calm-v1` ACTIVE, promo candidate) foi
+  **atalho de implementação**, não a regra permanente de produto.
+
+### Modelo correto
+
+| Camada | Papel |
+| --- | --- |
+| **Negócio** | Tem um (ou versão de) **kit** — cores, fontes, logo, materiais |
+| **Kit / vertical** | Expõe **várias identities ACTIVE** (calm, promo/`med` ou `high`, etc.) |
+| **Pedido do cliente** | Escolhe **qual** identity ACTIVE encaixa; ambíguo → default do kit |
+| **`creative_brief`** | Congela a identity escolhida **naquele run** (hash); resume não re-rola |
+
+Um mesmo negócio **pode e deve** gerar reel calmo **e** reel intenso. Os modos
+ficam **disponíveis** no registry do kit; a mensagem (e o formato) selecionam.
+Freshness varia dials/archetype **dentro** da identity escolhida — não troca a
+marca do cliente “por variedade”.
+
+### Resolução pela mensagem (obrigatório na próxima fatia de código)
+
+1. Manter no registry do kit Café (e depois outros verticais) **todas** as
+   identities de produto desejadas como **ACTIVE** (não só calm).
+2. `resolve_brief` / choose-direction: mapear intenção da instrução →
+   `identity_id` (ex.: pausa/aconchegante/calmo → calm; dinâmico/cortes/lista/
+   promo/animado → promo ou intensity maior). Ambíguo → default documentado.
+3. Archetype (`soft-pause` / `warm-ritual` / …) continua podendo ajustar a curva
+   **depois** da identity; não substitui a escolha de intensity/pacing/mood.
+4. Identity inválida/candidate: fallback **dentro do mesmo kit** + warning
+   estável (já existe); nunca kit de outro negócio.
+
+### Histórico de qualidade (não reescrever o passado)
+
+Ensaios Café **antes** de 25/11/2026 **não** estavam limitados por
+`cafe-pausas-calm-v1` / dial `low` — esse envelope **não existia**. Qualidade
+fraca daquele período veio de piso/processo (Programa A, gaps Maestros, modelo,
+gates), não deste freio. O freio `low` só vale para **novas** capturas de vídeo
+**depois** da fatia 0, até a resolução multi-identity entrar.
+
+### Débito de código (fechado em 25/11)
+
+- Registry: calm + promo ACTIVE; `resolve_identity` / `resolve_brief(instruction=)`
+  escolhem o modo; ambíguo → calm default; candidate → fallback + warning.
+- Testes cobrem resolve, chrome/mood promo e fallback. Sem regenerar Café até
+  pedido explícito. Freshness/archetypes múltiplos e chrome perceptual seguem
+  parciais conforme sequência B.
+
+---
+
 ## 1. Papéis
 
 | Artefato | Função |
 | --- | --- |
 | **Kit** (`brand-kit-v*`) | Identidade e materiais: cores, fontes, logo, fotos, direitos |
-| **Gallery registry** (novo, versionado no repo ou no kit) | Identities ACTIVE: envelope de motion/edição por vertical |
+| **Gallery registry** (novo, versionado no repo ou no kit) | Identities **ACTIVE** do vertical: vários modos; escolha por pedido |
 | **`creative_brief`** (por run) | Resolução obrigatória: um `identity_id` + campos congelados |
 | **Skill / repertoire** | Teaching + anti-exemplos; **não** substituem o brief |
 | **Gates / review** | Falham se o plano/HTML/áudio **driftar** do brief |
@@ -110,8 +246,9 @@ calibrar com testes; pinar na implementação.
 **Invariantes (todo intensity):** snap/settle como default; bounce **racionado**;
 sem wobble contínuo; safe margins 9:16; complement rule se houver subtítulo.
 
-Café / tom soft: default registry **`low`** ou `med`; `high` só identity
-promo ACTIVE.
+Default do kit (mensagem ambígua) pode ser **`low`** ou `med` conforme vertical;
+`high` exige identity ACTIVE correspondente. **Não** interpretar “default” como
+único modo disponível — ver §0.
 
 ---
 
@@ -211,11 +348,13 @@ Accent do pack ∈ cores do kit. Pack não inventa fonte fora do kit.
 
 ---
 
-## 8. Registry exemplo (Café) — não implementar ainda
+## 8. Registry exemplo (Café)
+
+Registry vivo (pós resolve por mensagem):
 
 ```text
 identity_id: cafe-pausas-calm-v1
-  status: ACTIVE (default)
+  status: ACTIVE (default se mensagem ambígua)
   motion_intensity: low
   chrome.mode: none
   headline_formula: calm-claim
@@ -225,15 +364,16 @@ identity_id: cafe-pausas-calm-v1
   hook_archetype: soft-pause
 
 identity_id: cafe-pausas-promo-v1
-  status: candidate → ACTIVE só após aceite humano
-  motion_intensity: med
+  status: ACTIVE (mensagem dinâmica/promo/cortes/lista)
+  motion_intensity: med   # high só se identity high ACTIVE existir
   chrome.mode: soft-rule
-  headline_formula: soft-invite | curiosity-gap
+  headline_formula: soft-invite
   pacing: balanced
   music_mood: light-friendly
 ```
 
-Skill/repertoire apontam para estes ids; hashes no pin como hoje.
+Skill/repertoire apontam para estes ids; hashes no pin como hoje. Aceite humano
+de MP4s continua gate de **qualidade visual**, não de “só um modo no registry”.
 
 ---
 

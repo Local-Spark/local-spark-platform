@@ -202,11 +202,17 @@ class CreationLabExecution:
                 {"run": run, "reserve": reserve},
             )
             trace = uuid5(operation, "request")
+            # Image-bearing reviews can approach the diagnostic limit. Bound the
+            # encrypted INSERT separately from ordinary effect bookkeeping.
+            if len(ciphertext) > 1024 * 1024:
+                await session.execute(text("SET LOCAL statement_timeout = '60s'"))
             await session.execute(
                 text("""INSERT INTO creation_lab_trace(id,run_id,effect_id,stage,slot,payload_ciphertext)
               VALUES(:id,:run,:effect,:stage,'request',:payload)"""),
                 {"id": trace, "run": run, "effect": operation, "stage": kind, "payload": ciphertext},
             )
+            if len(ciphertext) > 1024 * 1024:
+                await session.execute(text("SET LOCAL statement_timeout = '10s'"))
             await self.event(session, run, uuid5(operation, "claimed"), f"effect.{kind}_claimed", trace)
 
     async def submitted(self, actor: UUID, run: UUID, token: UUID, operation: UUID) -> None:
@@ -260,6 +266,11 @@ class CreationLabExecution:
                 {"id": trace, "run": run, "effect": operation, "stage": effect, "payload": ciphertext},
             )
             await self.event(session, run, uuid5(operation, "received"), f"effect.{effect}_received", trace)
+
+            if row["origin"] == "lab" and effect in {"generate", "correct", "review"}:
+                from app.services.creation_lab_cost_settlement import settle_motion_hold
+
+                await settle_motion_hold(self, session, run, operation)
 
             commercial = await session.scalar(
                 text("SELECT commercial_reservation_id FROM creation_lab_effects WHERE id=:id"), {"id": operation}
@@ -376,11 +387,25 @@ class CreationLabExecution:
           finished_at=clock_timestamp(),trace_expires_at=clock_timestamp()+interval '7 days' WHERE id=:run"""),
             {"run": run, "state": state, "code": failure_code},
         )
-        await self.event(session, run, uuid5(run, "terminal"), f"run.{state}")
+        terminal = uuid5(run, "terminal")
+        previous = await session.scalar(
+            text("SELECT 1 FROM creation_lab_events WHERE event_id=:id AND run_id=:run"), {"id": terminal, "run": run}
+        )
+        if previous:
+            terminal = uuid5(row["execution_event_id"], "terminal")
+        await self.event(session, run, terminal, f"run.{state}")
         await session.execute(
             text("SELECT set_config('app.tenant_id',:tenant,true)"), {"tenant": str(row["tenant_id"])}
         )
-        await _event(session, row["tenant_id"], row["business_id"], actor, run, "creation_lab.trace_cleanup_requested")
+        await _event(
+            session,
+            row["tenant_id"],
+            row["business_id"],
+            actor,
+            run,
+            "creation_lab.trace_cleanup_requested",
+            event_id=uuid5(terminal, "cleanup") if previous else None,
+        )
 
     async def evidence(
         self,

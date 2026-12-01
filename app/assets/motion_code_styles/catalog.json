@@ -1,0 +1,279 @@
+{
+  "version": "maestros-selected-v1",
+  "source": "Finalizador.zip/code-motion",
+  "library_sha256": "b8f9fdd59121a1f5db0dd4aeefc1c1a050d7d2df0a76e663bb33ace176f59534",
+  "styles": [
+    {
+      "id": "S11",
+      "slug": "variable-weight-wave",
+      "family": "tipografia cinética",
+      "what": "Palavra-conceito em fonte variável cujo peso ondula da esquerda para a direita — respira sem sair do lugar; a 2ª passada deixa rastro de ênfase e a régua cresce junto.",
+      "script_beats": [
+        "frase de impacto"
+      ],
+      "duration_s": 5.8,
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — rótulo do verbete",
+        "word — a palavra-conceito",
+        "syllables — sílabas exibidas (ex.: a·gen·te)",
+        "definition — definição (até 2 linhas, ≥ 40 px)",
+        "w_base — peso wght base",
+        "w_peak — peso na crista",
+        "w_settle — peso assentado (rastro)",
+        "sigma — largura da crista em glifos (~1,5 p/ 8–12 letras)",
+        "pass1 — início da 1ª passada",
+        "pass1_dur — duração da 1ª passada (≥ 1,2 s)",
+        "def_in — entrada da definição",
+        "pass2 — início da 2ª passada (ancorar na palavra do transcript)",
+        "pass2_dur — duração da 2ª passada",
+        "max_px — teto do corpo da palavra",
+        "paper — papel",
+        "ink — tinta",
+        "accent — acento (régua)",
+        "accent_ink — texto sobre o acento",
+        "muted — texto secundário"
+      ],
+      "render_cmd": "python3 code-motion/engine/render.py code-motion/styles-opus55/S11-variable-weight-wave/scene.html code-motion/styles-opus55/S11-variable-weight-wave/cfg.json out.mp4 --fps 25 --sub 4 --fresh 1",
+      "status": "APROVADA (2 lentes, 28–29/09)",
+      "source_urls": [
+        "https://github.com/tanuu5/opus-5.5-motion-reel",
+        "https://github.com/heygen-com/hyperframes/blob/main/registry/registry.json"
+      ],
+      "library": "styles-opus55",
+      "path": "code-motion/styles-opus55/S11-variable-weight-wave",
+      "playable": false,
+      "files": {
+        "scene.html": "9b44dd55ce4eb25464df474272c9cca9c6b353aed8eb8ae8922eab06db06de31",
+        "cfg.json": "d1b905523c427a9f690091c12405ae10a6b7ba0a6c4afc8ef087b00685591361",
+        "qa.json": "72523116e8b01b735746651c7ae49e5fa3799da55bb57ea6f819898aa7cf5481"
+      }
+    },
+    {
+      "id": "S13",
+      "slug": "liquid-indicator-tabs",
+      "family": "UI-produto",
+      "what": "Controle segmentado com indicador líquido: a pílula escura estica na direção do movimento (mola rápida na frente, lenta atrás) e o painel responde a cada clique do cursor.",
+      "script_beats": [
+        "comparação/antes×depois",
+        "demonstração de UI"
+      ],
+      "duration_s": 5.84,
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "title — título do cartão",
+        "sub — subtítulo",
+        "options — opções do controle",
+        "descs — descrição por opção (até 2 linhas)",
+        "meter_label — rótulo do medidor",
+        "start — opção inicial",
+        "clicks — trocas {t, to} do cursor",
+        "seal — selo INTERFACE RECRIADA (visível em todos os quadros)",
+        "bg — fundo",
+        "card — cartão",
+        "ink — tinta",
+        "muted — texto secundário",
+        "accent — acento",
+        "accent_ink — texto sobre o acento",
+        "depart — saída do cursor após o clique (s)",
+        "travel — viagem do cursor até o próximo alvo (s)"
+      ],
+      "render_cmd": "python3 code-motion/engine/render.py code-motion/styles-opus55/S13-liquid-indicator-tabs/scene.html code-motion/styles-opus55/S13-liquid-indicator-tabs/cfg.json out.mp4 --fps 25 --sub 4 --fresh 1",
+      "status": "APROVADA (2 lentes, 28–29/09)",
+      "source_urls": [
+        "https://www.youtube.com/watch?v=6Ij9-f2T2Ck",
+        "https://github.com/Barty-Bart/motion-graphics"
+      ],
+      "library": "styles-opus55",
+      "path": "code-motion/styles-opus55/S13-liquid-indicator-tabs",
+      "playable": false,
+      "files": {
+        "scene.html": "8e34fcfdf5d696f09d05ea6cb5b62a29d5b9c22bd75d78309f27c56c8481b1a8",
+        "cfg.json": "76a546af420594b58ed380b507aa1ad28e6624cf03092b40f5b8a3aab2a9d523",
+        "qa.json": "7d7e4ad8255506239f9f9ec1b5f04f1ef150c467b896296e432e295c3e33cc9d"
+      }
+    },
+    {
+      "id": "S15",
+      "slug": "tile-mosaic-build",
+      "family": "geométrico-abstrato",
+      "what": "Painel mecânico de 1.150 ladrilhos que giram em ondas com origem legível formando palavras de uma fonte 5×7 própria, no grid de beats de 120 BPM.",
+      "script_beats": [
+        "título de capítulo",
+        "virada de capítulo",
+        "número de impacto"
+      ],
+      "duration_s": 5.92,
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "comps — composições (textos) das ondas — A–Z, 0–9, pontuação e acentos",
+        "accent_chars — caracteres no acento, por composição",
+        "cols — colunas da grade",
+        "rows — linhas da grade",
+        "bpm — grid de beats",
+        "waves — ondas {t, span, origin} (origin tl|tr|bl|br|accent)",
+        "flip — duração do giro do ladrilho (s)",
+        "kicker — rótulo do topo",
+        "tag — etiqueta",
+        "frame — moldura",
+        "bed — argamassa",
+        "off — ladrilho apagado",
+        "lit — ladrilho de letra",
+        "accent — acento"
+      ],
+      "render_cmd": "python3 code-motion/engine/render.py code-motion/styles-opus55/S15-tile-mosaic-build/scene.html code-motion/styles-opus55/S15-tile-mosaic-build/cfg.json out.mp4 --fps 25 --sub 4",
+      "status": "APROVADA (2 lentes, 28–29/09)",
+      "source_urls": [
+        "https://github.com/tanuu5/opus-5.5-motion-reel",
+        "https://github.com/heygen-com/hyperframes/blob/main/registry/registry.json"
+      ],
+      "library": "styles-opus55",
+      "path": "code-motion/styles-opus55/S15-tile-mosaic-build",
+      "playable": false,
+      "files": {
+        "scene.html": "08b1661d38d2164544db080c48567cb365ab0e13463b7f6632c5baebe1bd5173",
+        "cfg.json": "38d6e8f29a5e7861019893402bcce4f926bee7d642df9c0493e0869e5b888e19",
+        "qa.json": "6d457b0a4dbeccda191398f45addd8ede4657c965cd35b951942c89489c33fe5"
+      }
+    },
+    {
+      "id": "S20",
+      "slug": "color-flood",
+      "family": "transição",
+      "what": "A cor da próxima seção inunda o quadro a partir de um ponto com significado (o clique, o trecho marcado) — máscara circular em mola com frente dura, nunca crossfade.",
+      "script_beats": [
+        "virada de capítulo"
+      ],
+      "duration_s": 5.8,
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "ch1 — {kick, num, title, btn} capítulo 1",
+        "ch2 — {kick, num, title, line_pre, line_hl, line_pos} capítulo 2",
+        "ch3 — {kick, num, stamp, meta} capítulo 3",
+        "tag — selo (conteúdo de exemplo)",
+        "title1_in — entrada do título 1",
+        "click1 — instante do clique (origem da 1ª inundação)",
+        "mark_in — entrada do marca-texto (origem da 2ª)",
+        "flood2 — instante da 2ª inundação (≥ 2 s após a 1ª)",
+        "rule_in — entrada da régua",
+        "meta_in — entrada da linha de apoio",
+        "paper — papel",
+        "ink — tinta",
+        "wine — cor do capítulo 2",
+        "green — cor do capítulo 3",
+        "cream — texto sobre cores escuras",
+        "accent — acento"
+      ],
+      "render_cmd": "python3 code-motion/engine/render.py code-motion/styles-opus55/S20-color-flood/scene.html code-motion/styles-opus55/S20-color-flood/cfg.json out.mp4 --fps 25 --sub 4",
+      "status": "APROVADA (2 lentes, 28–29/09)",
+      "source_urls": [
+        "https://gist.github.com/remorses/3d467b50a0519ef7859823046dc9c427",
+        "https://x.com/verbove/status/2103483957266268381"
+      ],
+      "library": "styles-opus55",
+      "path": "code-motion/styles-opus55/S20-color-flood",
+      "playable": false,
+      "files": {
+        "scene.html": "e578cb1098eb1c5afbff5c7a514be4ac3b5a0c101fd0b3f22290886f876f0d46",
+        "cfg.json": "668cffa6d662aaf6fd8d062a877835911764ce15514f52c984de4a8100579431",
+        "qa.json": "af6554e10c41e586d28b9dc100db4722322557f4967b74502318c436b73f733e"
+      }
+    },
+    {
+      "id": "S21",
+      "slug": "masked-type-reveal",
+      "family": "tipografia cinética",
+      "what": "Título revelado por máscara na direção da escrita: o bloco fica fixo, a janela de borda suave avança no ritmo da leitura, com barra de acento e micro-assentamento de câmera.",
+      "script_beats": [
+        "título de capítulo",
+        "frase de impacto"
+      ],
+      "duration_s": 5.6,
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel",
+        "ink — tinta",
+        "accent — acento (barra)",
+        "ink_soft — subtítulo",
+        "kicker — kicker mono (visível no quadro 0)",
+        "line1 — linha 1 do título",
+        "line2 — linha 2 do título",
+        "sub — subtítulo",
+        "t1 — início da máscara da linha 1",
+        "t2 — início da linha 2",
+        "t_sub — início do subtítulo",
+        "t_bar — início da barra",
+        "d_line — duração da máscara por linha",
+        "d_sub — duração da máscara do subtítulo",
+        "slide — deslize interno em contra-parallax (px)",
+        "t_settle — [início, fim] do micro-assentamento",
+        "settle — escala final (≤ 1,02)",
+        "feather — borda suave da máscara (px)"
+      ],
+      "render_cmd": "python3 code-motion/engine/render.py code-motion/styles-opus55/S21-masked-type-reveal/scene.html code-motion/styles-opus55/S21-masked-type-reveal/cfg.json out.mp4 --fps 25 --sub 4",
+      "status": "APROVADA (2 lentes, 28–29/09)",
+      "source_urls": [
+        "https://x.com/twoclipping/status/2102554209166000267",
+        "https://github.com/klsoen/opus-js-animations"
+      ],
+      "library": "styles-opus55",
+      "path": "code-motion/styles-opus55/S21-masked-type-reveal",
+      "playable": false,
+      "files": {
+        "scene.html": "2b11b208652ebc87fb1a3afe0597a57f1c3f01c6c64b283dedf5d3b0d9a07bab",
+        "cfg.json": "ea53a16e762a9d1aa2b1b9b9a8e746f0e5b976dc288dcea17cc7c04abdef7603",
+        "qa.json": "319b5af2e1b8e591d7018190803e9940de81c0c33b7afbedd5978717e5b4b499"
+      }
+    },
+    {
+      "id": "S33",
+      "slug": "subscribe-state-morph",
+      "family": "UI-produto",
+      "what": "CTA em três estados de um objeto só: 'Inscrever-se' → o clique inunda a pílula → '✓ Inscrito' com sino → morpha para o cartão 'A seguir' herdando a posição.",
+      "script_beats": [
+        "CTA/inscrição"
+      ],
+      "duration_s": 5.08,
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "channel — nome do canal",
+        "cta — texto do botão",
+        "cta_done — texto pós-clique",
+        "next_label — rótulo do cartão A seguir",
+        "next_title — título do próximo vídeo",
+        "t_click — instante do clique",
+        "t_card — morph para o cartão",
+        "paper — papel",
+        "ink — tinta (inundação)",
+        "accent — acento (seta)",
+        "pill — pílula clara"
+      ],
+      "render_cmd": "python3 code-motion/engine/render.py code-motion/styles-opus55/S33-subscribe-state-morph/scene.html code-motion/styles-opus55/S33-subscribe-state-morph/cfg.json out.mp4 --fps 25 --sub 4 --fresh 1",
+      "status": "APROVADA (2 lentes, 28–29/09)",
+      "source_urls": [
+        "https://www.youtube.com/watch?v=6Ij9-f2T2Ck",
+        "https://github.com/Barty-Bart/motion-graphics"
+      ],
+      "library": "styles-opus55",
+      "path": "code-motion/styles-opus55/S33-subscribe-state-morph",
+      "playable": false,
+      "files": {
+        "scene.html": "5d5922f9360b32ce9dd1f2cebc41d753f5e795f002cebfa1d0fd033fc88b3c67",
+        "cfg.json": "ba40b02f28cac6722cc5f2dfe1fb7df1cedcfc6f01efcbeea3c0bba1e0cf2b3b",
+        "qa.json": "c78c80632f453e9464dc551283a9973ef639c000cd8252c23b3724aa1620c3bd"
+      }
+    }
+  ]
+}

@@ -28,10 +28,13 @@ def test_resolve_snapshot_for_each_motion_format(format: str, skill_id: str, req
 def test_html_reel_skill_preserves_recording_and_old_snapshot() -> None:
     skill_id, digest, instructions = motion_skills.resolve_html_motion_skill("reel")
 
-    assert skill_id == "instagram-reel-video-v24"
+    assert skill_id == "instagram-reel-video-v26"
+    assert digest == "4cad943fe990cfb5e8572ae0b9be2ea1d676425fa24b3edf0b5f30a925a42fff"
     assert digest == hashlib.sha256(instructions.encode("utf-8")).hexdigest()
     assert "cover" in instructions and "1500ms" in instructions
     assert "EDL speech-safe" in instructions
+    assert "hold fantasma" in instructions
+    assert "settle" in instructions and "enter" in instructions
     old_v13 = motion_skills.load_motion_skill(
         "instagram-reel-v13", motion_skills._SKILLS["instagram-reel-v13"][1], "reel"
     )

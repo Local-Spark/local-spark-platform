@@ -8,8 +8,8 @@ from temporalio.exceptions import ApplicationError
 
 from app.core.config import Settings
 from app.db.session import Database
-from app.workflows.contracts import BusinessEvent
 from app.services.creation_lab_drafts import ZERO
+from app.workflows.contracts import BusinessEvent
 
 
 class CreationLabActivities:
@@ -33,9 +33,13 @@ class CreationLabProductionActivities:
     async def run(self, event: BusinessEvent) -> str:
         try:
             return await self.runner.run(event)
-        except Exception:
-            # Temporal history contains identities and stable errors, never provider payloads.
-            raise ApplicationError("CREATION_LAB_EXECUTION_FAILED", non_retryable=True) from None
+        except Exception as exc:
+            from app.adapters.motion_html_renderer import RUNNER_FAILURES
+
+            # Only literal, allowlisted internal codes enter Temporal history.
+            code = getattr(exc, "code", None)
+            safe = code if isinstance(code, str) and code in RUNNER_FAILURES else "CREATION_LAB_EXECUTION_FAILED"
+            raise ApplicationError(safe, non_retryable=True) from None
 
     @activity.defn(name="fail_creation_lab_production")
     async def fail(self, event: BusinessEvent) -> None:

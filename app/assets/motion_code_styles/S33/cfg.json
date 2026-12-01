@@ -1,0 +1,14 @@
+{
+  "duration": 5.08,
+  "channel": "SUA MARCA",
+  "cta": "Inscrever-se",
+  "cta_done": "Inscrito",
+  "next_label": "A SEGUIR",
+  "next_title": "Opus 5.5 na prática",
+  "t_click": 0.9,
+  "t_card": 2.58,
+  "paper": "#ece4d2",
+  "ink": "#262017",
+  "accent": "#e0662e",
+  "pill": "#faf7f0"
+}

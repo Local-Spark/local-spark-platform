@@ -1,0 +1,36 @@
+{
+  "duration": 5.52,
+  "ch1": {
+    "kick": "CAPÍTULO 1 · O VETO",
+    "num": "1",
+    "title": "O tribunal\ndecidiu.",
+    "btn": "próximo capítulo →"
+  },
+  "ch2": {
+    "kick": "CAPÍTULO 2 · A REAÇÃO",
+    "num": "2",
+    "title": "E a resposta\nveio em horas.",
+    "line_pre": "O conselho ",
+    "line_hl": "aprovou a proposta",
+    "line_pos": " na mesma noite."
+  },
+  "ch3": {
+    "kick": "CAPÍTULO 3 · A DECISÃO",
+    "num": "3",
+    "stamp": "APROVADO",
+    "meta": "decisão unânime · em vigor imediato"
+  },
+  "tag": "conteúdo de exemplo",
+  "title1_in": 0.0,
+  "click1": 1.06,
+  "mark_in": 2.16,
+  "flood2": 3.26,
+  "rule_in": 3.82,
+  "paper": "#f3eee2",
+  "ink": "#2a2119",
+  "wine": "#571f27",
+  "green": "#1d4a38",
+  "cream": "#f2ead9",
+  "accent": "#c9531a",
+  "meta_in": 4.6
+}

@@ -1,0 +1,128 @@
+{
+ "style": "S21-masked-type-reveal",
+ "generated": "2026-09-29 04:01:39",
+ "mode": "quick",
+ "elapsed_s": 3.1,
+ "status": "WARN",
+ "checks": {
+  "frames": {
+   "name": "frames",
+   "status": "PASS",
+   "notes": [
+    "nb_frames=140 = 5.6×25"
+   ],
+   "nb_frames": 140,
+   "fps": "25/1",
+   "resolution": "1920x1080",
+   "duration_source": "cfg.duration",
+   "expected_frames": 140,
+   "duration": 5.6
+  },
+  "stillness": {
+   "name": "stillness",
+   "status": "WARN",
+   "notes": [
+    "hold morto de 25 q (1.00s–1.96s) — julgar se é leitura",
+    "hold morto de 22 q (2.40s–3.24s) — julgar se é leitura",
+    "cauda morto de 23 q (4.68s–5.56s) — julgar se é leitura",
+    "só 2 holds ≥15 q (esperado ≥3 janelas de leitura)"
+   ],
+   "dead": [
+    {
+     "start": "1.00s",
+     "end": "1.96s",
+     "frames": 25,
+     "kind": "hold"
+    },
+    {
+     "start": "2.40s",
+     "end": "3.24s",
+     "frames": 22,
+     "kind": "hold"
+    },
+    {
+     "start": "4.68s",
+     "end": "5.56s",
+     "frames": 23,
+     "kind": "cauda"
+    }
+   ],
+   "holds": [
+    {
+     "start": "0.84s",
+     "end": "4.16s",
+     "frames": 84
+    },
+    {
+     "start": "4.56s",
+     "end": "5.56s",
+     "frames": 26
+    }
+   ],
+   "n_holds_ge15": 2
+  },
+  "determinism": {
+   "name": "determinism",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "hostile_cfg": {
+   "name": "hostile_cfg",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "prohibitions": {
+   "name": "prohibitions",
+   "status": "PASS",
+   "notes": [
+    "nenhuma proibição fora de comentário"
+   ],
+   "hits": []
+  },
+  "readme_cfg": {
+   "name": "readme_cfg",
+   "status": "WARN",
+   "notes": [
+    "token(s) citados no README ausentes da cena (fora do cfg): fim, início"
+   ],
+   "missing": [
+    {
+     "key": "fim",
+     "in_cfg": false,
+     "sev": "WARN"
+    },
+    {
+     "key": "início",
+     "in_cfg": false,
+     "sev": "WARN"
+    }
+   ],
+   "cited": [
+    "accent",
+    "d_line",
+    "d_sub",
+    "feather",
+    "fim",
+    "ink",
+    "ink_soft",
+    "início",
+    "kicker",
+    "line1",
+    "line2",
+    "paper",
+    "settle",
+    "slide",
+    "sub",
+    "t1",
+    "t2",
+    "t_bar",
+    "t_settle",
+    "t_sub"
+   ]
+  }
+ }
+}

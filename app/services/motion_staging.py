@@ -169,6 +169,9 @@ def staging_input(job: "MotionModelRequest") -> dict[str, Any] | None:
             "Inventário de bytes disponíveis, não análise semântica automática. Observe os anexos e descreva "
             "somente ações/detalhes visíveis; quadros esparsos não provam continuidade. Ilustrações habilitadas "
             "são conceituais, não novas fotos documentais do negócio. Zoom não cria outra tomada. "
+            "Para apresentar uma oferta, escolha a representação pelo significado da cena e pela referência: "
+            "tipografia, objeto gráfico ou mídia pertinente. Se o briefing exige demonstrar uma ação real, "
+            "é preciso material que a mostre. Nunca identifique uma ação filmada como outra. "
             "Campos de staging serão preservados no código e usados para escolher evidência da revisão."
         ),
     }

@@ -14,6 +14,8 @@ from app.services.motion_checkpoints import MotionCheckpoints
 from app.services.motion_context import digest
 from app.services.motion_music import MotionMusic
 from app.services.motion_render_recovery import recovery_operation
+from app.services.motion_person_mask_execution import MotionPersonMask
+from app.services.motion_stock_execution import MotionStock
 from app.services.motion_storyboards import MotionStoryboards
 from app.workflows.contracts import BusinessEvent
 
@@ -207,6 +209,8 @@ class MotionReviewRecovery:
             row["render_namespace"] = namespace
             prepared = await self.runner.inputs.prepare(self.requests.context.open(row["snapshot_ciphertext"]))
             prepared = await MotionMusic(self.runner.effects).prepare(row, token, prepared, restore=True)
+            prepared = await MotionStock(self.runner.effects).prepare(row, token, prepared, restore=True)
+            prepared = await MotionPersonMask(self.runner.effects).prepare(row, token, prepared, restore=True)
             prepared, composition = await self.boards.restore(row, board, prepared)
             candidate = await self.candidate(row, version, composition)
             return await self.runner.produce(row, token, prepared, composition, initial_candidate=candidate)

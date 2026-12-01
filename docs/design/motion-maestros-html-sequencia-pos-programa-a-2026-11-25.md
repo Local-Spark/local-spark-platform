@@ -1,5 +1,81 @@
 # Sequência pós–Programa A — fluxo tipo Maestros no lab HTML
 
+## 25/11/2026 — implementação técnica 0 → B4; aceite audiovisual pendente
+
+Evidência final desta mudança: **469 testes Python focados**, **305 testes Node**
+e **8 integrações PostgreSQL `_test`** passaram. Subconjunto de 127 testes dos
+11 services/adapters medidos: **100% linhas e branches**; Node: **100% linhas,
+branches e funções**. Mypy focal: 13 arquivos sem erro. Ruff: 48 arquivos Python
+tocados limpos e formatados. `git diff --check` limpo. `make ci` interrompido por
+62 lints globais preexistentes, sem atestar cobertura global do projeto.
+
+Autorização do titular: avançar em código sem regenerar Café nem gastar providers;
+parar antes de B5. A fila tem contratos e execução inicial em services, sem novo
+runner, sem IO em workflow, sem troca de kit. Galeria: freeze por schema/hash e
+enter/exit por dial corrigidos; photo-only fora desta linha; AGENTS sem estado ativo.
+
+- D1/D2: checklist de 10 itens com evidência real, archetypes soft e spine congelada.
+- D5/D6: edit_plan contíguo, spine/pacing/formato, scene-record e âncoras verificadas;
+  warning de variedade chega ao critic. Schema compacto preserva esses campos.
+- B1: um replano de direção no mesmo run/atividade Temporal, receipt auditável antes
+  do builder, efeito `correct` com purpose `direction_replan`, teto e budget originais.
+  Checkpoints humanos conservam handoff explícito; não são pulados pelo loop.
+- B2: progressão entre terços, estados/deltas e stagger observado na timeline real.
+- Stock: Pexels **desligado por default**, credencial + reserva/budget explícitos;
+  uma busca limitada por run, query atmosférica pinada por mood, claim antes da rede,
+  proveniência e bytes criptografados, restore sem redownload. Nunca identidade.
+- B3/D3: EDL com mudança real de crop/layout/span; mood, drop da música automática,
+  duck existente, SFX ligados à ação. Seleção explícita conserva timing; riser/click
+  sem pin são skip. Escuta humana pendente.
+- B4/D4: até 64 samples, duas janelas adaptativas, QCR de complemento/texto/hold/
+  headline/orçamento de leitura e margem real no DOM. Correção por trecho conserva
+  os gates existentes. D7 fora; B5 chegou depois (ver entrada B5 no CHANGELOG).
+
+Evidência: 8 integrações PostgreSQL dedicado `_test`; 305 testes Node com 100%
+linhas/branches/functions; módulos novos medidos com 100% linhas/branches; mypy
+focado passou. `make ci` ainda encontra 62 lints preexistentes fora do recorte.
+Relatório final de contagens e comandos no design da sequência B.
+Chromium real: 360 frames, seek reverso, stagger, texto/cor alterados rejeitados;
+MP4 técnico em `.local/evals/maestros-process-contract-20261125/technical-proof.mp4`.
+Esse ensaio sintético **não é** peça do Café nem aprovação de qualidade criativa.
+
+Parcial: sem score perceptual certificado, OCR geral, detecção automática de faces
+no stock, count-up/overshoot completo, learning D7 ou aceite audiovisual do cliente.
+Chrome/settle/accent_strength permanecem parcialmente no critic; não declarar
+paridade visual concluída. Renderer precisa de nova qualificação/pin para propagar
+os novos códigos estáveis; não houve deploy ou rebuild de imagem nesta mudança.
+
+### Evidência por fatia e limites de aceite
+
+| Fatia | Evidência focal | Parcial / aceite pendente |
+| --- | --- | --- |
+| 0 | 30 testes galeria + trace criptografado/rollback/RLS | demais dials/chrome perceptuais |
+| D1 | 14 testes checklist/evidência e wire | critic não certifica todos os pixels |
+| D2 | 5 testes archetype/spine + captura vídeo integrada | freshness só histórico visível |
+| D5/D6 | 21 testes verify/compact wire | ganho conceitual depende do review |
+| B1 | 8 testes de teto/budget/handoff + integração de receipt | dentro da atividade original, sem novo evento de replano; crash após claim exige recuperação explícita |
+| B2 | 9 testes Python + 2 Node, Chromium real | causalidade dos deltas ainda julgada pelo critic |
+| Stock | 7 gates + 14 adapter/execution + integração | fotos Pexels, queries limitadas; sem clips/multifornecedor; rosto/texto/off-topic exigem inspeção do critic |
+| B3/D3 | 6 testes novos + regressão EDL/music existente | escuta humana; riser/click somente com pin |
+| B4/D4 | 13 testes + 2 Node + Chromium | subset QCR, não os 63 checks; sem OCR geral/overshoot |
+| D7 | não implementado | learning/Gauntlet fora desta fatia |
+| B5 | contrato + local-ellipse gated + runtime M02 | rembg/ML e Café com máscara só a pedido; flags off por default |
+
+Comandos: pytest nos arquivos `test_motion_gallery`, `test_motion_design_review`,
+`test_motion_archetypes`, `test_motion_editorial`, `test_motion_direction_loop`,
+`test_motion_progression`, `test_motion_stock`, `test_motion_stock_execution`,
+`test_motion_editorial_sound`, `test_motion_inspection`; cobertura explícita nos
+11 services/adapters novos. Integração: `test_motion_gallery`,
+`test_photo_reel_attachments`, `test_motion_maestros_process`. Node: comando com
+os mesmos includes e thresholds do target `motion-test`. Nenhum módulo de produção
+excluído para elevar cobertura. CI global completo não atestado.
+
+Artefatos locais ignorados pelo git: `proof.json`, 360 PNGs e `technical-proof.mp4`
+no diretório acima. Não foram criados MP4s de cliente para aceite; Café permanece
+suspenso. Fontes do acervo foram lidas no ZIP, não copiadas para git.
+
+### Especificação original (histórico; autorização de implementação atual acima)
+
 **Data:** 25/11/2026 (detalhamento do inventário no mesmo dia)  
 **Estado:** backlog + inventário exato; **não autoriza** implementação, chamada
 paga, B5 nem declarar paridade automática às refs.  

@@ -31,9 +31,71 @@ def edited_original(artifact: Any) -> list[dict[str, Any]]:
     ]
 
 
+def speech_mix(
+    tracks: list[dict[str, Any]], context: dict[str, Any]
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Lift the bed smoothly between mapped ASR cues using the existing renderer format."""
+    music = next((t for t in tracks if t["role"] == "music"), None)
+    if not music or not any(t["role"] == "original" for t in tracks):
+        return tracks, None
+    if not (context.get("creative_brief") or {}).get("motion_reference"):
+        return tracks, dict(DUCK)
+    # Partial owner annotations cannot classify the rest of the recording.
+    transcript = context.get("transcript") or {}
+    mild_duck = {**DUCK, "ratio": 1.5, "threshold": 0.12}
+    if (
+        transcript.get("provenance") != "local_asr_unreviewed"
+        or not transcript.get("cues")
+        or sum(t["role"] == "music" for t in tracks) > 1
+    ):
+        return tracks, mild_duck
+    start = music["offset_ms"] + music["fade_in_ms"]
+    end = music["offset_ms"] + music["trim_end_ms"] - music["trim_start_ms"] - music["fade_out_ms"]
+    speech = []
+    for track in tracks:
+        if track["role"] != "original":
+            continue
+        shift = track["offset_ms"] - track["trim_start_ms"]
+        for cue in transcript["cues"]:
+            left = max(cue["start_ms"], track["trim_start_ms"])
+            right = min(cue["end_ms"], track["trim_end_ms"])
+            if left < right:
+                begin, finish = max(start, left + shift - 100), min(end, right + shift + 140)
+                if begin < finish:
+                    speech.append((begin, finish))
+    cursor, gaps = start, []
+    for left, right in sorted([*speech, (end, end)]):
+        if left - cursor >= 350:
+            gaps.append((cursor, left))
+        cursor = max(cursor, right)
+    # The low bed continues over all cuts. A synchronous copy restores the original
+    # gain in the longest pauses that fit the renderer's sixteen-track limit.
+    if gaps and len(tracks) >= 16:
+        return tracks, mild_duck
+    quiet = round(music["volume"] * 0.55, 5)
+    result = [{**t, "volume": quiet} if t is music else t for t in tracks]
+    for left, right in sorted(gaps, key=lambda gap: gap[0] - gap[1])[: max(0, 16 - len(tracks))]:
+        trim = music["trim_start_ms"] + left - music["offset_ms"]
+        result.append(
+            {
+                **music,
+                "volume": round(music["volume"] - quiet, 5),
+                "offset_ms": left,
+                "trim_start_ms": trim,
+                "trim_end_ms": trim + right - left,
+                "fade_in_ms": 150,
+                "fade_out_ms": 150,
+            }
+        )
+    return result, None
+
+
 def compile_video_audio(
     prepared: "PreparedMotionInput", artifact: "HTMLMotionComposition | MotionConstructionPlan"
 ) -> dict[str, Any] | None:
+    from app.services.motion_editorial_sound import verify_editorial_sound
+
+    verify_editorial_sound(artifact, prepared.context)
     validate_edl(artifact, prepared.context)
     tracks = edited_original(artifact)
     # Base additions were authorized before planning, and are not supplied by model output.
@@ -41,6 +103,15 @@ def compile_video_audio(
     assert artifact.motion_plan is not None
     duration = artifact.motion_plan.duration_ms
     for track in base.get("tracks", []):
+        if (
+            track["role"] == "music"
+            and prepared.context.get("sound_design")
+            and prepared.context.get("video_music_status") != "authorized_selection"
+        ):
+            track = {**track, "offset_ms": prepared.context["sound_design"]["drop_ms"]}
+            if (prepared.context.get("creative_brief") or {}).get("motion_reference"):
+                # Internal library bed only. Preserve a customer-selected soundtrack's gain.
+                track["volume"] = min(1.0, round(track["volume"] * 1.8, 4))
         if track["role"] == "original" or track["offset_ms"] >= duration:
             continue
         length = min(track["trim_end_ms"] - track["trim_start_ms"], duration - track["offset_ms"])
@@ -71,12 +142,12 @@ def compile_video_audio(
         return None
     if len(tracks) > 16:
         raise AuthError("MOTION_VIDEO_AUDIO_TRACK_LIMIT", 409)
-    music = any(t["role"] == "music" for t in tracks)
+    tracks, ducking = speech_mix(tracks, prepared.context)
     return {
         "version": "motion-audio-v3",
         "mode": "mix",
         "tracks": tracks,
-        "ducking": dict(DUCK) if music and artifact.audio.mode != "silent" else None,
+        "ducking": ducking,
     }
 
 
@@ -84,7 +155,10 @@ def apply_video_audio(
     prepared: "PreparedMotionInput", artifact: "HTMLMotionComposition | MotionConstructionPlan"
 ) -> "PreparedMotionInput":
     context = dict(prepared.context)
+    from app.services.motion_editorial_sound import sound_status
+
     context.setdefault("video_audio_base", context.get("authorized_soundtrack"))
+    context.update(sound_status(artifact, context))
     assert artifact.motion_plan is not None
     duration = artifact.motion_plan.duration_ms
     context["output"] = {**context.get("output", {}), "duration_ms": duration}

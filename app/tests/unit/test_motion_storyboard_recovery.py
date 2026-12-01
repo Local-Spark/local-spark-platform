@@ -313,3 +313,19 @@ async def test_changed_receipts_during_download_are_fenced(recovery_case):
     with pytest.raises(AuthError, match="FENCED"):
         await r.service.reconcile(*r.args, r.sha)
     assert not r.writes
+
+
+def test_overlay_adjustments_are_limited_to_declared_text_and_kit():
+    from app.services.creation_lab_motion_resume import adjust_overlay_text
+
+    comp = boarded().model_copy(update={"html": "<html><head></head><body></body></html>"})
+    target = next(e.id for s in comp.motion_plan.scenes for e in s.elements if e.role == "text")
+    context = {"creative_brief": {"palette": {"roles": {"ink": "#483224"}}}}
+    updated = adjust_overlay_text(comp, context, {target: {"weight": 700, "top": 900, "surface": "ink"}})
+    assert updated.scene_init == comp.scene_init and updated.motion_plan == comp.motion_plan
+    assert 'background-color:#483224' in updated.html and 'font-weight:700' in updated.html
+    assert 'top:900px' in updated.html and comp.html != updated.html
+    for invalid in ({"absent": {"weight": 700}}, {target: {"weight": True}}, {target: {"top": -1}},
+                    {target: {"surface": "custom"}}, {target: {"color": "white"}}):
+        with pytest.raises(AuthError, match="MOTION_OVERLAY_ADJUSTMENT_INVALID"):
+            adjust_overlay_text(comp, context, invalid)

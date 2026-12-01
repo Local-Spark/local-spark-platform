@@ -15,7 +15,11 @@ from app.schemas.motion_generation import (
 from app.schemas.motion_production import DirectedHTMLMotionComposition, MotionConstructionPlan
 from app.services.auth import AuthError
 from app.services.motion_staging import staging_enabled
-from app.services.motion_video_continuity import maybe_normalize_video_html, maybe_normalize_video_plan
+from app.services.motion_video_continuity import (
+    maybe_fit_video_boxes,
+    maybe_normalize_video_html,
+    maybe_normalize_video_plan,
+)
 from app.services.motion_visual_direction import supplied_direction
 
 LEGACY_GENERATION_CONTRACT = {
@@ -214,13 +218,19 @@ def construction_plan_hash(plan: MotionConstructionPlan) -> str:
 
 
 def decode_construction_plan(text: str, context: dict[str, Any]) -> MotionConstructionPlan:
+    # Fit design boxes before schema validation so soft off-canvas accents
+    # (common model overflow) do not fail closed as MOTION_AI_RESPONSE_INVALID.
+    # Full normalize (beat bridges) runs after compact expand — compact beats lack start_state.
+    raw = json.loads(text)
+    if isinstance(raw, dict) and isinstance(raw.get("motion_plan"), dict):
+        raw["motion_plan"] = maybe_fit_video_boxes(raw["motion_plan"], context)
     if proposed_generation_enabled(context):
         wire = MotionStagedPlanningOutput if staging_enabled(context) else MotionAudiovisualPlanningOutput
-        data = wire.model_validate_json(text).model_dump(mode="json")
+        data = wire.model_validate(raw).model_dump(mode="json")
         data = expand_compact_output(data)
         data["motion_plan"] = maybe_normalize_video_plan(data["motion_plan"], context)
         return MotionConstructionPlan.model_validate(data)
-    data = expand_compact_output(MotionPlanningOutput.model_validate_json(text).model_dump(mode="json"))
+    data = expand_compact_output(MotionPlanningOutput.model_validate(raw).model_dump(mode="json"))
     data["motion_plan"] = maybe_normalize_video_plan(data["motion_plan"], context)
     return MotionConstructionPlan.model_validate({**data, "scene_direction": supplied_direction(context)})
 

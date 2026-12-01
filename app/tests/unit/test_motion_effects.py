@@ -341,3 +341,54 @@ async def test_quarantine_preserves_explicit_resumed_failure_identity():
     await case.effects.quarantine(case.row, case.token, failure_event_id=event)
     assert case.worker.scalar.await_args.args[1]["event"] == event
     case.provider.submit.assert_not_awaited()
+
+
+async def test_counted_input_limits_output_in_signed_and_submitted_request():
+    from app.tests.unit.test_motion_ai import provider, request
+
+    case = setup()
+    model = provider(lambda _: None)
+    job = request("generate")
+    case.requests.settings.motion_ai_reservation_usd_micros = 850000
+    case.requests.locked_running.return_value = {"budget_usd_micros": 850000}
+    model.model = "gpt-6.1-sol"
+    model._output_limit = 64000
+    model.count_input_tokens = AsyncMock(return_value=100001)
+
+    async def submit(bounded, payload):
+        assert model.build_request(bounded) == payload
+        assert payload["max_output_tokens"] == 59999
+        return MotionModelResult(estimated_usd_micros=50)
+
+    model.submit = submit
+    await case.effects.model(case.row, case.token, model, job)
+    assert case.sealed[0]["cost_bound"]["maximum_usd_micros"] == 849993
+    assert model.build_request(job)["max_output_tokens"] == 64000
+
+
+@pytest.mark.parametrize("reserve,expected", [(850000, 58247), (400000, 13247)])
+async def test_design_review_sizes_full_checklist_to_remaining_budget(reserve, expected):
+    from dataclasses import replace
+
+    from app.services.motion_design_review import DESIGN_SYSTEM_CONTRACT
+    from app.tests.unit.test_motion_ai import provider
+    from app.tests.unit.test_motion_review_wire import compact_case
+
+    case = setup()
+    model = provider(lambda _: None, max_output_tokens=64000)
+    model.model = "gpt-6.1-sol"
+    job, _, _ = compact_case()
+    job = replace(job, context={**job.context, "design_system_contract": DESIGN_SYSTEM_CONTRACT})
+    case.requests.settings.motion_ai_reservation_usd_micros = reserve
+    case.requests.locked_running.return_value = {"budget_usd_micros": reserve}
+    model.count_input_tokens = AsyncMock(return_value=107012)
+
+    async def submit(bounded, payload):
+        assert model.build_request(bounded) == payload
+        assert payload["max_output_tokens"] == expected
+        return MotionModelResult(estimated_usd_micros=50)
+
+    model.submit = submit
+    assert model.build_request(job)["max_output_tokens"] == 64000
+    await case.effects.model(case.row, case.token, model, job)
+    assert case.sealed[0]["cost_bound"]["maximum_usd_micros"] == reserve

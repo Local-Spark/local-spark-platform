@@ -1,0 +1,46 @@
+{
+  "duration": 5.34,
+  "title": "Nível de esforço",
+  "sub": "PREFERÊNCIAS DO MODELO",
+  "options": [
+    "Baixo",
+    "Médio",
+    "Alto",
+    "Máximo"
+  ],
+  "descs": [
+    "resposta rápida, raciocínio curto",
+    "equilíbrio entre velocidade e profundidade",
+    "pensa mais antes de responder",
+    "o raciocínio mais longo — e mais lento"
+  ],
+  "meter_label": "RACIOCÍNIO",
+  "start": 1,
+  "clicks": [
+    {
+      "t": 0.16,
+      "to": 3
+    },
+    {
+      "t": 1.46,
+      "to": 0
+    },
+    {
+      "t": 2.72,
+      "to": 2
+    },
+    {
+      "t": 4.02,
+      "to": 3
+    }
+  ],
+  "seal": "INTERFACE RECRIADA — DEMONSTRAÇÃO",
+  "bg": "#e6e1d6",
+  "card": "#fbf9f4",
+  "ink": "#1f1c17",
+  "muted": "#8a8173",
+  "accent": "#d4541c",
+  "accent_ink": "#9a3d12",
+  "depart": 0.1,
+  "lead": 0.58
+}

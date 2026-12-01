@@ -1,0 +1,24 @@
+{
+  "duration": 5.6,
+  "paper": "#f2ede2",
+  "ink": "#211e19",
+  "accent": "#e2531f",
+  "ink_soft": "rgba(33,30,25,.62)",
+  "kicker": "SUA MARCA — ANÁLISE",
+  "line1": "A ERA DOS",
+  "line2": "AGENTES",
+  "sub": "o que muda quando a IA começa a agir sozinha",
+  "t1": 0.18,
+  "t2": 0.36,
+  "t_sub": 1.95,
+  "t_bar": 3.25,
+  "d_line": 0.8,
+  "d_sub": 0.6,
+  "slide": 20,
+  "t_settle": [
+    3.9,
+    4.8
+  ],
+  "settle": 1.02,
+  "feather": 56
+}

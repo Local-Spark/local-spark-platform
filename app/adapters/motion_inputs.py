@@ -136,6 +136,9 @@ class MotionInputLoader:
         self.store, self.context = store, context
 
     async def prepare(self, snapshot: dict[str, Any]) -> PreparedMotionInput:
+        from app.services.motion_gallery import validate_brief
+
+        validate_brief(snapshot)
         reference_images = load_repertoire_images(snapshot)
         source = snapshot["source"]
         if source is None:
@@ -334,6 +337,10 @@ class MotionInputLoader:
         if soundtrack is not None:
             context["authorized_soundtrack"] = soundtrack
             context["available_audio"] = audio_public
+        if context.get("stock_complement_contract"):
+            from app.services.motion_stock import stock_eligibility
+
+            context["stock_status"] = stock_eligibility(context, configured=False, budget=0)
         context["output"] = {"width": 720, "height": 1280, "fps": 30, "duration_ms": duration_ms}
         context["transcript"] = speech_context(context, context["source"])
         context["limitations"] = [

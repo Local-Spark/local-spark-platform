@@ -11,7 +11,7 @@ const { buildAudioArgs, parseAudioMetrics } = require('./audio.cjs');
 const ORIGIN = 'https://motion-fixture.invalid';
 const MAX_INPUT = 256 * 1024 * 1024;
 const MAX_VIDEO = 128 * 1024 * 1024;
-const MAX_EVIDENCE = 32 * 1024 * 1024;
+const MAX_EVIDENCE = 128 * 1024 * 1024;
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 
 class RenderFault extends Error {
@@ -20,6 +20,8 @@ class RenderFault extends Error {
 const fail = code => { throw new RenderFault(code); };
 // Only known video guard codes cross the browser/process boundary. Never emit stacks or model text.
 const VIDEO_GUARD_FAILURES = new Set([
+  'MOTION_CREATIVE_BRIEF_DRIFT', 'MOTION_PERSON_MASK_OCCLUSION', 'MOTION_PERSON_MASK_VIDEO_MISSING',
+  'MOTION_PERSON_MASK_REGION_MISSING', 'MOTION_VIDEO_PROGRESSION_NOT_EXECUTED', 'MOTION_VIDEO_QCR_TEXT',
   'MOTION_VIDEO_SCENE_SCOPE_INVALID',
         'MOTION_VIDEO_EDIT_NOT_EXECUTED',
   'MOTION_VIDEO_LAYER_NOT_EXECUTED',
@@ -215,7 +217,9 @@ async function render() {
     if (!mediaReady) fail('MOTION_RENDER_MEDIA_FAILED');
     await deadline(page.evaluate(scene.toString('utf8')));
     if (!await page.evaluate(() => typeof window.seek === 'function')) fail('MOTION_RENDER_SEEK_MISSING');
-    const count = Math.ceil(cfg.duration_ms * 30 / 1000), end = Date.now() + 600000;
+    const count = Math.ceil(cfg.duration_ms * 30 / 1000);
+    const captureBudget = cfg.version === 2 ? 600000 : Math.min(1200000, Math.max(600000, count * 3500));
+    const end = Date.now() + captureBudget;
     if (cfg.version === 2) {
       const frames = [], images = [];
       let total = 0;

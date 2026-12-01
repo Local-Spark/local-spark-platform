@@ -2,7 +2,7 @@
 
 import base64
 import hashlib
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID, uuid5
 
@@ -33,17 +33,17 @@ from app.services.motion_generation import asset_informed_enabled
 from app.services.motion_illustrations import IllustrationProvider, MotionIllustrations
 from app.services.motion_movement import movement_hash
 from app.services.motion_music import MotionMusic
-from app.services.motion_photo_hard import guarded_photo_scene_init
+from app.services.motion_person_mask_execution import MotionPersonMask
 from app.services.motion_plan import validate_motion_plan
 from app.services.motion_protocols import MotionModelProvider, MotionModelRequest, MotionRenderer
 from app.services.motion_requests import MotionRequestService
 from app.services.motion_review import validate_review
 from app.services.motion_speech_recognition import MotionSpeechRecognition, SpeechRecognizer
+from app.services.motion_stock_execution import MotionStock
 from app.services.motion_storyboards import MotionStoryboards
 from app.services.motion_temporal import evidence_manifest, sample_times, temporal_enabled
 from app.services.motion_video_continuity import maybe_normalize_video_html
-from app.services.motion_video_reel import guarded_video_scene_init
-from app.services.motion_video_scene_visibility import scoped_video_scene_init
+from app.services.motion_video_reel import render_scene_init
 from app.services.visual_pending_changes import VisualPendingChanges
 from app.services.visual_pending_scripts import apply_pending_script_changes
 from app.workflows.contracts import BusinessEvent
@@ -148,12 +148,25 @@ class MotionOrchestrator:
         try:
             prepared = await self.prepare(row, token)
             if prepared.context.get("request", {}).get("review_checkpoints"):
+                from app.services.motion_construction import accept_construction_plan
+
                 plan = await plan_motion(self.effects, self.provider, row, token, prepared)
+                plan = await accept_construction_plan(self.effects, self.provider, row, token, prepared, plan)
                 await self.checkpoints().capture(row, token, "plan", prepared, plan, self.effects)
                 return "awaiting_plan"
             prepared, composition = await self.construct(row, token, prepared)
             if prepared.context.get("request", {}).get("storyboard"):
-                await self.storyboards().capture(row, token, prepared, composition, self.renderer, self.effects)
+                illustrations = MotionIllustrations(self.effects, self.store, self.illustration_provider)
+                await self.storyboards().capture(
+                    row,
+                    token,
+                    prepared,
+                    composition,
+                    self.renderer,
+                    self.effects,
+                    provider=self.provider,
+                    illustrations=illustrations,
+                )
                 return "awaiting_storyboard"
             return await self.produce(row, token, prepared, composition)
         except BaseException as exc:
@@ -167,6 +180,8 @@ class MotionOrchestrator:
         """Shared source preparation, transcription and creative-contract guards."""
         prepared = await self.inputs.prepare(self.requests.context.open(row["snapshot_ciphertext"]))
         prepared = await MotionMusic(self.effects).prepare(row, token, prepared)
+        prepared = await MotionStock(self.effects).prepare(row, token, prepared)
+        prepared = await MotionPersonMask(self.effects).prepare(row, token, prepared)
         prepared = await MotionSpeechRecognition(self.effects, self.speech_recognizer).prepare(row, token, prepared)
         movement_hash(prepared.context)
         elements_hash(prepared.context)
@@ -197,6 +212,8 @@ class MotionOrchestrator:
                 await self.requests.locked_running(session, row, token)
             prepared = await self.inputs.prepare(self.requests.context.open(row["snapshot_ciphertext"]))
             prepared = await MotionMusic(self.effects).prepare(row, token, prepared, restore=True)
+            prepared = await MotionStock(self.effects).prepare(row, token, prepared, restore=True)
+            prepared = await MotionPersonMask(self.effects).prepare(row, token, prepared, restore=True)
             prepared, composition = await boards.restore(row, board, prepared)
             return await self.produce(row, token, prepared, composition)
         except BaseException as exc:
@@ -226,6 +243,7 @@ class MotionOrchestrator:
         scope: dict[str, Any] | None = None
         correction_base: Candidate | None = None
         number = 0
+        direction_replans = 0
         while True:
             candidate = (
                 initial_candidate
@@ -241,10 +259,17 @@ class MotionOrchestrator:
                 if not check["accepted"]:
                     candidates.append(candidate)
                     break
+            from app.services.motion_editorial import editorial_review_context
+
+            editorial_context = editorial_review_context(composition, prepared.context, {a.id for a in prepared.assets})
             review_request = MotionModelRequest(
                 operation_id=uuid5(operation, f"review:{number}"),
                 kind="review",
-                context={**prepared.context, "render_diagnostics": review_diagnostics(candidate.rendered.diagnostics)},
+                context={
+                    **prepared.context,
+                    **editorial_context,
+                    "render_diagnostics": review_diagnostics(candidate.rendered.diagnostics),
+                },
                 assets=prepared.assets,
                 frames=candidate.rendered.evidence,
                 source_frames=prepared.source_frames,
@@ -265,7 +290,25 @@ class MotionOrchestrator:
 
             if requires_replanning(reviewed.review):
                 # Review and complete rendered candidate are durable before routing back to planning.
-                raise AuthError("MOTION_PLAN_REVISION_REQUIRED", 409)
+                from app.services.motion_direction_loop import replan_direction
+
+                candidates.append(candidate)
+                prepared, composition = await replan_direction(
+                    self,
+                    row,
+                    token,
+                    prepared,
+                    reviewed.review,
+                    number=number,
+                    replans=direction_replans,
+                    mp4_sha256=candidate.rendered.sha256,
+                )
+                direction_replans += 1
+                number += 1
+                comparison = candidate
+                correction_base, scope = None, None
+                initial_illustrations = composition.illustrations
+                continue
             candidates.append(candidate)
             incumbent = choose_candidate(incumbent, candidate, evolution=prepared.context.get("evolution") is not None)
             if not needs_correction(reviewed.review) or number == row["max_corrections"]:
@@ -336,6 +379,12 @@ class MotionOrchestrator:
                 correction_base = candidate
             if corrected.composition.illustrations != initial_illustrations:
                 raise AuthError("MOTION_ILLUSTRATION_CORRECTION_CHANGED", 409)
+            if prepared.context.get("inspection_contract"):
+                from app.services.motion_inspection import correction_windows
+
+                prepared = replace(
+                    prepared, context={**prepared.context, "inspection_windows": correction_windows(reviewed.review)}
+                )
             composition = corrected.composition
             number += 1
         if incumbent is None:
@@ -381,14 +430,10 @@ class MotionOrchestrator:
         chrome = maybe_normalize_video_html(composition.html, plan_data, prepared.context)
         if chrome != composition.html:
             composition = composition.model_copy(update={"html": chrome})
-        scene_init = guarded_video_scene_init(
-            composition,
-            prepared.context,
-            scoped_video_scene_init(
-                composition, prepared.context, guarded_photo_scene_init(composition, prepared.context)
-            ),
-        )
-        samples = sample_times(composition, prepared.context)
+        scene_init = render_scene_init(composition, prepared.context)
+        from app.services.motion_inspection import inspection_times
+
+        samples = inspection_times(composition, prepared.context, sample_times(composition, prepared.context))
         operation = row.get("render_namespace", row["operation_id"])
         render_operation = uuid5(operation, f"render:{number}")
         profile = {"width": 720, "height": 1280, "fps": 30, "duration_ms": prepared.duration_ms}
@@ -437,6 +482,11 @@ class MotionOrchestrator:
         ):
             raise AuthError("MOTION_RENDER_BYTES_INVALID", 409)
         rendered = diagnose_render(rendered, prepared, composition)
+        if (prepared.context.get("creative_brief") or {}).get("motion_reference"):
+            from app.services.motion_reference_review import reference_review
+
+            evidence = await reference_review(rendered, prepared, output_audio)
+            rendered = replace(rendered, diagnostics={**rendered.diagnostics, "reference_comparison": evidence})
         await self.effects.received(
             row, token, render_operation, {"sha256": rendered.sha256, "diagnostics": rendered.diagnostics}
         )

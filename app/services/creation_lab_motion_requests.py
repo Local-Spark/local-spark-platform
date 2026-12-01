@@ -23,12 +23,46 @@ class LabMotionRequests(MotionRequestService):
     formats = {"reel"}
 
     def minimum_budget(self) -> int:
-        return 2 * self.settings.motion_ai_reservation_usd_micros
+        # plan + implement + storyboard gauntlet (replan + redo); was 2× and Café $3 runs
+        # died after plan_replanned with no room for the incremental generate.
+        return 4 * self.settings.motion_ai_reservation_usd_micros
+
+    def _reel_budget_ceiling(self, requested: int) -> int:
+        if self.lab_reel_budget is not None:
+            return self.lab_reel_budget
+        needed = self.minimum_budget()
+        cap = self.settings.motion_request_budget_usd_micros
+        if cap <= 0:
+            return max(requested, needed)
+        return min(max(requested, needed), cap)
+
+    async def ensure_reel_budget(self, session: AsyncSession, row: Any) -> dict[str, Any]:
+        """Flow v2 never hits legacy start(); lift before plan_motion's 3× admit."""
+        current = dict(row)
+        lifted = self._reel_budget_ceiling(int(current["budget_usd_micros"]))
+        if lifted == int(current["budget_usd_micros"]):
+            return current
+        await session.execute(
+            text("UPDATE creation_lab_runs SET budget_usd_micros=:budget WHERE id=:run"),
+            {"budget": lifted, "run": self.run_id},
+        )
+        current["budget_usd_micros"] = lifted
+        return current
 
     def __init__(self, settings: Settings, database: Database, run: UUID, *, administrative: bool = True):
         from app.services.creation_lab_settings import lab_settings
 
         settings = lab_settings(settings) if administrative else settings
+        self.lab_reel_budget = None
+        if administrative and settings.creation_lab_execution_enabled:
+            self.lab_reel_budget = settings.creation_lab_reel_budget_usd_micros
+            overrides = {}
+            if self.lab_reel_budget is not None:
+                overrides["motion_request_budget_usd_micros"] = self.lab_reel_budget
+            if settings.creation_lab_reel_max_corrections is not None:
+                overrides["motion_max_corrections"] = settings.creation_lab_reel_max_corrections
+            if overrides:
+                settings = settings.model_copy(update=overrides)
         super().__init__(settings, database)
         self.run_id = run
         self.context = LabMotionContext(settings, run)
@@ -115,6 +149,7 @@ class LabMotionRequests(MotionRequestService):
                 raise AuthError("CREATION_LAB_VIDEO_REQUIRED", 422)
             await self.scope(session, row)
             await self._admission(session, row["tenant_id"], row["business_id"])
+            row = await self.ensure_reel_budget(session, row)
             if (
                 self.settings.creation_lab_budget_usd_micros
                 and row["budget_usd_micros"] > self.settings.creation_lab_budget_usd_micros
@@ -150,6 +185,9 @@ class LabMotionRequests(MotionRequestService):
               VALUES(:id,:run,'context','evidence',:payload)"""),
                 {"id": trace, "run": self.run_id, "payload": self.context.seal({"value": snapshot})},
             )
+            from app.services.motion_gallery import persist_brief
+
+            await persist_brief(session, self.run_id, snapshot, self.context.seal)
             await session.execute(
                 text("""UPDATE creation_lab_runs SET state='queued',start_hash=:hash,
               snapshot_trace_id=:trace,source_fingerprint=:fingerprint WHERE id=:run"""),
@@ -170,6 +208,8 @@ class LabMotionRequests(MotionRequestService):
         message = message_text(self.context, row)
         from app.services.motion_photos import photo_duration_ms
 
+        # Lab origin only: pause on storyboard frames before MP4. WhatsApp/PRD keeps direct render.
+        lab_frame_gate = row.get("origin") == "lab"
         request = MotionRequest(
             operation_id=self.run_id,
             instruction=message,
@@ -180,15 +220,19 @@ class LabMotionRequests(MotionRequestService):
             from app.services.motion_video_requests import planned_video_request
 
             request = planned_video_request(request)
+            if lab_frame_gate:
+                request = request.model_copy(update={"storyboard": True})
         snapshot = await self.context.capture(session, row["tenant_id"], row["business_id"], request)
         if request.source_asset_id is None:
             from app.services.motion_photos import planned_photo_request
 
             request = planned_photo_request(request, snapshot.get("collection_photos", []), human_review=False)
+            if lab_frame_gate:
+                request = request.model_copy(update={"storyboard": True})
             snapshot = await self.context.capture(session, row["tenant_id"], row["business_id"], request)
         return snapshot
 
-    async def current(self, session: AsyncSession, row: Any) -> None:
+    async def current(self, session: AsyncSession, row: Any, *, executor_image: str | None = None) -> None:
         await self.scope(session, row)
         await self._admission(session, row["tenant_id"], row["business_id"])
         snapshot = self.context.open(row["snapshot_ciphertext"])
@@ -200,6 +244,20 @@ class LabMotionRequests(MotionRequestService):
             previous=snapshot,
         )
         current["execution"]["request_budget"] = row["budget_usd_micros"]
+        if executor_image is None and row.get("execution_event_id") == uuid5(
+            self.run_id, "approved-render-duration-retry"
+        ):
+            saved = await session.scalar(
+                text("""SELECT payload_ciphertext FROM creation_lab_trace WHERE id=:event
+                AND run_id=:run AND stage='storyboard_recovery' AND slot='evidence'"""),
+                {"event": row["execution_event_id"], "run": self.run_id},
+            )
+            executor_image = self.context.open(saved)["value"].get("executor_image") if saved else None
+        if executor_image is not None:
+            if current["execution"]["renderer_image"] != executor_image:
+                raise AuthError("MOTION_CONTEXT_CHANGED", 409)
+            # All creative inputs, assets, budgets and provider settings remain covered by the original fingerprint.
+            current["execution"]["renderer_image"] = snapshot["execution"]["renderer_image"]
         if self.context.fingerprint(current) != row["source_fingerprint"]:
             raise AuthError("MOTION_CONTEXT_CHANGED", 409)
 

@@ -35,12 +35,18 @@ test('v2 sound event cannot exceed decoded material while original EOF and outpu
 test('storyboard capture enforces deadline, raster bounds and browser violations just like full render', async () => {
   const configure=cfg=>{cfg.version=2;};
   for(const [options, code] of [[{expired:true},/DEADLINE/],[{screenshot:Buffer.alloc(8*1024*1024+1)},/EVIDENCE_LIMIT/],
-    [{screenshot:Buffer.alloc(8*1024*1024),configure:cfg=>{cfg.version=2;cfg.duration_ms=200;cfg.sample_frames=[0,1,2,3,4];}},/EVIDENCE_LIMIT/],
+    [{screenshot:Buffer.alloc(8*1024*1024),configure:cfg=>{cfg.version=2;cfg.duration_ms=600;cfg.sample_frames=Array.from({length:17},(_,i)=>i);}},/EVIDENCE_LIMIT/],
     [{violation:'console'},/BROWSER_VIOLATION/]]) {
     const env = environment({configure,...options});
     env.video.decode = async () => {};
     await assert.rejects(env.run(),code);
   }
+});
+
+test('a full 336-frame render can progress beyond the storyboard deadline', async () => {
+  const env = environment({expired:true, configure: cfg => { cfg.duration_ms = 11200; }});
+  await env.run();
+  assert.equal(env.window.times.length,336);
 });
 
 test('optional correction evidence binds every captured raster and its environment', async () => {
@@ -413,9 +419,9 @@ test('total input, captured frames and decoded evidence each have an independent
   assert.ok(!capture.writes.some(x => x.file));
 
   const evidence = environment({configure(cfg, files) {
-    cfg.duration_ms = 200;
-    cfg.sample_frames = [0, 1, 2, 3, 4];
-    for (let index = 1; index <= 5; index++) {
+    cfg.duration_ms = 700;
+    cfg.sample_frames = Array.from({length:19}, (_,i) => i);
+    for (let index = 1; index <= 19; index++) {
       files.set(`/tmp/render/evidence-${String(index).padStart(4, '0')}.png`, sizedBytes(7 * 1024 * 1024));
     }
   }});
@@ -463,6 +469,7 @@ test('authorized music requires a nonempty decoded output spanning its planned e
 
 test('video guard diagnostics expose only exact allowlisted codes, never model content or stacks', () => {
   const codes=[
+    'MOTION_CREATIVE_BRIEF_DRIFT', 'MOTION_VIDEO_PROGRESSION_NOT_EXECUTED', 'MOTION_VIDEO_QCR_TEXT',
     'MOTION_VIDEO_SCENE_SCOPE_INVALID',
         'MOTION_VIDEO_EDIT_NOT_EXECUTED',
     'MOTION_VIDEO_DOM_ID_INVALID','MOTION_VIDEO_FULL_BLEED_REQUIRED',
@@ -492,4 +499,18 @@ test('entry point serializes a safe video code without browser error details', a
   assert.equal(fixture.process.exitCode,1);
   assert.equal(fixture.stdout.length,0);
   assert.ok(!fixture.stderr.join('').includes('private'));
+});
+
+test('38 full-size evidence frames can exceed the former 32 MiB aggregate without reducing samples', async () => {
+  const env = environment({configure(cfg, files) {
+    cfg.duration_ms = 1300;
+    cfg.sample_frames = Array.from({length:38}, (_,i)=>i);
+    for(let i=1;i<=38;i++) files.set(`/tmp/render/evidence-${String(i).padStart(4,'0')}.png`, sizedBytes(1024*1024));
+  }});
+  await env.run();
+  const header=JSON.parse(env.stdout[0]);
+  assert.equal(header.frames.length,38);
+  assert.equal(header.frames.reduce((sum,f)=>sum+f.size,0),38*1024*1024);
+  const extraction=env.commands.find(c=>c.args.includes('/tmp/render/evidence-%04d.png'));
+  assert.ok(!extraction.args.some(a=>a.includes('scale=')));
 });

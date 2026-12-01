@@ -1,0 +1,106 @@
+{
+ "style": "S20-color-flood",
+ "generated": "2026-09-29 04:01:36",
+ "mode": "quick",
+ "elapsed_s": 3.5,
+ "status": "PASS",
+ "checks": {
+  "frames": {
+   "name": "frames",
+   "status": "PASS",
+   "notes": [
+    "nb_frames=138 = 5.52×25"
+   ],
+   "nb_frames": 138,
+   "fps": "25/1",
+   "resolution": "1920x1080",
+   "duration_source": "cfg.duration",
+   "expected_frames": 138,
+   "duration": 5.52
+  },
+  "stillness": {
+   "name": "stillness",
+   "status": "PASS",
+   "notes": [
+    "3 holds ≥15 q, nenhum trecho morto >20 q em 138 quadros"
+   ],
+   "dead": [],
+   "holds": [
+    {
+     "start": "0.00s",
+     "end": "1.16s",
+     "frames": 30
+    },
+    {
+     "start": "1.84s",
+     "end": "3.28s",
+     "frames": 37
+    },
+    {
+     "start": "3.80s",
+     "end": "5.48s",
+     "frames": 43
+    }
+   ],
+   "n_holds_ge15": 3
+  },
+  "determinism": {
+   "name": "determinism",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "hostile_cfg": {
+   "name": "hostile_cfg",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "prohibitions": {
+   "name": "prohibitions",
+   "status": "PASS",
+   "notes": [
+    "nenhuma proibição fora de comentário"
+   ],
+   "hits": []
+  },
+  "readme_cfg": {
+   "name": "readme_cfg",
+   "status": "PASS",
+   "notes": [
+    "26 tokens citados no CFG do README, todos lidos pela cena"
+   ],
+   "missing": [],
+   "cited": [
+    "accent",
+    "btn",
+    "ch1",
+    "ch2",
+    "ch3",
+    "click1",
+    "cream",
+    "duration",
+    "flood2",
+    "green",
+    "ink",
+    "kick",
+    "line_hl",
+    "line_pos",
+    "line_pre",
+    "mark_in",
+    "meta",
+    "meta_in",
+    "num",
+    "paper",
+    "rule_in",
+    "stamp",
+    "tag",
+    "title",
+    "title1_in",
+    "wine"
+   ]
+  }
+ }
+}

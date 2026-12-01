@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S11 · variable-weight-wave — tipografia cinética (FACTS S11, lote B).
+  Verbete da "palavra da semana": uma linha em fonte variável (Inter, eixo wght) em que o PESO
+  ondula da esquerda para a direita — cada glifo engrossa quando a crista gaussiana passa e afina
+  depois. Cada glifo vive num slot de largura fixa (medido no DOM no peso médio): a palavra respira
+  SEM sair do lugar e nunca é escalada — o peso é a animação (uma variável por vez: sem cor por letra).
+  1ª passada: crista pura (fina → 900 → fina). A definição entra por máscara na direção da escrita.
+  2ª passada: a crista deixa um rastro — os glifos atrás dela assentam no peso de ênfase e a régua
+  laranja segue a crista. Período de cada passada ~1,8 s (>= 1,2 s). Três imobilidades de ~17 quadros.
+  Tudo é função de t via window.seek(t). Configuração em window.CFG.
+-->
+<style>
+  @font-face { font-family: "InterVar"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrainsMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f1ebdf; }
+  #kicker { position: absolute; left: 150px; font: 600 32px/1 "JetBrainsMono", monospace; letter-spacing: .2em; white-space: nowrap; }
+  #word { position: absolute; left: 150px; white-space: nowrap; font-family: "InterVar", sans-serif; line-height: 1; }
+  #word .g { display: inline-block; text-align: center; }
+  #rule { position: absolute; left: 150px; height: 8px; border-radius: 4px; transform-origin: 0 50%; }
+  #syl { position: absolute; left: 150px; font: 500 34px/1 "JetBrainsMono", monospace; letter-spacing: .04em; white-space: nowrap; }
+  #def { position: absolute; left: 150px; font: 460 56px/1.2 "InterVar", sans-serif; letter-spacing: -0.012em; }
+  #grain { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="kicker"></div>
+<div id="word"></div>
+<div id="rule"></div>
+<div id="syl"></div>
+<div id="def"></div>
+<canvas id="grain" width="960" height="540"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, easeInOut, rand } = window.CM;
+  const D = {
+    duration: 5.80,
+    kicker: "A PALAVRA DA SEMANA",
+    word: "ALUCINAÇÃO",
+    syllables: "a·lu·ci·na·ção  ·  substantivo feminino",
+    definition: "quando a IA inventa uma resposta com total confiança",
+    w_base: 150, w_peak: 900, w_settle: 720,   // pesos: repouso, crista, assentamento (rastro da 2ª passada)
+    sigma: 1.5,                                 // largura da crista, em glifos
+    pass1: -0.10, pass1_dur: 1.90,              // 1ª passada (já subindo no quadro 0)
+    def_in: 2.46,                               // definição + sílabas (máscara)
+    pass2: 3.40, pass2_dur: 1.70,               // 2ª passada, com rastro
+    max_px: 260, left: 150, right: 1770,
+    paper: "#f1ebdf", ink: "#1e1a15", accent: "#c24a17", accent_ink: "#9a3d12", muted: "#857b6b"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  document.body.style.background = C.paper;
+  const $ = id => document.getElementById(id);
+
+  const midW = Math.round((C.w_base + C.w_peak) / 2);
+  await document.fonts.load(`${midW} 200px InterVar`);
+  await document.fonts.load('460 48px InterVar');
+  await document.fonts.load('600 32px JetBrainsMono'); await document.fonts.load('500 32px JetBrainsMono');
+  await document.fonts.ready;
+
+  // ---------- glifos em slots fixos, medidos no DOM (inclui opsz automático) ----------
+  const word = $('word');
+  const glyphs = [...C.word];
+  const REF = 200;
+  word.style.fontSize = REF + 'px';
+  const els = glyphs.map(ch => { const s = document.createElement('span'); s.className = 'g';
+    s.textContent = ch; s.style.fontVariationSettings = `'wght' ${midW}`; word.appendChild(s); return s; });
+  const natW = els.map(e => e.getBoundingClientRect().width);        // largura natural no peso médio
+  const track = 0.012;                                              // respiro por glifo (fração do corpo)
+  const totalAt = px => natW.reduce((a, w) => a + w * px / REF + px * track, 0);
+  const avail = C.right - C.left;
+  let px = Math.min(C.max_px, REF * avail / totalAt(REF));
+  px = Math.floor(px * 4) / 4;
+  word.style.fontSize = px + 'px';
+  els.forEach((e, i) => { e.style.width = (natW[i] * px / REF + px * track).toFixed(2) + 'px'; });
+  const slotX = []; { let x = C.left; els.forEach((e, i) => { slotX.push(x + parseFloat(e.style.width) / 2); x += parseFloat(e.style.width); }); }
+  const wordW = slotX.length ? slotX[slotX.length - 1] + parseFloat(els[els.length - 1].style.width) / 2 - C.left : 0;
+
+  // ---------- layout vertical: o bloco inteiro (kicker → definição) centrado no quadro ----------
+  const fmW = (() => { const c = document.createElement('canvas').getContext('2d'); c.font = `${midW} ${px}px InterVar`; return c.measureText('H'); })();
+  const A = fmW.fontBoundingBoxAscent, Dd = fmW.fontBoundingBoxDescent;
+  const capH = px * 0.727, ruleOff = Math.max(30, px * 0.27);     // régua abaixo dos descendentes (cedilha, vírgula)
+  const kick = $('kicker'); kick.textContent = C.kicker; kick.style.color = C.accent_ink;
+  const rule = $('rule'); rule.style.background = C.accent; rule.style.width = wordW + 'px';
+  const syl = $('syl'); syl.textContent = C.syllables; syl.style.color = C.muted;
+  const def = $('def'); def.textContent = C.definition; def.style.color = C.ink;
+  def.style.width = Math.min(1500, avail) + 'px';
+  // definição: no máximo 2 linhas, corpo >= 40 px (medido no DOM)
+  let dpx = 56; while (def.getBoundingClientRect().height > dpx * 1.2 * 2 + 2 && dpx > 40) { dpx -= 1; def.style.fontSize = dpx + 'px'; }
+  let spx = 34; while (syl.getBoundingClientRect().width > avail && spx > 28) { spx -= 1; syl.style.fontSize = spx + 'px'; }
+  const defH = def.getBoundingClientRect().height;
+  const blockH = 32 + 70 + capH + ruleOff + 128 + defH;
+  const baseline = Math.round(532 - blockH / 2 + 32 + 70 + capH);
+  word.style.top = Math.round(baseline - ((px - (A + Dd)) / 2 + A)) + 'px';
+  word.style.color = C.ink;
+  kick.style.top = Math.round(baseline - capH - 70 - 32) + 'px';
+  rule.style.top = (baseline + ruleOff) + 'px';
+  syl.style.top = (baseline + ruleOff + 52) + 'px';
+  def.style.top = (baseline + ruleOff + 128) + 'px';
+
+  // ---------- peso por glifo (função pura de t) ----------
+  // A crista entra 1σ antes do 1º glifo e sai 1σ depois do último, com envelope de amplitude nas pontas
+  // (sobe/desce em 12% da passada): começo e fim nítidos, sem salto de peso.
+  const N = glyphs.length, S = C.sigma;
+  const gauss = x => Math.exp(-(x * x) / (2 * S * S));
+  const smooth = x => { const u = clamp(x); return u * u * (3 - 2 * u); };
+  const env = u => smooth(u / 0.12) * smooth((1 - u) / 0.12);
+  const crest = u => lerp(-S, N - 1 + S, u);                         // velocidade constante (onda)
+  function weight(i, t) {
+    let w = C.w_base;
+    const u1 = inv(C.pass1, C.pass1 + C.pass1_dur, t);
+    if (u1 > 0 && u1 < 1) w += (C.w_peak - C.w_base) * env(u1) * gauss(i - crest(u1));
+    const u2 = inv(C.pass2, C.pass2 + C.pass2_dur, t);
+    if (u2 > 0) {
+      const c = crest(u2);
+      let behind = smooth(u2 / 0.12) / (1 + Math.exp((i - c) / (0.55 * S)));     // rastro: 1 atrás da crista
+      behind = lerp(behind, 1, smooth((u2 - 0.8) / 0.2));                          // fecha em 1 sem salto
+      const lvl = lerp(w, C.w_settle, behind);
+      w = u2 < 1 ? lvl + (C.w_peak - lvl) * env(u2) * gauss(i - c) : lvl;
+    }
+    return clamp(w, 100, 900);
+  }
+  // posição x da crista (px) — a régua segue a crista na 2ª passada
+  function crestX(t) {
+    const u2 = inv(C.pass2, C.pass2 + C.pass2_dur, t);
+    if (u2 <= 0) return C.left;
+    if (u2 >= 1) return C.left + wordW;
+    const c = crest(u2);
+    if (c <= 0) return lerp(C.left, slotX[0], clamp((c + S) / S));
+    if (c >= N - 1) return lerp(slotX[N - 1], C.left + wordW, clamp((c - (N - 1)) / S));
+    const i = Math.floor(c), f = c - i;
+    return lerp(slotX[i], slotX[i + 1], f);
+  }
+
+  // ---------- grão fixo ----------
+  { const g = $('grain'), gx = g.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.47 + 3) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 7; }
+    gx.putImageData(id, 0, 0); }
+
+  const maskReveal = (el, u) => { const e = clamp(u);
+    el.style.clipPath = e >= 1 ? 'none' : `inset(-24px ${((1 - e) * 100).toFixed(3)}% -24px -24px)`;
+    el.style.visibility = e <= 0 ? 'hidden' : 'visible'; };
+
+  window.seek = function (t) {
+    for (let i = 0; i < N; i++) els[i].style.fontVariationSettings = `'wght' ${weight(i, t).toFixed(1)}`;
+    // definição e sílabas: máscara na direção da escrita, juntas, velocidade constante (0,30 s)
+    const de = clamp(inv(C.def_in, C.def_in + 0.30, t));
+    maskReveal(def, de); maskReveal(syl, de);
+    // régua: cresce atrás da crista da 2ª passada
+    const rx = crestX(t) - C.left;
+    const rw = clamp(rx / wordW);
+    rule.style.transform = `scaleX(${rw.toFixed(5)})`;
+    rule.style.visibility = rw <= 0 ? 'hidden' : 'visible';
+    // re-anexa a árvore de layout: todo elemento é repintado inteiro neste seek, então o raster parcial do
+    // Chromium nunca corta a borda antisserrilhada de uma forma parada — o pixel não depende do seek anterior
+    document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

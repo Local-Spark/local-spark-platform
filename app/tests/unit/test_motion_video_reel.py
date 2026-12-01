@@ -101,11 +101,11 @@ def artifact(data=None):
 def test_capture_pin_replay_and_legacy_schema():
     body = natural_body(repertoire_id=None)
     new = capture_motion_guidance(body)
-    assert new["video_reel_contract"]["version"] == "motion-video-reel-v4"
+    assert new["video_reel_contract"]["version"] == "motion-video-reel-v5"
     assert new["executor_contract"]["integration_policy"] == video_reel_rules(new).strip()
     assert "proporção/contain" not in new["creative_contract"]["direction"]
     assert "não exige vídeo sempre visível" not in new["creative_contract"]["direction"]
-    assert new["skill"]["id"] == "instagram-reel-video-v24"
+    assert new["skill"]["id"] == "instagram-reel-video-v26"
     assert new["repertoire"]["id"] == "business-video-reel-v7"
     assert capture_motion_guidance(body, previous=new) == new
     old = deepcopy(new)
@@ -490,3 +490,23 @@ def test_previous_replay_keeps_the_captured_guidance_and_repertoire(version):
     }
     assert capture_motion_guidance(body, previous=previous) == previous
     assert previous["repertoire"] == capture_repertoire("business-video-reel-v2")
+
+
+def test_archived_editorial_contract_uses_pinned_subpixel_guard():
+    import hashlib
+
+    from app.services.motion_video_reel import (
+        GUARD_PATH,
+        VIDEO_REEL_CONTRACT_V5,
+        VIDEO_REEL_CONTRACT_V5_INITIAL,
+        video_reel_contract,
+    )
+
+    archived = dict(VIDEO_REEL_CONTRACT_V5_INITIAL)
+    current = video_reel_contract({"video_reel_contract": archived})
+    assert current == VIDEO_REEL_CONTRACT_V5
+    assert (
+        current["dom_guard_sha256"] == hashlib.sha256(GUARD_PATH.with_name("video-reel-v5.js").read_bytes()).hexdigest()
+    )
+    altered = {**archived, "rules": "unknown"}
+    assert video_reel_contract({"video_reel_contract": altered}) == altered

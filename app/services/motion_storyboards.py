@@ -13,25 +13,23 @@ from app.adapters.material_media import FetchedMedia, MaterialStore
 from app.adapters.motion_html_renderer import RenderAsset, RenderBundle, RenderedMotion
 from app.adapters.motion_inputs import PreparedMotionInput
 from app.adapters.visual_ai import VisualResult
-from app.schemas.motion_production import HTMLMotionComposition
+from app.schemas.motion_production import HTMLMotionComposition, MotionConstructionPlan
 from app.schemas.motion_storyboards import StoryboardDecision, StoryboardRead
 from app.services.auth import AuthError
 from app.services.content_pieces import _event
 from app.services.motion_context import digest
 from app.services.motion_effects import MotionEffects
 from app.services.motion_elements import elements_hash
-from app.services.motion_illustrations import verified_preview
+from app.services.motion_illustrations import MotionIllustrations, verified_preview
 from app.services.motion_movement import movement_hash
 from app.services.motion_payloads import MotionPayloads
-from app.services.motion_photo_hard import guarded_photo_scene_init
 from app.services.motion_plan import validate_motion_plan
-from app.services.motion_protocols import MotionRenderer
+from app.services.motion_protocols import MotionModelProvider, MotionRenderer
 from app.services.motion_requests import MotionRequestService
 from app.services.motion_storyboard_frames import StoryboardMoment, storyboard_moments, storyboard_upload_name
 from app.services.motion_temporal import evidence_manifest
 from app.services.motion_video_continuity import maybe_normalize_video_html
-from app.services.motion_video_reel import guarded_video_scene_init
-from app.services.motion_video_scene_visibility import scoped_video_scene_init
+from app.services.motion_video_reel import render_scene_init
 from app.services.visual_pending_changes import VisualPendingChanges
 from app.services.visual_pending_scripts import apply_pending_script_changes
 from app.services.whatsapp_materials import WhatsAppMaterialsService
@@ -43,6 +41,190 @@ class MotionStoryboards:
         self.requests, self.store = requests, store
         self.payloads = MotionPayloads(requests.context, store)
 
+    async def _accept_composition(
+        self,
+        row: dict[str, Any],
+        token: UUID,
+        prepared: PreparedMotionInput,
+        composition: HTMLMotionComposition,
+        effects: MotionEffects,
+        *,
+        provider: MotionModelProvider | None = None,
+        illustrations: MotionIllustrations | None = None,
+    ) -> tuple[PreparedMotionInput, HTMLMotionComposition]:
+        """Gauntlet pré-storyboard: local ≤3 + one AI replan with gap feedback → re-implement."""
+        from app.services.motion_construction import (
+            _record_plan_repair,
+            accept_construction_plan,
+            ai_replan_construction_plan,
+            generate_implementation,
+        )
+        from app.services.motion_plan_repair import (
+            MAX_LOCAL_REPAIRS,
+            PlanRepairReceipt,
+            classify,
+            raise_repair_exhausted,
+            repair_construction_plan,
+            repair_enabled,
+        )
+
+        asset_ids = {asset.id for asset in prepared.assets}
+        current = composition
+        working = prepared
+        if not repair_enabled(prepared.context):
+            validate_motion_plan(composition, prepared.context, duration_ms=prepared.duration_ms, asset_ids=asset_ids)
+            return prepared, composition
+        row = {**row, "_prepared_context": prepared.context}
+        local_repairs = 0
+        receipts: list[PlanRepairReceipt] = []
+        replanned = False
+        while True:
+            try:
+                validate_motion_plan(current, working.context, duration_ms=working.duration_ms, asset_ids=asset_ids)
+                return working, current
+            except AuthError as exc:
+                code = exc.code
+                kind = classify(code)
+                if kind == "fail_closed":
+                    raise
+                if kind == "local" and local_repairs < MAX_LOCAL_REPAIRS:
+                    repaired, receipt = repair_construction_plan(current, working.context, code, asset_ids=asset_ids)
+                    if repaired is not None and receipt.kind == "local":
+                        if not isinstance(repaired, HTMLMotionComposition):
+                            raise AuthError("MOTION_GENERATION_RESULT_INVALID", 409) from None
+                        current = repaired
+                        local_repairs += 1
+                        receipts.append(receipt)
+                        await _record_plan_repair(
+                            effects,
+                            row,
+                            token,
+                            len(receipts),
+                            receipt,
+                            status="repaired",
+                            event_kind="effect.plan_repaired",
+                            namespace="plan-repair:storyboard",
+                        )
+                        continue
+                    receipts.append(receipt)
+                else:
+                    _, receipt = repair_construction_plan(current, working.context, code, asset_ids=asset_ids)
+                    receipts.append(receipt)
+                if provider is None or replanned:
+                    await _record_plan_repair(
+                        effects,
+                        row,
+                        token,
+                        len(receipts),
+                        receipts[-1],
+                        status="failed",
+                        event_kind="effect.plan_repair_failed",
+                        namespace="plan-repair:storyboard",
+                    )
+                    raise_repair_exhausted(receipts)
+                # Replan + one incremental implement must both fit before we pay for replan.
+                reserve = effects.requests.settings.motion_ai_reservation_usd_micros
+                if not await effects.capacity(row, token, 2 * reserve):
+                    await _record_plan_repair(
+                        effects,
+                        row,
+                        token,
+                        len(receipts),
+                        receipts[-1],
+                        status="failed",
+                        event_kind="effect.plan_repair_failed",
+                        namespace="plan-repair:storyboard",
+                    )
+                    raise_repair_exhausted(receipts)
+                assert provider is not None
+                accepted = await ai_replan_construction_plan(
+                    effects,
+                    provider,
+                    row,
+                    token,
+                    working,
+                    receipts=receipts,
+                    triggering_code=code,
+                    namespace="plan-repair:storyboard",
+                    repair_operation="generate:plan:repair:storyboard:1",
+                )
+                receipt_count = len(receipts)
+                accepted = await accept_construction_plan(
+                    effects,
+                    provider,
+                    row,
+                    token,
+                    working,
+                    accepted,
+                    namespace="plan-repair:storyboard:replanned",
+                    allow_replan=False,
+                    prior_receipts=receipts,
+                    local_repairs=local_repairs,
+                )
+                local_repairs += len(receipts) - receipt_count
+                # Maestro redo: one incremental implement, not a fresh multi-call admit.
+                working, current = await generate_implementation(
+                    effects, provider, row, token, working, accepted, illustrations, calls=1
+                )
+                replanned = True
+                continue
+
+    async def revise_storyboard(
+        self,
+        row,
+        token,
+        prepared,
+        composition,
+        renderer,
+        effects,
+        provider,
+        illustrations,
+        operation,
+        visual_round,
+        feedback,
+    ):
+        from app.services.motion_construction import implement_motion, implement_prepared_plan, plan_motion
+
+        limit = min(2, row.get("max_corrections", 0))
+        if visual_round >= limit:
+            raise AuthError("MOTION_STORYBOARD_VISUAL_REVISION_LIMIT", 409)
+        reserve = effects.requests.settings.motion_ai_reservation_usd_micros
+        implementation_only = bool(
+            (prepared.context.get("creative_brief") or {}).get("motion_reference")
+            and feedback["primary_gap"].get("repair_kind") == "implementation"
+        )
+        if not await effects.capacity(row, token, (2 if implementation_only else 3) * reserve):
+            raise AuthError("MOTION_STORYBOARD_VISUAL_BUDGET_REQUIRED", 409)
+        working = replace(prepared, context={**prepared.context, "direction_feedback": feedback})
+        next_operation = uuid5(operation, "visual-revision")
+        revision_row = {**row, "operation_id": next_operation}
+        if implementation_only:
+            packet = composition.model_dump(mode="json", exclude={"html", "scene_init"})
+            packet.setdefault("illustrations", [])
+            plan = MotionConstructionPlan.model_validate(packet)
+            working, corrected = await implement_prepared_plan(effects, provider, revision_row, token, working, plan)
+        else:
+            if prepared.context.get("video_audio_edl"):
+                from app.services.motion_direction_loop import direction_replan_input
+
+                working = direction_replan_input(prepared, feedback)
+            plan = await plan_motion(effects, provider, revision_row, token, working)
+            working, corrected = await implement_motion(
+                effects, provider, revision_row, token, working, plan, illustrations
+            )
+        return await self.capture(
+            row,
+            token,
+            working,
+            corrected,
+            renderer,
+            effects,
+            provider=provider,
+            illustrations=illustrations,
+            capture_id=next_operation,
+            visual_round=visual_round + 1,
+        )
+
     async def capture(
         self,
         row: dict[str, Any],
@@ -52,16 +234,17 @@ class MotionStoryboards:
         renderer: MotionRenderer,
         effects: MotionEffects,
         *,
+        provider: MotionModelProvider | None = None,
+        illustrations: MotionIllustrations | None = None,
         capture_id: UUID | None = None,
+        visual_round: int = 0,
     ) -> None:
-        moments = storyboard_moments(composition, prepared.context)
         assert composition.motion_plan is not None
-        validate_motion_plan(
-            composition,
-            prepared.context,
-            duration_ms=prepared.duration_ms,
-            asset_ids={asset.id for asset in prepared.assets},
+        prepared, composition = await self._accept_composition(
+            row, token, prepared, composition, effects, provider=provider, illustrations=illustrations
         )
+        assert composition.motion_plan is not None
+        moments = storyboard_moments(composition, prepared.context)
         if composition.audio.model_dump(mode="json") != prepared.audio:
             raise AuthError("MOTION_ORIGINAL_AUDIO_CHANGED", 409)
         operation = capture_id or uuid5(row["operation_id"], "storyboard:0")
@@ -69,13 +252,7 @@ class MotionStoryboards:
         chrome = maybe_normalize_video_html(composition.html, plan_data, prepared.context)
         if chrome != composition.html:
             composition = composition.model_copy(update={"html": chrome})
-        scene_init = guarded_video_scene_init(
-            composition,
-            prepared.context,
-            scoped_video_scene_init(
-                composition, prepared.context, guarded_photo_scene_init(composition, prepared.context)
-            ),
-        )
+        scene_init = render_scene_init(composition, prepared.context)
         bundle = RenderBundle(
             composition.html,
             scene_init,
@@ -92,6 +269,8 @@ class MotionStoryboards:
         )
         signed = {
             "purpose": "storyboard",
+            **({"visual_round": visual_round} if row.get("origin") == "lab" else {}),
+            **({"recovery_context": prepared.context} if row.get("origin") == "lab" else {}),
             **({"executed_scene_init_sha256": digest(scene_init)} if scene_init != composition.scene_init else {}),
             "composition": composition.model_dump(mode="json"),
             "moments": moments,
@@ -111,6 +290,35 @@ class MotionStoryboards:
                 "frames": [{"ms": f.ms, "sha256": f.sha256} for f in rendered.evidence],
             },
         )
+        if prepared.context.get("design_system_contract", {}).get("storyboard_visual_gate"):
+            from app.services.motion_storyboard_review import review_storyboard
+
+            if provider is None:
+                raise AuthError("MOTION_STORYBOARD_REVIEW_PROVIDER_REQUIRED", 409)
+            feedback = await review_storyboard(
+                row, token, prepared, composition, rendered, effects, provider, operation
+            )
+            if feedback is not None:
+                return await self.revise_storyboard(
+                    row,
+                    token,
+                    prepared,
+                    composition,
+                    renderer,
+                    effects,
+                    provider,
+                    illustrations,
+                    operation,
+                    visual_round,
+                    feedback,
+                )
+        await self.persist_reviewed_frames(
+            row, token, prepared, composition, effects, operation, visual_round, moments, rendered
+        )
+
+    async def persist_reviewed_frames(
+        self, row, token, prepared, composition, effects, operation, visual_round, moments, rendered
+    ):
         if getattr(self.store, "single_attempt_put", False) is not True:
             raise AuthError("MOTION_STORAGE_SINGLE_ATTEMPT_REQUIRED", 409)
         frames = []
@@ -142,10 +350,12 @@ class MotionStoryboards:
                         ),
                     }
                 )
+        assert composition.motion_plan is not None
         payload = {
             "composition": composition.model_dump(mode="json"),
             "context": prepared.context,
             "frames": frames,
+            **({"visual_corrections": visual_round} if visual_round else {}),
             "illustrations": art,
             "source_fingerprint": row["source_fingerprint"],
             **(
@@ -161,7 +371,7 @@ class MotionStoryboards:
             **(
                 {
                     "asset_hashes": [{"id": a.id, "sha256": a.sha256} for a in prepared.assets],
-                    "runtime_hashes": [bundle.movement_runtime_sha256, bundle.element_runtime_sha256],
+                    "runtime_hashes": [movement_hash(prepared.context), elements_hash(prepared.context)],
                     "temporal_preview": evidence_manifest(
                         composition,
                         rendered.evidence,
@@ -241,7 +451,7 @@ class MotionStoryboards:
                 or not frame.png.startswith(b"\x89PNG\r\n\x1a\n")
                 or not 8 <= len(frame.png) <= 8 * 1024 * 1024
                 or hashlib.sha256(frame.png).hexdigest() != frame.sha256
-                or total > 32 * 1024 * 1024
+                or total > 128 * 1024 * 1024
             ):
                 raise AuthError("MOTION_STORYBOARD_FRAMES_INVALID", 409)
 

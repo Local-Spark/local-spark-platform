@@ -21,7 +21,7 @@ from app.services.motion_movement import movement_bytes
 
 MAX_INPUT_BYTES = 256 * 1024 * 1024
 MAX_VIDEO_BYTES = 128 * 1024 * 1024
-MAX_EVIDENCE_BYTES = 32 * 1024 * 1024
+MAX_EVIDENCE_BYTES = 128 * 1024 * 1024
 MAX_HEADER_BYTES = 262144
 MAX_OUTPUT_BYTES = MAX_VIDEO_BYTES + MAX_EVIDENCE_BYTES + MAX_HEADER_BYTES
 ASSET_ID = re.compile(r"assets/[A-Za-z0-9_.-]{1,80}\Z")
@@ -62,6 +62,12 @@ RUNNER_FAILURES = frozenset(
         "MOTION_RENDER_OUTPUT_INVALID",
         "MOTION_RENDER_TIMESTAMPS_INVALID",
         "MOTION_RENDER_MUSIC_INVALID",
+        "MOTION_CREATIVE_BRIEF_DRIFT",
+        "MOTION_PERSON_MASK_OCCLUSION",
+        "MOTION_PERSON_MASK_VIDEO_MISSING",
+        "MOTION_PERSON_MASK_REGION_MISSING",
+        "MOTION_VIDEO_PROGRESSION_NOT_EXECUTED",
+        "MOTION_VIDEO_QCR_TEXT",
         "MOTION_VIDEO_DOM_ID_INVALID",
         "MOTION_VIDEO_SCENE_SCOPE_INVALID",
         "MOTION_VIDEO_EDIT_NOT_EXECUTED",
@@ -500,7 +506,11 @@ async def _command(args: list[str], *, env: dict[str, str], timeout: int, limit:
                     code = notice.get("code")
                     if isinstance(code, str) and (
                         code in RUNNER_FAILURES
-                        or (code.isupper() and code.startswith(("MOTION_RENDER_", "MOTION_VIDEO_")) and len(code) <= 100)
+                        or (
+                            code.isupper()
+                            and code.startswith(("MOTION_RENDER_", "MOTION_VIDEO_", "MOTION_CREATIVE_"))
+                            and len(code) <= 100
+                        )
                     ):
                         raise MotionRenderError(code)
                 raise MotionRenderError("MOTION_RENDER_EXECUTION_FAILED")
@@ -526,12 +536,12 @@ class IsolatedMotionRenderer:
         image: str,
         docker_executable: Path,
         docker_socket: Path,
-        timeout_seconds: int = 900,
+        timeout_seconds: int = 1500,
         scratch_directory: Path | None = None,
     ):
         if not IMAGE.fullmatch(image) or not docker_executable.is_absolute() or not docker_socket.is_absolute():
             raise MotionRenderError("MOTION_RENDER_INVALID_CONFIGURATION")
-        if not 1 <= timeout_seconds <= 900:
+        if not 1 <= timeout_seconds <= 1500:
             raise MotionRenderError("MOTION_RENDER_INVALID_CONFIGURATION")
         if scratch_directory is not None and (
             not scratch_directory.is_absolute()

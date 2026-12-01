@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.motion_audiovisual import MotionAudiovisualDesign
 from app.schemas.motion_correction import MotionCorrectionRegion
+from app.schemas.motion_design_review import DesignCheckName
 from app.schemas.motion_evolution import MotionEvolutionRequest
 from app.schemas.motion_plan import MotionPlan
 from app.schemas.motion_preparation import MotionPreparation
@@ -110,10 +111,12 @@ class MotionRequest(MotionModel):
             raise ValueError("Photo motion requires its own duration and no source video")
         if self.source_asset_id is None and (self.speech_timing is not None or self.evolution is not None):
             raise ValueError("Photo motion has no recorded speech or source-video evolution")
+        # automatic_plan + storyboard (without review_checkpoints) is the lab-only
+        # frames-before-MP4 gate; production keeps storyboard=false and renders MP4 directly.
         if self.automatic_plan and (
-            self.evolution is not None or not self.propose_direction or self.review_checkpoints or self.storyboard
+            self.evolution is not None or not self.propose_direction or self.review_checkpoints
         ):
-            raise ValueError("Automatic planning requires a new production without human checkpoints")
+            raise ValueError("Automatic planning requires a new production without plan/render checkpoints")
         if self.review_checkpoints and (
             self.preparation is None
             or (self.scene_direction is None and not self.propose_direction)
@@ -295,7 +298,15 @@ class MotionBaselineCheck(MotionModel):
     evidence: tuple[MotionEvidenceReference, ...] = Field(max_length=32)
 
 
+class MotionDesignCheck(MotionModel):
+    name: DesignCheckName
+    status: Literal["pass", "fail", "uncertain", "not_applicable"]
+    observation: str = Field(min_length=1, max_length=1000)
+    evidence: tuple[MotionEvidenceReference, ...] = Field(max_length=32)
+
+
 class MotionReview(MotionModel):
+    design_checks: tuple[MotionDesignCheck, ...] = Field(default=(), max_length=10, exclude_if=lambda value: not value)
     verdict: Literal["adequate", "needs_revision", "reject", "insufficient_evidence"]
     criteria: tuple[MotionCriterion, ...] = Field(min_length=7, max_length=7)
     preferred: Literal["current", "previous", "undetermined"]

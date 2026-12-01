@@ -136,8 +136,28 @@ def validate_motion_plan(
             for element in scene.elements
         ):
             raise AuthError("MOTION_PHOTO_LOGO_REQUIRED", 409)
+    from app.services.motion_code_motion import validate_code_motion
+    from app.services.motion_editorial import verify_editorial
+    from app.services.motion_editorial_sound import verify_editorial_sound
+    from app.services.motion_gallery import validate_gallery_plan
+    from app.services.motion_inspection import verify_qcr
+    from app.services.motion_person_mask import validate_person_mask
+    from app.services.motion_progression import validate_progression
+    from app.services.motion_sound_phases import validate_sound_phases
+    from app.services.motion_stock import validate_stock
+    from app.services.motion_subtitles import validate_subtitles
     from app.services.motion_video_reel import validate_video_reel
 
+    verify_qcr(composition, context)
+    verify_editorial_sound(composition, context)
+    validate_sound_phases(composition, context)
+    validate_stock(composition, context)
+    validate_progression(composition, context)
+    verify_editorial(composition, context, asset_ids)
+    validate_person_mask(composition, context)
+    validate_gallery_plan(composition, context)
+    validate_subtitles(composition, context)
+    validate_code_motion(composition, context)
     validate_video_reel(composition, context, asset_ids=asset_ids)
     validate_speech_plan(composition, context)
     required = requires_motion_plan(context)

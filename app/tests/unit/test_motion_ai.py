@@ -554,3 +554,17 @@ def test_four_photo_previews_and_separate_verified_logo(failure):
         payload = provider().build_request(job)
         content = payload["input"][0]["content"]
         assert sum(x["type"] == "input_image" for x in content) == 5
+
+
+async def test_explicit_single_response_uses_json_with_a_live_delta_observer():
+    from unittest.mock import AsyncMock
+
+    client = provider()
+    observer = AsyncMock()
+    client.delta_observer = observer
+    job = request(single_response=True)
+    payload = client.build_request(job)
+    assert "stream" not in payload and client.build_request(replace(job, single_response=False))["stream"]
+    result = await client.submit(job, payload)
+    assert result.composition == composition()
+    observer.assert_not_awaited()

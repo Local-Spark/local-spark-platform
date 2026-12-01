@@ -1,0 +1,41 @@
+{
+  "duration": 5.92,
+  "comps": [
+    "IA",
+    "5.5",
+    "AGI?"
+  ],
+  "accent_chars": [
+    "",
+    ".",
+    "?"
+  ],
+  "cols": 46,
+  "rows": 25,
+  "bpm": 120,
+  "waves": [
+    {
+      "t": -0.2,
+      "span": 1.1,
+      "origin": "tl"
+    },
+    {
+      "t": 1.92,
+      "span": 1.0,
+      "origin": "br"
+    },
+    {
+      "t": 3.92,
+      "span": 1.0,
+      "origin": "accent"
+    }
+  ],
+  "flip": 0.3,
+  "kicker": "CAPÍTULO 3 · O QUE VEM DEPOIS",
+  "tag": "",
+  "frame": "#3a332a",
+  "bed": "#5e5549",
+  "off": "#ebe1c9",
+  "lit": "#221d17",
+  "accent": "#d9551f"
+}

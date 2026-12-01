@@ -1,0 +1,103 @@
+{
+ "style": "S13-liquid-indicator-tabs",
+ "generated": "2026-09-29 04:00:47",
+ "mode": "quick",
+ "elapsed_s": 2.7,
+ "status": "PASS",
+ "checks": {
+  "frames": {
+   "name": "frames",
+   "status": "PASS",
+   "notes": [
+    "nb_frames=134 = 5.34×25"
+   ],
+   "nb_frames": 134,
+   "fps": "25/1",
+   "resolution": "1920x1080",
+   "duration_source": "cfg.duration",
+   "expected_frames": 134,
+   "duration": 5.34
+  },
+  "stillness": {
+   "name": "stillness",
+   "status": "PASS",
+   "notes": [
+    "4 holds ≥15 q, nenhum trecho morto >20 q em 134 quadros"
+   ],
+   "dead": [],
+   "holds": [
+    {
+     "start": "0.76s",
+     "end": "1.52s",
+     "frames": 20
+    },
+    {
+     "start": "2.08s",
+     "end": "2.80s",
+     "frames": 19
+    },
+    {
+     "start": "3.32s",
+     "end": "4.08s",
+     "frames": 20
+    },
+    {
+     "start": "4.64s",
+     "end": "5.32s",
+     "frames": 18
+    }
+   ],
+   "n_holds_ge15": 4
+  },
+  "determinism": {
+   "name": "determinism",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "hostile_cfg": {
+   "name": "hostile_cfg",
+   "status": "SKIP",
+   "notes": [
+    "pulado (--quick)"
+   ]
+  },
+  "prohibitions": {
+   "name": "prohibitions",
+   "status": "PASS",
+   "notes": [
+    "nenhuma proibição fora de comentário"
+   ],
+   "hits": []
+  },
+  "readme_cfg": {
+   "name": "readme_cfg",
+   "status": "PASS",
+   "notes": [
+    "18 tokens citados no CFG do README, todos lidos pela cena"
+   ],
+   "missing": [],
+   "cited": [
+    "accent",
+    "accent_ink",
+    "bg",
+    "card",
+    "clicks",
+    "depart",
+    "descs",
+    "duration",
+    "ink",
+    "lead",
+    "meter_label",
+    "muted",
+    "options",
+    "seal",
+    "start",
+    "sub",
+    "title",
+    "to"
+   ]
+  }
+ }
+}

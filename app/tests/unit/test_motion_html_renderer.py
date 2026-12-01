@@ -298,7 +298,7 @@ async def test_command_bounds_stdout_stderr_and_actual_process_lifetime():
         {"scratch_directory": Path('/shared"quoted')},
         {"scratch_directory": Path("/shared\nline")},
         {"timeout_seconds": 0},
-        {"timeout_seconds": 901},
+        {"timeout_seconds": 1501},
     ],
 )
 def test_configuration_requires_immutable_image_explicit_local_socket_and_deadline(changes):

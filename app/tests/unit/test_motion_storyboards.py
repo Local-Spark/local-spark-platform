@@ -541,8 +541,8 @@ async def test_photo_storyboard_uses_same_guard_and_never_uploads_failed_dom(boa
 async def test_video_storyboard_uses_same_pinned_guard_and_stops_failed_dom(board_case, scoped):
     from app.adapters.motion_html_renderer import RenderAsset
     from app.adapters.motion_inputs import PreparedMotionInput
-    from app.services.motion_video_reel import guarded_video_scene_init
-    from app.services.motion_video_scene_visibility import CONTRACT, scoped_video_scene_init
+    from app.services.motion_video_reel import render_scene_init
+    from app.services.motion_video_scene_visibility import CONTRACT
     from app.tests.unit.test_motion_plan import direction_data
     from app.tests.unit.test_motion_video_reel import CTX, artifact, video_case
 
@@ -568,9 +568,69 @@ async def test_video_storyboard_uses_same_pinned_guard_and_stops_failed_dom(boar
         await c.service.capture(c.row, c.row["execution_token"], prepared, composition, renderer, effects)
     bundle = renderer.render.call_args.args[0]
     assert bundle.frames_only
-    assert bundle.scene_init == guarded_video_scene_init(
-        composition, context, scoped_video_scene_init(composition, context, composition.scene_init)
-    )
+    assert bundle.scene_init == render_scene_init(composition, context)
     assert effects.claim.call_args.args[-1]["executed_scene_init_sha256"] == digest(bundle.scene_init)
     c.store.put.assert_not_awaited()
     effects.received.assert_not_awaited()
+
+
+@pytest.mark.parametrize("mode", ["accepted", "provider_missing", "limit", "budget", "corrected"])
+async def test_visual_gate_precedes_storage_and_recaptures_only_revised_pixels(board_case, monkeypatch, mode):
+    from app.adapters.motion_inputs import PreparedMotionInput
+
+    c = board_case
+    composition = boarded()
+    prepared = PreparedMotionInput(
+        {**context(), "design_system_contract": {"storyboard_visual_gate": True}},
+        (),
+        (),
+        1000,
+        {"mode": "silent", "tracks": []},
+    )
+    # Structural acceptance is covered elsewhere; this test isolates the new
+    # ordering, bound and durable render identity before any approval write.
+    c.service._accept_composition = AsyncMock(side_effect=lambda row, token, p, comp, *a, **k: (p, comp))
+    renderer = SimpleNamespace(render=AsyncMock(return_value=board_output(composition)))
+    effects = SimpleNamespace(
+        claim=AsyncMock(),
+        received=AsyncMock(),
+        capacity=AsyncMock(return_value=mode != "budget"),
+        requests=SimpleNamespace(settings=SimpleNamespace(motion_ai_reservation_usd_micros=10)),
+    )
+    feedback = {"primary_gap": {"problem": "Small headline", "at_ms": 300}}
+    visual = AsyncMock(
+        side_effect=[feedback, None] if mode == "corrected" else None,
+        return_value=None if mode == "accepted" else feedback,
+    )
+    monkeypatch.setattr("app.services.motion_storyboard_review.review_storyboard", visual)
+    planner = AsyncMock(return_value="revised plan")
+    implementation = AsyncMock(return_value=(prepared, composition))
+    monkeypatch.setattr("app.services.motion_construction.plan_motion", planner)
+    monkeypatch.setattr("app.services.motion_construction.implement_motion", implementation)
+    c.row["max_corrections"] = 0 if mode == "limit" else 2
+    c.store.single_attempt_put = False
+    code = {
+        "provider_missing": "REVIEW_PROVIDER_REQUIRED",
+        "limit": "VISUAL_REVISION_LIMIT",
+        "budget": "VISUAL_BUDGET_REQUIRED",
+    }.get(mode, "STORAGE_SINGLE_ATTEMPT_REQUIRED")
+    with pytest.raises(AuthError, match=code):
+        await c.service.capture(
+            c.row,
+            c.row["execution_token"],
+            prepared,
+            composition,
+            renderer,
+            effects,
+            provider=None if mode == "provider_missing" else SimpleNamespace(),
+        )
+    c.store.put.assert_not_awaited()
+    assert renderer.render.await_count == (2 if mode == "corrected" else 1)
+    if mode == "corrected":
+        assert (
+            renderer.render.await_args_list[0].kwargs["operation_id"]
+            != renderer.render.await_args_list[1].kwargs["operation_id"]
+        )
+        assert planner.await_args.args[4].context["direction_feedback"] == feedback
+    else:
+        planner.assert_not_awaited()

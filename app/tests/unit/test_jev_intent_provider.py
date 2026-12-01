@@ -127,7 +127,12 @@ async def test_jev_abstains_or_fails_closed_on_bad_responses(candidate, case):
             lambda request: httpx.Response(429 if case == "provider_error" else 200, json=body)
         ),
     )
-    if case in {"low_confidence", "question"}:
+    if case == "low_confidence":
+        # Clear content+format with uncertain SKU proceeds as brand-level (none), not a format re-ask.
+        result = await provider.interpret("Dog da Casa", [candidate], ["photo", "story"], uuid4())
+        assert result.decision == "none" and result.offering_id is None
+        assert result.intent == "content_request" and result.format == "photo"
+    elif case == "question":
         result = await provider.interpret("Dog da Casa", [candidate], ["photo", "story"], uuid4())
         assert result.decision == "clarify" and result.offering_id is None
     else:

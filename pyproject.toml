@@ -23,6 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+matting = ["onnxruntime>=1.20,<2", "numpy>=2,<3"]
 speech = ["faster-whisper>=1.1,<2"]
 
 [dependency-groups]

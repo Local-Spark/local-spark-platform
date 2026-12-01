@@ -94,24 +94,25 @@ def enabled(context: dict[str, Any]) -> bool:
     return (
         (edit == EDIT_CONTRACT_V3 and reel == "motion-video-reel-v2")
         or (edit == EDIT_CONTRACT_V4 and reel == "motion-video-reel-v3")
-        or (edit == EDIT_CONTRACT_V5 and reel == "motion-video-reel-v4")
+        or (edit == EDIT_CONTRACT_V5 and reel in {"motion-video-reel-v4", "motion-video-reel-v5"})
     )
 
 
 def quality_unlocked(context: dict[str, Any]) -> bool:
     return context.get("video_edit_contract") in (EDIT_CONTRACT_V4, EDIT_CONTRACT_V5) and context.get(
         "video_reel_contract", {}
-    ).get("version") in {"motion-video-reel-v3", "motion-video-reel-v4"}
+    ).get("version") in {"motion-video-reel-v3", "motion-video-reel-v4", "motion-video-reel-v5"}
 
 
 def handoff_unlocked(context: dict[str, Any]) -> bool:
-    return (
-        context.get("video_edit_contract") == EDIT_CONTRACT_V5
-        and context.get("video_reel_contract", {}).get("version") == "motion-video-reel-v4"
-    )
+    return context.get("video_edit_contract") == EDIT_CONTRACT_V5 and context.get("video_reel_contract", {}).get(
+        "version"
+    ) in {"motion-video-reel-v4", "motion-video-reel-v5"}
 
 
-DESIGN_SCHEMA_REELS = frozenset({"motion-video-reel-v2", "motion-video-reel-v3", "motion-video-reel-v4"})
+DESIGN_SCHEMA_REELS = frozenset(
+    {"motion-video-reel-v2", "motion-video-reel-v3", "motion-video-reel-v4", "motion-video-reel-v5"}
+)
 
 
 def design_schema_enabled(context: dict[str, Any]) -> bool:
@@ -122,7 +123,7 @@ def design_schema_enabled(context: dict[str, Any]) -> bool:
 def pinned_design_version(context: dict[str, Any]) -> str | None:
     """Pin the design version the wire schema may emit for this reel capture."""
     reel = context.get("video_reel_contract", {}).get("version")
-    if reel in {"motion-video-reel-v3", "motion-video-reel-v4"}:
+    if reel in {"motion-video-reel-v3", "motion-video-reel-v4", "motion-video-reel-v5"}:
         return "video-design-v2"
     if reel == "motion-video-reel-v2":
         return "video-design-v1"
@@ -221,9 +222,7 @@ def validate_frame_occupancy(plan: MotionPlan) -> None:
             if element.role == "image":
                 functional = True
                 break
-            if element.role == "graphic" and (
-                layer.shape != "rectangle" or not _is_wash_color(layer.color)
-            ):
+            if element.role == "graphic" and (layer.shape != "rectangle" or not _is_wash_color(layer.color)):
                 functional = True
                 break
         if not functional:

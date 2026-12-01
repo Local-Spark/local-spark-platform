@@ -1,5 +1,6 @@
 """Private material readers for the productive motion snapshot builder."""
 
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -107,4 +108,30 @@ class LabMotionContext(MotionContext):
             raise AuthError("MOTION_PHOTOS_REQUIRED", 409)
         if photos:
             snapshot["collection_photos"] = photos
+        from app.services.motion_gallery import capture_brief
+
+        if request.source_asset_id is not None:
+            previous_archetype = None
+            if previous is None:
+                ciphertext = await session.scalar(
+                    text("""SELECT t.payload_ciphertext FROM creation_lab_runs r
+                      JOIN creation_lab_trace t ON t.id=r.snapshot_trace_id AND t.run_id=r.id
+                      WHERE r.tenant_id=:tenant AND r.business_id=:business AND r.id<>:run
+                      AND r.created_at<(SELECT created_at FROM creation_lab_runs WHERE id=:run)
+                      ORDER BY r.created_at DESC,r.id DESC LIMIT 1"""),
+                    {"tenant": tenant, "business": business, "run": self.run_id},
+                )
+                if ciphertext:
+                    prior = self.open(ciphertext)["value"].get("creative_brief")
+                    if prior:
+                        previous_archetype = prior["envelope"]["hook_archetype"]
+            snapshot.update(
+                capture_brief(
+                    snapshot,
+                    str(self.run_id),
+                    datetime.now(UTC).isoformat(),
+                    previous,
+                    previous_archetype=previous_archetype,
+                )
+            )
         return snapshot

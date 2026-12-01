@@ -25,6 +25,9 @@ class MotionModelRequest:
     reference_images: tuple[RepertoireImage, ...] = field(default=(), repr=False)
     construction_plan: MotionConstructionPlan | None = field(default=None, repr=False)
     baseline_frames: tuple[RenderedFrame, ...] = field(default=(), repr=False)
+    output_token_cap: int | None = None
+    single_response: bool = False
+    composition_cards: tuple[dict[str, Any], ...] = field(default=(), repr=False)
 
 
 @dataclass(frozen=True)

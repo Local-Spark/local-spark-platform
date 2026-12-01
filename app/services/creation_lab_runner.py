@@ -12,6 +12,7 @@ from app.services.creation_lab_drafts import ZERO
 from app.services.creation_lab_images import LabImageRequests, LabImageRunner
 from app.services.creation_lab_motion_output import LabMotionOrchestrator
 from app.services.creation_lab_motion_requests import LabMotionRequests
+from app.services.creation_lab_motion_resume import is_final_render_retry, recovery_event, resume_storyboard
 from app.services.motion_runtime import build_motion_runner
 from app.workflows.contracts import BusinessEvent
 
@@ -30,7 +31,8 @@ class CreationLabRunner:
             await requests.scope(session, row)
             kind = await session.scalar(
                 text("""SELECT event_type FROM outbox_events WHERE id=:event AND tenant_id=:tenant
-              AND payload->>'actor_id'=:actor AND payload->>'business_id'=:business AND payload->>'operation_id'=:run"""),
+              AND payload->>'actor_id'=:actor AND payload->>'business_id'=:business
+              AND payload->>'operation_id'=:run"""),
                 {
                     "event": UUID(event.event_id),
                     "tenant": row["tenant_id"],
@@ -39,6 +41,7 @@ class CreationLabRunner:
                     "run": str(run),
                 },
             )
+            recovering = await recovery_event(session, run, UUID(event.event_id), kind)
             if kind not in {
                 "creation_lab.requested",
                 "creation_lab.plan_approved",
@@ -46,10 +49,16 @@ class CreationLabRunner:
                 "creation_lab.storyboard_approved",
                 "creation_lab.catalog_approved",
                 "creation_lab.editorial_approved",
-            } or UUID(event.event_id) != uuid5(run, kind):
+            } or (not recovering and UUID(event.event_id) != uuid5(run, kind)):
                 raise AuthError("CREATION_LAB_EVENT_MISMATCH", 409)
+            if (
+                kind == "creation_lab.requested"
+                and row["state"] == "queued"
+                and row["execution_event_id"] not in (None, UUID(event.event_id))
+            ):
+                return "already_claimed"
             format = row["format"]
-        if row["flow_version"] == 2 and kind == "creation_lab.requested":
+        if not recovering and row["flow_version"] == 2 and kind == "creation_lab.requested":
             from app.services.message_creation import MessageCreation
 
             return await MessageCreation(self.settings, self.database, run).execute(event)
@@ -74,7 +83,12 @@ class CreationLabRunner:
         productive = build_motion_runner(
             requests.settings, self.database, self.database, requests=requests, administrative=True
         )
-        return await LabMotionOrchestrator(productive, run).run(translated)
+        runner = LabMotionOrchestrator(productive, run)
+        if recovering and is_final_render_retry(run, UUID(event.event_id)):
+            return await runner.resume(event)
+        if recovering:
+            return await resume_storyboard(runner, event)
+        return await runner.run(translated)
 
     async def fail(self, event: BusinessEvent) -> None:
         requests = LabMotionRequests(self.settings, self.database, UUID(event.operation_id))
@@ -87,7 +101,8 @@ class CreationLabRunner:
             await requests.scope(session, row)
             kind = await session.scalar(
                 text(
-                    "SELECT event_type FROM outbox_events WHERE id=:id AND tenant_id=:tenant AND payload->>'operation_id'=:run AND payload->>'actor_id'=:actor"
+                    "SELECT event_type FROM outbox_events WHERE id=:id AND tenant_id=:tenant "
+                    "AND payload->>'operation_id'=:run AND payload->>'actor_id'=:actor"
                 ),
                 {
                     "id": UUID(event.event_id),
@@ -96,11 +111,22 @@ class CreationLabRunner:
                     "actor": event.actor_id,
                 },
             )
-            if not kind or not kind.startswith("creation_lab.") or UUID(event.event_id) != uuid5(requests.run_id, kind):
+            recovering = await recovery_event(session, requests.run_id, UUID(event.event_id), kind)
+            if (
+                not kind
+                or not kind.startswith("creation_lab.")
+                or (not recovering and UUID(event.event_id) != uuid5(requests.run_id, kind))
+            ):
                 raise AuthError("CREATION_LAB_EVENT_MISMATCH", 409)
             owns_stage = row["execution_event_id"] == uuid5(requests.run_id, kind.replace("creation_lab.", "motion."))
+            if recovering:
+                owns_stage = row["execution_event_id"] == UUID(event.event_id)
             if row["finished_at"] is None and (
-                (row["state"] == "queued" and kind == "creation_lab.requested")
+                (
+                    row["state"] == "queued"
+                    and kind == "creation_lab.requested"
+                    and (row["execution_event_id"] is None or owns_stage)
+                )
                 or (row["state"] == "running" and owns_stage)
             ):
                 await requests.execution.finish_locked(session, row, "failed", "CREATION_LAB_EXECUTION_INTERRUPTED")

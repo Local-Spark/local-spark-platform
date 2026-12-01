@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S13 · liquid-indicator-tabs — UI-produto (FACTS S13, lote B).
+  Controle segmentado dentro de um cartão de configurações: o indicador escuro DESLIZA até a opção
+  clicada esticando na direção do movimento — borda dianteira em mola FAST [27, 0.86], traseira em
+  SLOW [12.5, 0.9]; estiramento limitado a 35% da largura de repouso (a traseira é arrastada) e leve
+  perda de altura enquanto estica (volume de líquido). Clique do cursor dispara a troca (mola 45 Hz
+  pressiona / 22 Hz solta, zeta 0,72). Rótulos em duas camadas: a de cima (clara) é recortada pela
+  forma do indicador, então letra nenhuma some no escuro; o estado ATIVO (peso) só muda depois que o
+  indicador chega. O painel responde à escolha: texto velho sai desfocando (0,12 s), o novo espera e
+  entra por blur (0,26 s) — nunca se cruzam; o medidor preenche em sequência.
+  Interface RECRIADA para demonstração (selo visível em todos os quadros).
+  Tudo é função de t via window.seek(t). Configuração em window.CFG.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "JetBrainsMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #e6e1d6; }
+  #card { position: absolute; border-radius: 38px; }
+  #title { position: absolute; font: 660 50px/1 "Archivo", sans-serif; letter-spacing: -0.015em; white-space: nowrap; }
+  #sub { position: absolute; font: 600 28px/1 "JetBrainsMono", monospace; letter-spacing: .16em; white-space: nowrap; }
+  #ctrl { position: absolute; border-radius: 999px; }
+  #ind { position: absolute; }
+  .lab { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+         font-family: "Archivo", sans-serif; letter-spacing: -0.01em; white-space: nowrap; }
+  #top { position: absolute; inset: 0; }
+  #desc { position: absolute; font: 520 50px/1.18 "Archivo", sans-serif; letter-spacing: -0.012em; }
+  #mlabel { position: absolute; font: 600 28px/1 "JetBrainsMono", monospace; letter-spacing: .12em; white-space: nowrap; }
+  .seg { position: absolute; border-radius: 10px; }
+  .segf { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 10px; transform-origin: 0 50%; }
+  #ripple { position: absolute; border-radius: 50%; pointer-events: none; }
+  #cursor { position: absolute; width: 64px; height: 64px; transform-origin: 14% 10%; }
+  #seal { position: absolute; font: 600 28px/1 "JetBrainsMono", monospace; letter-spacing: .14em; white-space: nowrap; }
+  #grain { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="card"></div>
+<div id="title"></div>
+<div id="sub"></div>
+<div id="ctrl"><div id="base"></div><div id="ind"></div><div id="top"></div></div>
+<div id="desc"></div>
+<div id="mlabel"></div>
+<div id="meter"></div>
+<div id="ripple"></div>
+<svg id="cursor" viewBox="0 0 24 24">
+  <path d="M5.2 2.8 L5.2 19.6 L9.5 15.6 L12.3 21.8 L15.3 20.4 L12.5 14.3 L18.4 13.9 Z"
+        stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
+<div id="seal"></div>
+<canvas id="grain" width="960" height="540"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, spring, P, easeInOut, rand } = window.CM;
+  const ease3 = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const D = {
+    duration: 5.34,
+    title: "Nível de esforço",
+    sub: "PREFERÊNCIAS DO MODELO",
+    options: ["Baixo", "Médio", "Alto", "Máximo"],
+    descs: ["resposta rápida, raciocínio curto",
+            "equilíbrio entre velocidade e profundidade",
+            "pensa mais antes de responder",
+            "o raciocínio mais longo — e mais lento"],
+    meter_label: "RACIOCÍNIO",
+    start: 1,
+    clicks: [ { t: 0.16, to: 3 }, { t: 1.46, to: 0 }, { t: 2.72, to: 2 }, { t: 4.02, to: 3 } ],
+    depart: 0.10, lead: 0.58,                   // o cursor sai 0,10 s depois de cada clique e CHEGA 0,58 s
+                                                // antes do próximo (viaja pelo trecho antes parado; nenhum
+                                                // congelado passa de ~18 q)
+    seal: "INTERFACE RECRIADA — DEMONSTRAÇÃO",
+    bg: "#e6e1d6", card: "#fbf9f4", ink: "#1f1c17", muted: "#8a8173", accent: "#d4541c", accent_ink: "#9a3d12"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  const $ = id => document.getElementById(id);
+  document.documentElement.style.background = C.bg; document.body.style.background = C.bg;
+  // todas as cores da interface derivam do CFG (bg, card, ink, muted, accent, accent_ink)
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mixA = (a, b, u) => { const A = hex(a), B = hex(b); return [0, 1, 2].map(k => Math.round(A[k] + (B[k] - A[k]) * u)); };
+  const rgba = (c, al = 1) => `rgba(${c[0]},${c[1]},${c[2]},${al})`;
+  const INK = hex(C.ink);
+  const K = {
+    track: rgba(mixA(C.card, C.ink, 0.06)), trackEdge: rgba(INK, 0.10), trackEdge2: rgba(INK, 0.06),
+    labBase: rgba(mixA(C.ink, C.card, 0.30)), labTop: rgba(mixA(C.card, C.ink, 0.02)), hover: mixA(C.card, C.ink, 0.11),
+    meterTrack: rgba(mixA(C.card, C.ink, 0.08))
+  };
+  // sombras: tom escuro derivado do fundo (em tema escuro não viram brilho)
+  const SH = hex(C.bg).map(v => Math.round(v * 0.25));
+  K.shadowCard = rgba(SH, 0.16); K.shadowCard2 = rgba(SH, 0.08); K.shadowInd = rgba(SH, 0.30);
+
+  await document.fonts.load('660 50px Archivo'); await document.fonts.load('560 44px Archivo');
+  await document.fonts.load('520 50px Archivo'); await document.fonts.load('600 28px JetBrainsMono');
+  await document.fonts.ready;
+
+  // ---------- geometria (o cartão cresce se os rótulos não couberem a >= 40 px) ----------
+  const PAD = 70, INSET = 10, N = C.options.length;
+  const probe = document.createElement('span'); probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font-family:Archivo;';
+  document.body.appendChild(probe);
+  const labW = (tx, px) => { probe.textContent = tx; probe.style.fontSize = px + 'px';
+    probe.style.fontVariationSettings = "'wght' 680"; return probe.getBoundingClientRect().width; };
+  const need40 = Math.max(...C.options.map(tx => labW(tx, 40)));
+  const cardW = Math.min(1760, Math.max(1260, N * (need40 + 36 + 2 * INSET) + 2 * PAD));
+  const CARD = { x: Math.round((1920 - cardW) / 2), y: 212, w: cardW, h: 660 };
+  Object.assign($('card').style, { left: CARD.x + 'px', top: CARD.y + 'px', width: CARD.w + 'px', height: CARD.h + 'px', background: C.card,
+    boxShadow: `0 2px 4px ${K.shadowCard2}, 0 30px 70px ${K.shadowCard}` });
+  const title = $('title'), sub = $('sub');
+  title.textContent = C.title; title.style.color = C.ink;
+  sub.textContent = C.sub; sub.style.color = C.accent_ink;
+  // título: ajuste pela largura REAL (nunca quebra)
+  let tpx = 50; const tMax = CARD.w - 2 * PAD;
+  while (title.getBoundingClientRect().width > tMax && tpx > 40) { tpx -= 1; title.style.fontSize = tpx + 'px'; }
+  let spx = 28;
+  while (sub.getBoundingClientRect().width > tMax && spx > 22) { spx -= 1; sub.style.fontSize = spx + 'px'; }
+  Object.assign(title.style, { left: (CARD.x + PAD) + 'px', top: (CARD.y + 66) + 'px' });
+  Object.assign(sub.style, { left: (CARD.x + PAD) + 'px', top: (CARD.y + 66 + tpx + 22) + 'px' });
+
+  const CT = { x: CARD.x + PAD, y: CARD.y + 236, w: CARD.w - 2 * PAD, h: 124 };
+  const slotW = CT.w / N, restW = slotW - 2 * INSET, IH = CT.h - 2 * INSET;
+  const ctrl = $('ctrl');
+  Object.assign(ctrl.style, { left: CT.x + 'px', top: CT.y + 'px', width: CT.w + 'px', height: CT.h + 'px', background: K.track,
+    boxShadow: `inset 0 2px 5px ${K.trackEdge}, inset 0 0 0 1.5px ${K.trackEdge2}` });
+  Object.assign($('ind').style, { background: C.ink, boxShadow: `0 8px 18px ${K.shadowInd}, 0 2px 4px ${K.shadowInd}` });
+  const curPath = document.querySelector('#cursor path'); curPath.setAttribute('fill', C.ink); curPath.setAttribute('stroke', C.card);
+  // rótulos: um só corpo (<= 44, >= 40 px) que cabe em TODAS as fatias, medido no DOM no peso ativo
+  let lpx = 44;
+  while (Math.max(...C.options.map(tx => labW(tx, lpx))) > restW - 36 && lpx > 40) lpx -= 1;
+  const base = $('base'), topL = $('top');
+  const mk = (parent, col) => C.options.map((tx, i) => { const d = document.createElement('div'); d.className = 'lab';
+    d.textContent = tx; d.style.left = (i * slotW) + 'px'; d.style.width = slotW + 'px'; d.style.color = col;
+    d.style.fontSize = lpx + 'px'; parent.appendChild(d); return d; });
+  const labsB = mk(base, K.labBase), labsT = mk(topL, K.labTop);
+
+  // painel de resposta
+  const desc = $('desc'), mlabel = $('mlabel'), meter = $('meter');
+  const DESC = { x: CARD.x + PAD, y: CT.y + CT.h + 78, w: CARD.w - 2 * PAD };
+  Object.assign(desc.style, { left: DESC.x + 'px', top: DESC.y + 'px', width: DESC.w + 'px', color: C.ink });
+  // descrição: maior corpo (<= 50 px, >= 40 px) em que TODAS as opções cabem em 2 linhas
+  let dpx = 50;
+  const hOf = tx => { desc.textContent = tx; desc.style.fontSize = dpx + 'px'; return desc.getBoundingClientRect().height; };
+  const fitsAll = () => C.descs.every(tx => hOf(tx) <= dpx * 1.18 * 2 + 2);
+  while (!fitsAll() && dpx > 40) dpx -= 1;
+  const descH = Math.max(...C.descs.map(hOf));             // altura REAL da maior descrição
+  desc.textContent = '';
+  const descEls = C.descs.map(tx => { const d = document.createElement('div'); d.textContent = tx;
+    d.style.cssText = `position:absolute;left:0;top:0;width:${DESC.w}px;font-size:${dpx}px;transform-origin:0 50%;`; desc.appendChild(d); return d; });
+  const MY = DESC.y + Math.max(descH, dpx * 1.18 * 2) + 40;
+  if (MY + 40 > CARD.y + CARD.h) { CARD.h = MY + 70 - CARD.y; $('card').style.height = CARD.h + 'px'; }
+  mlabel.textContent = C.meter_label; mlabel.style.color = C.muted;
+  Object.assign(mlabel.style, { left: DESC.x + 'px', top: (MY + 3) + 'px' });
+  const mlw = mlabel.getBoundingClientRect().width;
+  const SEGX = DESC.x + mlw + 34, SEGW = Math.min(150, (DESC.x + DESC.w - SEGX - (N - 1) * 12) / N), SEGH = 20;
+  const segs = C.options.map((_, i) => { const s = document.createElement('div'); s.className = 'seg';
+    Object.assign(s.style, { left: (SEGX + i * (SEGW + 12)) + 'px', top: MY + 'px', width: SEGW + 'px', height: SEGH + 'px', background: K.meterTrack });
+    const f = document.createElement('div'); f.className = 'segf'; f.style.width = SEGW + 'px'; f.style.background = C.accent;
+    s.appendChild(f); meter.appendChild(s); return f; });
+  $('seal').textContent = C.seal; $('seal').style.color = C.muted;
+  Object.assign($('seal').style, { left: CARD.x + 'px', top: (CARD.y + CARD.h + 52) + 'px' });
+
+  // ---------- grão fixo ----------
+  { const g = $('grain'), gx = g.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.53 + 9) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 6; }
+    gx.putImageData(id, 0, 0); }
+
+  // ---------- indicador: duas molas independentes por troca ----------
+  const slotL = i => i * slotW + INSET, slotR = i => (i + 1) * slotW - INSET;
+  const moves = []; let from = C.start;
+  for (const c of C.clicks) { moves.push({ t: c.t + 0.07, from, to: c.to }); from = c.to; }
+  function edges(t) {
+    let L = slotL(C.start), R = slotR(C.start), dir = 0;
+    for (const m of moves) {
+      if (m.to === m.from) continue;
+      const right = m.to > m.from;
+      const uF = spring(t - m.t, P.FAST[0], P.FAST[1]), uS = spring(t - m.t, P.SLOW[0], P.SLOW[1]);
+      L += (slotL(m.to) - slotL(m.from)) * (right ? uS : uF);
+      R += (slotR(m.to) - slotR(m.from)) * (right ? uF : uS);
+      if (t >= m.t) dir = right ? 1 : -1;
+    }
+    const maxW = restW * 1.35;                       // nunca estica mais que 35%
+    if (R - L > maxW) { if (dir >= 0) L = R - maxW; else R = L + maxW; }
+    return [L, R];
+  }
+  // estado selecionado e "chegada" (o rótulo ativo só muda depois que o indicador chega)
+  function activeAt(t) {
+    let a = C.start, arr = 1;
+    for (const m of moves) if (t >= m.t) { a = m.to; arr = clamp(inv(m.t + 0.36, m.t + 0.52, t)); }
+    return [a, arr];
+  }
+  function prevOf(t) { let p = C.start; for (const m of moves) if (t >= m.t) p = m.from; return p; }
+
+  // ---------- cursor ----------
+  const cur = $('cursor'), rip = $('ripple');
+  const target = i => ({ x: CT.x + (i + 0.5) * slotW + 20, y: CT.y + CT.h * 0.5 + 18 });
+  // o cursor já repousa no 1º alvo no quadro 0; sai logo depois de cada clique e chega 0,58 s
+  // (C.lead) antes do próximo clique — a viagem preenche o trecho entre uma leitura e outra,
+  // então nenhuma imobilidade total passa de ~18 quadros
+  const T0 = target(C.clicks[0].to);
+  const departOf = k => C.clicks[k].t + C.depart;
+  const arriveOf = k => Math.max(departOf(k) + 0.30, C.clicks[k + 1].t - (C.lead != null ? C.lead : 0.58));
+  function cursorPos(t) {
+    let pos = { x: T0.x, y: T0.y };
+    for (let k = 0; k < C.clicks.length - 1; k++) {
+      const a = target(C.clicks[k].to), b = target(C.clicks[k + 1].to);
+      const d0 = departOf(k), d1 = arriveOf(k);
+      if (t <= d0) break;
+      const u = ease3(clamp(inv(d0, d1, t)));
+      const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+      const arc = Math.sin(Math.PI * u) * 0.07 * len;       // arco leve (mão humana)
+      pos = { x: lerp(a.x, b.x, u) - dy / len * arc, y: lerp(a.y, b.y, u) + dx / len * arc };
+    }
+    return pos;
+  }
+  // hover: pílula clara sob a opção em que o cursor repousa (some no clique)
+  function hoverOf(i, t) {
+    let h = 0;
+    C.clicks.forEach((c, k) => {
+      if (c.to !== i) return;
+      const arrive = k === 0 ? -9 : arriveOf(k - 1);
+      h = Math.max(h, clamp(inv(arrive - 0.05, arrive + 0.10, t)) * (1 - clamp(inv(c.t + 0.04, c.t + 0.16, t))));
+    });
+    return h;
+  }
+  function press(t) {
+    let s = 0;
+    for (const c of C.clicks) s += clamp(spring(t - c.t, 45, 0.72)) - clamp(spring(t - (c.t + 0.10), 22, 0.72));
+    return clamp(s, 0, 1.2);
+  }
+
+  const q = x => Math.round(x * 4) / 4;
+  const hov = C.options.map((_, i) => { const d = document.createElement('div');
+    d.style.cssText = `position:absolute;top:${INSET}px;height:${IH}px;left:${i * slotW + INSET}px;width:${restW}px;border-radius:${IH / 2}px;background:${rgba(K.hover, 0)};`;
+    base.parentNode.insertBefore(d, base); return d; });
+  window.seek = function (t) {
+    // estado só por cor com alfa (sem opacity/visibility): a lista de pintura fica igual em todo seek
+    hov.forEach((d, i) => { const h = Math.round(hoverOf(i, t) * 64) / 64; d.style.background = rgba(K.hover, h.toFixed(4)); });
+    // indicador
+    const [L, R] = edges(t);
+    const stretch = clamp((R - L - restW) / (restW * 0.35));
+    const h = IH * (1 - 0.07 * stretch), top = INSET + (IH - h) / 2;
+    const ind = $('ind');
+    Object.assign(ind.style, { left: q(L) + 'px', width: q(R - L) + 'px', top: q(top) + 'px', height: q(h) + 'px', borderRadius: (h / 2) + 'px' });
+    topL.style.clipPath = `inset(${q(top)}px ${q(CT.w - R)}px ${q(CT.h - top - h)}px ${q(L)}px round ${(h / 2).toFixed(2)}px)`;
+    // peso ativo depois da chegada
+    const [act, arr] = activeAt(t), prev = prevOf(t);
+    C.options.forEach((_, i) => {
+      let w = 560;
+      if (i === act) w = lerp(560, 680, arr);
+      else if (i === prev && arr < 1) w = lerp(680, 560, arr);
+      if (t < moves[0].t && i === C.start) w = 680;
+      const fv = `'wght' ${Math.round(w)}`;
+      labsB[i].style.fontVariationSettings = fv; labsT[i].style.fontVariationSettings = fv;
+    });
+    // painel: sai desfocando (0,12 s) no clique; o novo entra por blur (0,26 s) quando o indicador chega
+    let shown = C.start, outU = 0, inU = 1, outIdx = -1;
+    for (const m of moves) {
+      if (t >= m.t) { outIdx = m.from; shown = m.to;
+        outU = clamp(inv(m.t + 0.02, m.t + 0.14, t)); inU = clamp(inv(m.t + 0.30, m.t + 0.56, t)); }
+    }
+    descEls.forEach((el, i) => {
+      let op = 0, bl = 0, dy = 0;
+      if (i === shown) { op = inU; bl = (1 - inU) * 12; dy = lerp(14, 0, easeInOut(inU)); }
+      if (i === outIdx && outU < 1 && i !== shown) { op = 1 - outU; bl = outU * 10; }
+      const a = Math.round(op * 64) / 64;
+      el.style.color = rgba(INK, a.toFixed(4));
+      el.style.filter = `blur(${(Math.round(bl * 8) / 8).toFixed(3)}px)`;
+      el.style.transform = `translateY(${q(dy)}px)`;
+    });
+    // medidor: cada segmento enche/esvazia em sequência a partir da chegada
+    const level = i => i + 1;
+    segs.forEach((f, k) => {
+      let v = k < level(C.start) ? 1 : 0;
+      for (const m of moves) {
+        if (t < m.t) break;
+        const a = k < level(m.from) ? 1 : 0, b = k < level(m.to) ? 1 : 0;
+        if (a === b) { v = b; continue; }
+        const order = b > a ? k - level(m.from) : level(m.from) - 1 - k;   // enche da esquerda, esvazia da direita
+        const u = easeInOut(clamp(inv(m.t + 0.30 + order * 0.07, m.t + 0.30 + order * 0.07 + 0.18, t)));
+        v = lerp(a, b, u);
+      }
+      f.style.width = q(SEGW * v) + 'px';
+    });
+    // cursor + clique
+    const p = cursorPos(t), pr = press(t);
+    const cs = 64 * (1 - 0.13 * pr);                       // clique: o cursor encolhe pela ponta (tamanho, não transform)
+    cur.style.width = q(cs) + 'px'; cur.style.height = q(cs) + 'px';
+    cur.style.left = q(p.x - 9 + (64 - cs) * 0.14) + 'px'; cur.style.top = q(p.y - 7 + (64 - cs) * 0.10) + 'px';
+    // anel de toque (um só elemento em destaque)
+    let rv = 0, rx = 0, ry = 0, rr = 0;
+    for (const c of C.clicks) { const u = inv(c.t, c.t + 0.45, t);
+      if (u > 0 && u < 1) { const e = 1 - Math.pow(1 - u, 3); rv = 1 - e; const tg = target(c.to);
+        rx = tg.x - 20; ry = tg.y - 18; rr = lerp(12, 58, e); } }
+    const ra = Math.round(rv * 0.8 * 64) / 64, ac = C.accent;
+    const acc = [parseInt(ac.slice(1, 3), 16), parseInt(ac.slice(3, 5), 16), parseInt(ac.slice(5, 7), 16)];
+    Object.assign(rip.style, { left: q(rx - rr) + 'px', top: q(ry - rr) + 'px', width: q(2 * rr) + 'px', height: q(2 * rr) + 'px',
+      border: `3px solid rgba(${acc[0]},${acc[1]},${acc[2]},${ra.toFixed(4)})` });
+    // re-anexa a árvore de layout: todo elemento é repintado inteiro neste seek, então o raster parcial do
+    // Chromium nunca corta a borda antisserrilhada de uma forma parada — o pixel não depende do seek anterior
+    document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

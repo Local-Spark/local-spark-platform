@@ -6,6 +6,8 @@ from pathlib import Path
 from app.services.auth import AuthError
 
 _SKILLS = {
+    "instagram-reel-video-v26": ("reel", "4cad943fe990cfb5e8572ae0b9be2ea1d676425fa24b3edf0b5f30a925a42fff"),
+    "instagram-reel-video-v25": ("reel", "96f13e677cb11909d84a13c03109353c97d868c4d06ae5d6fb60b8b2c077beaa"),
     "instagram-reel-video-v24": ("reel", "d0162c22dfdd92974bab661eac97c505b4d4527c061a0c79d2653c210c974c1d"),
     "instagram-reel-video-v23": ("reel", "065294e82fa3cf9b6408c0416584586b00ff23da02236eeea719022832efa4ed"),
     "instagram-reel-video-v22": ("reel", "271cadda041917aac6e297a52b6f10cb86e01bc99bc6c1d5075996a218aa800a"),
@@ -81,6 +83,6 @@ def resolve_html_motion_skill(format: str, *, photo: bool = False) -> tuple[str,
     """Resolve the version used by new HTML Reel captures, not legacy directions."""
     if format != "reel":
         raise AuthError("MOTION_SKILL_FORMAT_INVALID", 409)
-    skill_id = "instagram-reel-photo-v23" if photo else "instagram-reel-video-v24"
+    skill_id = "instagram-reel-photo-v23" if photo else "instagram-reel-video-v26"
     digest = _SKILLS[skill_id][1]
     return skill_id, digest, load_motion_skill(skill_id, digest, "reel")

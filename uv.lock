@@ -655,6 +655,10 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+matting = [
+    { name = "numpy" },
+    { name = "onnxruntime" },
+]
 speech = [
     { name = "faster-whisper" },
 ]
@@ -679,6 +683,8 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "faster-whisper", marker = "extra == 'speech'", specifier = ">=1.1,<2" },
     { name = "httpx", specifier = ">=0.28,<1" },
+    { name = "numpy", marker = "extra == 'matting'", specifier = ">=2,<3" },
+    { name = "onnxruntime", marker = "extra == 'matting'", specifier = ">=1.20,<2" },
     { name = "pillow", specifier = ">=12,<13" },
     { name = "pydantic-settings", specifier = ">=2.8,<3" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10,<3" },
@@ -688,7 +694,7 @@ requires-dist = [
     { name = "temporalio", specifier = ">=1.10,<2" },
     { name = "uvicorn", specifier = ">=0.34,<1" },
 ]
-provides-extras = ["speech"]
+provides-extras = ["matting", "speech"]
 
 [package.metadata.requires-dev]
 dev = [

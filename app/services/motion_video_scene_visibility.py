@@ -12,6 +12,8 @@ from app.services.motion_video_reel import (
     VIDEO_REEL_CONTRACT_V2,
     VIDEO_REEL_CONTRACT_V3,
     VIDEO_REEL_CONTRACT_V4,
+    VIDEO_REEL_CONTRACT_V5,
+    video_reel_contract,
 )
 
 SOURCE = Path(__file__).resolve().parents[1] / "assets/motion_video/scene-visibility-v1.js"
@@ -40,15 +42,27 @@ def capture_scene_visibility(*, video: bool, previous: dict[str, Any] | None) ->
     return {"video_scene_visibility_contract": dict(CONTRACT)} if video else {}
 
 
-def scoped_video_scene_init(composition: HTMLMotionComposition, context: dict[str, Any], original: str) -> str:
+def scoped_video_scene_init(
+    composition: HTMLMotionComposition, context: dict[str, Any], original: str, *, include_progression: bool = True
+) -> str:
+    from app.services.motion_gallery import guarded_gallery_scene_init
+    from app.services.motion_progression import progression_scene_init
+
+    if include_progression:
+        original = progression_scene_init(composition, context, original)
+    from app.services.motion_inspection import qcr_scene_init
+
+    original = qcr_scene_init(composition, context, original)
+    original = guarded_gallery_scene_init(composition, context, original)
     contract = context.get("video_scene_visibility_contract")
     if contract is None:
         return original
-    if contract != CONTRACT or context.get("video_reel_contract") not in (
+    if contract != CONTRACT or video_reel_contract(context) not in (
         VIDEO_REEL_CONTRACT,
         VIDEO_REEL_CONTRACT_V2,
         VIDEO_REEL_CONTRACT_V3,
         VIDEO_REEL_CONTRACT_V4,
+        VIDEO_REEL_CONTRACT_V5,
     ):
         raise AuthError("MOTION_VIDEO_SCENE_CONTRACT_CHANGED", 409)
     if composition.motion_plan is None:

@@ -14,6 +14,7 @@ from app.adapters.material_media import MAX_BYTES
 from app.api.deps import Actor, ActorSession
 from app.schemas.creation_lab import LabContinuation, LabDraft, LabFeedback, LabStart
 from app.schemas.motion_preparation import MotionCheckpointDecision
+from app.schemas.motion_production import MotionConstructionPlan
 from app.schemas.piece_feedback import LabPieceApproval
 from app.services.auth import AuthError
 from app.services.business import AccessDenied
@@ -265,6 +266,28 @@ async def start_run(request: Request, response: Response, actor: Actor, run_id: 
     return await (await execution_requests(request, actor, run_id)).start(actor, body)
 
 
+@creation_lab_router.post("/runs/{run_id}/resume/storyboard", status_code=202)
+async def resume_lab_storyboard(
+    request: Request,
+    response: Response,
+    actor: Actor,
+    run_id: UUID,
+    source_effect_id: UUID | None = None,
+    operation_id: UUID | None = None,
+    revised_plan: MotionConstructionPlan | None = None,
+) -> dict[str, Any]:
+    from app.services.creation_lab_motion_resume import request_resume
+
+    response.headers["Cache-Control"] = "no-store"
+    return await request_resume(
+        LabMotionRequests(request.app.state.settings, request.app.state.database, run_id),
+        actor,
+        source_effect_id,
+        operation_id,
+        revised_plan,
+    )
+
+
 @creation_lab_router.get("/runs/{run_id}/checkpoints")
 async def lab_checkpoints(request: Request, response: Response, actor: Actor, run_id: UUID) -> list[dict[str, Any]]:
     response.headers["Cache-Control"] = "no-store"
@@ -277,6 +300,17 @@ async def checkpoint_decision(
 ) -> dict[str, str]:
     response.headers["Cache-Control"] = "no-store"
     return await LabCheckpoints(await execution_requests(request, actor, run_id)).decide(actor, stage, body)
+
+
+@creation_lab_router.get("/runs/{run_id}/storyboard/frames")
+async def lab_storyboard_gallery(request: Request, response: Response, actor: Actor, run_id: UUID) -> dict[str, Any]:
+    from app.services.creation_lab_storyboard_gallery import storyboard_gallery
+
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return await storyboard_gallery(
+        LabMotionRequests(request.app.state.settings, request.app.state.database, run_id), actor
+    )
 
 
 @creation_lab_router.get("/runs/{run_id}/storyboard/frames/{index}")

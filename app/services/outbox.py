@@ -85,12 +85,13 @@ async def claim_events(
             .mappings()
             .all()
         )
+        allowed = set(BusinessEvent.__dataclass_fields__) - {"event_id", "tenant_id"}
         return [
             ClaimedEvent(
                 BusinessEvent(
                     event_id=str(row["id"]),
                     tenant_id=str(row["tenant_id"]),
-                    **row["payload"],
+                    **{key: value for key, value in row["payload"].items() if key in allowed},
                 ),
                 row["fencing_token"],
                 row["event_type"],

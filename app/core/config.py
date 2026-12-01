@@ -18,6 +18,15 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
+    motion_stock_execution_enabled: bool = False
+    pexels_api_key: SecretStr | None = None
+    motion_stock_budget_usd_micros: int = Field(default=0, ge=0, le=1_000_000_000_000)
+    motion_stock_reservation_usd_micros: int = Field(default=0, ge=0, le=1_000_000_000_000)
+    motion_person_mask_model_path: str = ""
+    motion_person_mask_execution_enabled: bool = False
+    motion_person_mask_budget_usd_micros: int = Field(default=0, ge=0, le=1_000_000_000_000)
+    motion_person_mask_reservation_usd_micros: int = Field(default=0, ge=0, le=1_000_000_000_000)
+
     environment: Literal["development", "testing", "staging", "production"] = "development"
     # Development/test migration switch; production must enforce the agreement.
     service_agreement_required: bool = False
@@ -25,6 +34,8 @@ class Settings(BaseSettings):
     creation_lab_editorial_reservation_usd_micros: int = Field(default=0, ge=0)
     creation_lab_editorial_input_usd_micros_per_million_tokens: int = Field(default=0, ge=0)
     creation_lab_editorial_output_usd_micros_per_million_tokens: int = Field(default=0, ge=0)
+    creation_lab_reel_budget_usd_micros: int | None = Field(default=None, gt=0, le=1_000_000_000_000)
+    creation_lab_reel_max_corrections: int | None = Field(default=None, ge=0, le=2)
     creation_lab_execution_enabled: bool = False
     creation_lab_task_queue: str = Field(default="meu-braco-direito-creation-lab", min_length=1)
     creation_lab_actor_id: UUID | None = None

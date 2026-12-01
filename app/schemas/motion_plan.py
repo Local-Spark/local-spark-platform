@@ -4,6 +4,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.motion_editorial import EditorialBeat, SceneRecord
+from app.schemas.motion_gallery import CreativeEnvelope
+
 Identifier = Annotated[str, Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")]
 Moment = Annotated[int, Field(strict=True, ge=0, le=60000)]
 Description = Annotated[str, Field(min_length=1, max_length=400)]
@@ -137,6 +140,7 @@ class VideoLayout(PlanModel):
 
 
 class MotionScenePlan(PlanModel):
+    scene_record: SceneRecord | None = Field(default=None, exclude_if=lambda value: value is None)
     id: Identifier
     start_ms: Moment
     end_ms: Moment
@@ -157,6 +161,13 @@ class MotionScenePlan(PlanModel):
 
 
 class MotionPlan(PlanModel):
+    edit_plan: tuple[EditorialBeat, ...] | None = Field(
+        default=None, max_length=12, exclude_if=lambda value: value is None
+    )
+    creative_direction: CreativeEnvelope | None = Field(default=None, exclude_if=lambda value: value is None)
+    creative_brief_sha256: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda value: value is None
+    )
     version: Literal["motion-plan-v1"]
     identity_source: Literal["business_kit"]
     duration_ms: int = Field(strict=True, gt=0, le=60000)

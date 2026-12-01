@@ -7,6 +7,7 @@ import pytest
 from app.schemas.motion_plan import MotionPlan
 from app.services.motion_video_capabilities import validate_development
 from app.services.motion_video_continuity import (
+    fit_video_plan_boxes,
     maybe_normalize_video_html,
     maybe_normalize_video_plan,
     normalize_video_html,
@@ -226,6 +227,40 @@ def test_normalize_skipped_without_design_schema():
     assert maybe_normalize_video_plan(deepcopy(original), {}) == original
 
 
+def test_normalize_fits_overflowing_layer_boxes_to_canvas():
+    plan = gapped_plan()
+    layer = plan["scenes"][0]["video_layout"]["design"]["layers"][0]
+    layer["shape"] = "ellipse"
+    layer["box"] = {"x": 0.72, "y": 0.64, "width": 0.6, "height": 0.3375}
+    plan["scenes"][0]["video_layout"]["design"]["viewport"] = {"x": 0, "y": 0, "width": 1.1, "height": 0.69}
+    out = normalize_video_motion_plan(plan)
+    box = out["scenes"][0]["video_layout"]["design"]["layers"][0]["box"]
+    viewport = out["scenes"][0]["video_layout"]["design"]["viewport"]
+    assert box["x"] + box["width"] <= 1 + 1e-9
+    assert box["y"] + box["height"] <= 1 + 1e-9
+    assert box["x"] == pytest.approx(0.72)
+    assert box["width"] == pytest.approx(0.28)
+    assert viewport["width"] == pytest.approx(1.0)
+    MotionPlan.model_validate(out)
+
+
+def test_fit_boxes_tolerates_compact_beats_and_overflowing_ellipse():
+    """Pre-validate path: AI compact keys (a/z) must not KeyError on start_state."""
+    plan = gapped_plan()
+    layer = plan["scenes"][0]["video_layout"]["design"]["layers"][0]
+    layer["shape"] = "ellipse"
+    layer["box"] = {"x": 0.72, "y": 0.64, "width": 0.6, "height": 0.3375}
+    for element in plan["scenes"][0]["elements"]:
+        element["beats"] = [
+            {"p": "hold", "s": 0, "e": 3000, "a": '{"x":0,"y":0,"opacity":1}', "z": '{"x":0,"y":0,"opacity":1}'}
+        ]
+    out = fit_video_plan_boxes(plan)
+    box = out["scenes"][0]["video_layout"]["design"]["layers"][0]["box"]
+    assert box["x"] == pytest.approx(0.72)
+    assert box["width"] == pytest.approx(0.28)
+    assert box["x"] + box["width"] <= 1 + 1e-9
+
+
 def test_normalize_video_html_clears_cream_document_chrome():
     html = (
         '<!doctype html><html style="background:#FFF8EC"><body style="margin:0;background:#FFF8EC">'
@@ -260,3 +295,20 @@ def test_normalize_video_scene_init_drops_runtime_owned_layer_control():
     assert "[['s0-bar',1]].forEach" not in out
     assert "MotionV1.timeline(tracks.filter" in out
     assert '"s0-bar"' in out
+
+
+def test_runtime_owns_clipping_only_for_video_in_planned_viewport():
+    html = '<html><body><video style="clip-path:inset(8px)"></video></body></html>'
+    normalized = maybe_normalize_video_html(html, gapped_plan())
+    assert "#video-c-viewport > video{clip-path:none!important}" in normalized
+    assert maybe_normalize_video_html(normalized, gapped_plan()) == normalized
+    legacy = {"scenes": [{"video_layout": {"mode": "cover"}}]}
+    assert "#video-c-viewport" not in maybe_normalize_video_html(html, legacy)
+
+
+def test_designed_video_and_brand_share_stacking_context_across_capture_passes():
+    html = '<main style="position:relative;isolation:isolate"><div style="isolation:isolate"></div></main>'
+    actual = maybe_normalize_video_html(html, gapped_plan())
+    assert 'position:relative;isolation:auto' in actual
+    assert '<div style="isolation:isolate">' in actual
+    assert maybe_normalize_video_html(actual, gapped_plan()) == actual

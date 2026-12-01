@@ -22,6 +22,9 @@ from app.services.visual_cost_ledger import VisualCostError
 POLICY = "elevenlabs-music-v1"
 MODEL = "music_v2_5"
 MOODS = {
+    "warm-ambient": "Warm ambient acoustic instrumental, gentle piano, soft textures, relaxed background music.",
+    "light-friendly": "Light friendly instrumental, gentle upbeat rhythm, bright acoustic background music.",
+    "elegant-quiet": "Elegant quiet instrumental, restrained soft piano, delicate evening atmosphere.",
     "cafe": "Warm relaxed acoustic cafe jazz, piano and brushed drums, gentle background instrumental.",
     "calm": "Calm warm acoustic instrumental, gentle soft piano, relaxed background music.",
     "energetic": "Upbeat bright rhythmic instrumental, lively percussion, positive background music.",
@@ -80,6 +83,11 @@ class MotionMusic:
 
     def _resolve_mood(self, prepared: PreparedMotionInput) -> str | None:
         mood = music_mood(prepared.context["request"]["instruction"])
+        from app.services.motion_gallery import validate_brief
+
+        brief = validate_brief(prepared.context)
+        if brief is not None and mood is not None:
+            return str(brief["envelope"]["music_mood"])
         if mood == "neutral":
             facts = " ".join(fact["statement"] for fact in prepared.context.get("confirmed_facts", []))
             mood = music_mood(facts)
@@ -156,9 +164,7 @@ class MotionMusic:
                 row, token, operation, key, 0, restore=restore, existing_only=True
             )
             if result is None or result["status"] != "ready":
-                return replace(
-                    prepared, context={**prepared.context, "video_music_status": "music_not_configured"}
-                )
+                return replace(prepared, context={**prepared.context, "video_music_status": "music_not_configured"})
             return await self._attach_video(prepared, result, "existing_cache_ready")
         result = await self._select_or_generate(
             row,
@@ -248,9 +254,7 @@ class MotionMusic:
             return result
         finally:
             # Estimate is not an invoice. Unknown cost retains the full hold.
-            await self.effects.ledger.finish(
-                row["tenant_id"], row["actor_id"], reservation.id, actual_usd_micros=None
-            )
+            await self.effects.ledger.finish(row["tenant_id"], row["actor_id"], reservation.id, actual_usd_micros=None)
 
     async def _ready_asset(
         self, result: dict[str, Any], duration_ms: int, asset_id: str
@@ -259,10 +263,7 @@ class MotionMusic:
         if not data or hashlib.sha256(data).hexdigest() != result["sha256"]:
             raise AuthError("MOTION_MUSIC_CACHE_CHANGED", 409)
         asset = RenderAsset(asset_id, "audio/mpeg", data, result["sha256"])
-        if (
-            await inspect_supplemental_audio(FetchedMedia(data, asset.mime_type, asset.sha256)) * 1000
-            < duration_ms
-        ):
+        if await inspect_supplemental_audio(FetchedMedia(data, asset.mime_type, asset.sha256)) * 1000 < duration_ms:
             raise AuthError("MOTION_MUSIC_TOO_SHORT", 409)
         return asset, music_soundtrack(asset.id, duration_ms)
 

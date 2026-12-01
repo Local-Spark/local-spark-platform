@@ -28,10 +28,10 @@ async def test_video_capture_is_immutable_and_idempotent(motion_case, admin):  #
     async with admin.connect() as conn:
         sealed = await conn.scalar(text("SELECT snapshot_ciphertext FROM motion_requests"))
         snapshot = c.requests.context.open(sealed)
-        assert snapshot["video_reel_contract"]["version"] == "motion-video-reel-v2"
+        assert snapshot["video_reel_contract"]["version"] == "motion-video-reel-v5"
         assert snapshot["video_scene_visibility_contract"] == SCENE_CONTRACT
-        assert snapshot["video_edit_contract"]["version"] == "motion-video-edit-v3"
-        assert snapshot["skill"]["id"] == "instagram-reel-video-v24"
+        assert snapshot["video_edit_contract"]["version"] == "motion-video-edit-v5"
+        assert snapshot["skill"]["id"] == "instagram-reel-video-v26"
         assert (
             capture_motion_guidance(c.body, previous=snapshot)["video_reel_contract"] == snapshot["video_reel_contract"]
         )

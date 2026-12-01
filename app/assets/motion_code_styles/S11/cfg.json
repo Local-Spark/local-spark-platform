@@ -1,0 +1,22 @@
+{
+  "duration": 5.8,
+  "kicker": "A PALAVRA DA SEMANA",
+  "word": "ALUCINAÇÃO",
+  "syllables": "a·lu·ci·na·ção  ·  substantivo feminino",
+  "definition": "quando a IA inventa uma resposta com total confiança",
+  "w_base": 150,
+  "w_peak": 900,
+  "w_settle": 720,
+  "sigma": 1.5,
+  "pass1": -0.1,
+  "pass1_dur": 1.9,
+  "def_in": 2.46,
+  "pass2": 3.4,
+  "pass2_dur": 1.7,
+  "max_px": 260,
+  "paper": "#f1ebdf",
+  "ink": "#1e1a15",
+  "accent": "#c24a17",
+  "accent_ink": "#9a3d12",
+  "muted": "#857b6b"
+}
