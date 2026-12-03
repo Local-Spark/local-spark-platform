@@ -1,0 +1,19 @@
+{
+  "duration": 8.0,
+  "fps": 25,
+  "bg": "#0A110E",
+  "grid": "rgba(125,247,193,0.06)",
+  "phosphor": [125, 247, 193],
+  "amber": "#F2B544",
+  "labels": ["01 · TOM PURO", "02 · VOZ SINTETIZADA", "03 · ASSINATURA DA VOZ"],
+  "ch1": "CH1 · 0,5 V/div",
+  "timebase": ["TIME · 1 ms/div", "ROLL · 100 ms/div", "MODO XY"],
+  "illustrative": "sinal ilustrativo",
+  "meas": ["Δt 4,00 ms · f 250 Hz", "pico ±{pico} V · {silabas} sílabas", "XY · traço único"],
+  "vdiv": 0.5,
+  "xy": { "rate": 2.0, "tau": 0.35, "floor": 0.22 },
+  "push": 1.07,
+  "stops": [45, 110, 165],
+  "stopLen": 15,
+  "seed": 7
+}

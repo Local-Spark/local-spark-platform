@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S39 · css3d-device-stage — screenshots REAIS (GitHub, capturados em 2×/3× em 28/09/2026:
+  ui_laptop.png = heygen-com/hyperframes, ui_browser.png = lemomo-ai/lemo-opuscar,
+  ui_phone.png = Barty-Bart/motion-graphics) em molduras de device num palco 3D com a matemática do
+  CSS 3D (perspective 1100px, origem 50% 44%, rotateY, translate3d): leque, órbita curta, device-herói,
+  e mergulho log PARA DENTRO da tela do laptop, que vira a próxima cena.
+  O palco é UM canvas: cada device é assado uma vez (moldura + captura + chrome, 2x) e, por quadro,
+  projetado por colunas verticais afins (perspectiva exata nas bordas das colunas). Nada fica em camada do
+  compositor — a versão em CSS-3D falhava o teste de ordem (cache de raster da camada: até 85/255).
+  A cena de chegada também é canvas: a MESMA imagem é a miniatura dentro da tela e a cena nativa, e no
+  cruzamento a transformação composta é a identidade (emenda exata). Ângulos <= 18°. UI real é a regra.
+  FACTS S39 (run 2026-09-28-opus55-50-code-motion-styles).
+  CFG = { duration, bg, bbg, paper, accent, kicker, title, next {kicker, title, tagline, translation, stats, source} }
+-->
+<style>
+  @font-face { font-family: "InterV"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "SpaceG"; src: url("../_fonts/SpaceGrotesk.ttf"); font-weight: 300 700; }
+  @font-face { font-family: "JBMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  :root { --bg: #161b22; --bbg: #181d25; --paper: #edf1f4; --accent: #e8a33d; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  #bg { position: absolute; inset: 0;
+        background: radial-gradient(ellipse at 50% 34%, color-mix(in srgb, var(--bg) 92%, var(--paper)) 0%, var(--bg) 55%, color-mix(in srgb, var(--bg) 80%, #000000) 100%); }
+  #floor { position: absolute; left: 0; right: 0; bottom: 0; height: 260px;
+           background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 45%, rgba(0,0,0,.55)) 100%); }
+  canvas#stage { position: absolute; inset: 0; }
+  .ov { position: absolute; left: 150px; visibility: hidden; white-space: nowrap; }
+  #stats { font: 650 44px/1 "SpaceG", sans-serif; color: var(--accent); font-variant-numeric: tabular-nums; }
+  #source { bottom: 84px; font: 500 28px/1 "JBMono", monospace; color: color-mix(in srgb, var(--paper) 42%, var(--bbg)); }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 55%, rgba(0,0,0,.4) 100%); }
+</style></head>
+<body>
+<div id="bg"></div><div id="floor"></div>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<div id="stats" class="ov"></div><div id="source" class="ov"></div>
+<canvas id="grain" width="960" height="540"></canvas>
+<div id="vig"></div>
+<img id="im-laptop" src="ui_laptop.png" alt="" style="display:none">
+<img id="im-phone" src="ui_phone.png" alt="" style="display:none">
+<img id="im-browser" src="ui_browser.png" alt="" style="display:none">
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv, logLerp } = window.CM;
+  const D = {
+    duration: 7.6,
+    bg: "#161b22", bbg: "#181d25", paper: "#edf1f4", accent: "#e8a33d",   // palco, cena de chegada, textos claros, acento
+    kicker: "UI REAL · SEM IMITAÇÃO",
+    title: "Os repositórios da onda",
+    next: {
+      kicker: "DENTRO DO REPOSITÓRIO",
+      title: "hyperframes",
+      tagline: "“Write HTML. Render video. Built for agents.”",
+      translation: { label: "TRADUÇÃO", text: "“Escreva HTML. Renderize vídeo. Feito para agentes.”" },
+      stats: "53,7 mil estrelas · 4,9 mil forks · 395 blocos",
+      source: "GitHub · heygen-com/hyperframes · capturado em 28/09/2026"
+    }
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  C.next = Object.assign({}, D.next, (window.CFG || {}).next || {});
+  window.DURATION = C.duration;
+  for (const k of ['bg', 'bbg', 'paper', 'accent']) document.documentElement.style.setProperty('--' + k, C[k]);
+  const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mixH = (a, b, u) => { const A = hexRGB(a), B = hexRGB(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], u))).join(',')})`; };
+  const $ = id => document.getElementById(id);
+  const stats = $('stats'), source = $('source');
+  stats.textContent = C.next.stats; source.textContent = C.next.source;
+
+  // ---------------- linha do tempo (mesma da versão aprovada em ritmo) ----------------
+  const T_SPLAY = 0.12, T_ORB = 1.28, T_PUSH = 3.48, T_DIVE = 5.0, T_DIVE_END = 6.16, ZPUSH = 1.06;
+  let ZEND = 2.2, T_CROSS = T_DIVE_END;
+  const cubic = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const easeInOut = u => u < 0.5 ? 16 * u ** 5 : 1 - Math.pow(-2 * u + 2, 5) / 2;
+  const easeOut = u => 1 - Math.pow(1 - u, 3);
+  function zoomAt(t) {
+    return logLerp(1, ZPUSH, cubic(clamp(inv(T_PUSH, T_PUSH + 0.92, t)))) *
+           logLerp(1, ZEND / ZPUSH, easeInOut(clamp(inv(T_DIVE, T_DIVE_END, t))));
+  }
+  function sps(t, t0, w, z) {                        // mola com assentamento EXATO (hold imóvel)
+    const d = t - t0; if (d <= 0) return 0;
+    const T = z >= 1 ? 8.5 / w : Math.log(500) / (z * w);
+    return d >= T ? 1 : CM.spring(d, w, z);
+  }
+
+  // ---------------- câmera: a mesma matemática do CSS 3D ----------------
+  const PERS = 1100, PO = [960, 1080 * 0.44], RIG = [960, 540], ZO = [960, 465];
+  const rotY = (v, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; };
+  // device: caixa (left, top, w, h) com origem no centro; transform = translate3d(t) rotateY(r); rig rotateY(orb);
+  // perspectiva; zoom 2D (s) em ZO
+  function project(dev, st, lx, ly) {
+    const O = [dev.left + dev.w / 2, dev.top + dev.h / 2, 0];
+    let v = rotY([dev.left + lx - O[0], dev.top + ly - O[1], 0], st.r);
+    let p = [O[0] + v[0] + st.tx, O[1] + v[1] + st.ty, v[2] + st.tz];
+    let w = rotY([p[0] - RIG[0], p[1] - RIG[1], p[2]], st.orb);
+    const X = RIG[0] + w[0], Y = RIG[1] + w[1], Z = w[2], k = PERS / (PERS - Z);
+    const sx = PO[0] + (X - PO[0]) * k, sy = PO[1] + (Y - PO[1]) * k;
+    return [ZO[0] + st.s * (sx - ZO[0]), ZO[1] + st.s * (sy - ZO[1])];
+  }
+
+  // ---------------- arte dos devices: assada UMA vez em canvas 2x ----------------
+  const SC = 2, PADA = 40;
+  function rr(c, x, y, w, h, r) {
+    const R = Array.isArray(r) ? r : [r, r, r, r];      // tl, tr, br, bl
+    c.beginPath(); c.moveTo(x + R[0], y); c.lineTo(x + w - R[1], y); c.arcTo(x + w, y, x + w, y + R[1], R[1]);
+    c.lineTo(x + w, y + h - R[2]); c.arcTo(x + w, y + h, x + w - R[2], y + h, R[2]);
+    c.lineTo(x + R[3], y + h); c.arcTo(x, y + h, x, y + h - R[3], R[3]); c.lineTo(x, y + R[0]); c.arcTo(x, y, x + R[0], y, R[0]);
+    c.closePath();
+  }
+  function art(x0, y0, w, h, draw) {                   // região local [x0, x0+w] x [y0, y0+h] + folga p/ sombra
+    const cv = document.createElement('canvas');
+    cv.width = (w + 2 * PADA) * SC; cv.height = (h + 2 * PADA) * SC;
+    const c = cv.getContext('2d'); c.scale(SC, SC); c.translate(PADA - x0, PADA - y0);
+    draw(c);
+    return { cv, x0: x0 - PADA, y0: y0 - PADA, w: w + 2 * PADA, h: h + 2 * PADA };
+  }
+  const FRAME = '#2a2f37', GLASS = '#06080b';
+  let artPhone, artBrowser, artLaptop, bCv;
+  const DEV = {
+    phone:   { left: 320, top: 300, w: 250, h: 540 },
+    browser: { left: 1210, top: 330, w: 520, h: 374 },
+    laptop:  { left: 520, top: 190, w: 880, h: 576 }
+  };
+  function bakeDevices() {
+    const imP = $('im-phone'), imB = $('im-browser'), imL = $('im-laptop');
+    artPhone = art(0, 0, 250, 540, c => {
+      rr(c, 0, 0, 250, 540, 34); c.fillStyle = GLASS; c.fill();
+      c.save(); rr(c, 3, 3, 244, 534, 31); c.clip();
+      c.drawImage(imP, 3, 3, 244, 244 * imP.naturalHeight / imP.naturalWidth); c.restore();
+      rr(c, 1.5, 1.5, 247, 537, 32.5); c.strokeStyle = FRAME; c.lineWidth = 3; c.stroke();
+      rr(c, 125 - 37, 16, 74, 18, 9); c.fillStyle = '#10141a'; c.fill();
+    });
+    artBrowser = art(0, 0, 520, 374, c => {
+      rr(c, 0, 0, 520, 44, [12, 12, 0, 0]); c.fillStyle = '#262b33'; c.fill();
+      [['#e0655a', 22.5], ['#e0b13f', 43.5], ['#59b360', 64.5]].forEach(([col, x]) => {
+        c.beginPath(); c.arc(x, 22, 6.5, 0, 6.2832); c.fillStyle = col; c.fill(); });
+      rr(c, 89, 8, 415, 28, 14); c.fillStyle = '#1a1f26'; c.fill();
+      c.save(); rr(c, 89, 8, 415, 28, 14); c.clip();
+      c.font = '500 20px "JBMono"'; c.fillStyle = '#97a1ad'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('github.com/lemomo-ai/lemo-opuscar', 89 + 415 / 2, 23); c.restore();
+      rr(c, 0, 44, 520, 330, [0, 0, 12, 12]); c.fillStyle = GLASS; c.fill();
+      c.save(); rr(c, 3, 44, 514, 327, [0, 0, 9, 9]); c.clip();
+      c.drawImage(imB, 3, 44, 514, 514 * imB.naturalHeight / imB.naturalWidth); c.restore();
+      c.save(); rr(c, 1.5, 44, 517, 328.5, [0, 0, 10.5, 10.5]); c.strokeStyle = '#262b33'; c.lineWidth = 3; c.stroke(); c.restore();
+    });
+    artLaptop = art(-70, 0, 1020, 576, c => {
+      // deck (base) com sombra própria
+      c.save(); c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 24 * SC; c.shadowOffsetY = 8 * SC;
+      rr(c, -70, 550, 1020, 26, [4, 4, 14, 14]);
+      const g = c.createLinearGradient(0, 550, 0, 576); g.addColorStop(0, '#3a4048'); g.addColorStop(0.7, '#23272e');
+      c.fillStyle = g; c.fill(); c.restore();
+      rr(c, 0, 0, 880, 550, [16, 16, 0, 0]); c.fillStyle = GLASS; c.fill();
+      c.save(); rr(c, 3, 3, 874, 547, [13, 13, 0, 0]); c.clip();
+      c.drawImage(imL, 0, 0, imL.naturalWidth * 874 / 880, imL.naturalHeight * 547 / 550, 3, 3, 874, 547); c.restore();
+      c.save(); c.beginPath(); c.moveTo(1.5, 550); c.lineTo(1.5, 16); c.arcTo(1.5, 1.5, 16, 1.5, 14.5);
+      c.lineTo(864, 1.5); c.arcTo(878.5, 1.5, 878.5, 16, 14.5); c.lineTo(878.5, 550);
+      c.strokeStyle = FRAME; c.lineWidth = 3; c.stroke(); c.restore();
+      rr(c, 440 - 75, 550, 150, 10, [0, 0, 10, 10]); c.fillStyle = '#23272e'; c.fill();
+    });
+  }
+
+  // ---------------- cena de chegada: canvas 1920x1080 (miniatura E cena nativa) ----------------
+  function setFont(c, font, ls) { c.font = font; c.letterSpacing = (ls || 0) + 'px'; }
+  const mc = document.createElement('canvas').getContext('2d');
+  const met = (font) => { mc.font = font; const m = mc.measureText('Hg'); return { a: m.fontBoundingBoxAscent, d: m.fontBoundingBoxDescent }; };
+  const base = (top, lh, m) => top + (lh - m.a - m.d) / 2 + m.a;
+  function wrapBal(font, text, maxW, firstIndent) {
+    setFont(mc, font);
+    const words = text.split(/\s+/);
+    const lay = w => { const L = []; let cur = '', ind = firstIndent || 0;
+      for (const wd of words) { const t2 = cur ? cur + ' ' + wd : wd;
+        if (mc.measureText(t2).width <= w - ind || !cur) cur = t2; else { L.push(cur); cur = wd; ind = 0; } }
+      if (cur) L.push(cur); return L; };
+    const n = lay(maxW).length; let lo = maxW * 0.4, hi = maxW;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; (lay(m).length > n ? lo = m : hi = m); }
+    return lay(hi);
+  }
+  let STATS_TOP = 684;
+  function bakeArrival() {
+    bCv = document.createElement('canvas'); bCv.width = 1920; bCv.height = 1080;
+    const c = bCv.getContext('2d'); c.fillStyle = C.bbg; c.fillRect(0, 0, 1920, 1080); c.textBaseline = 'alphabetic';
+    const N = C.next;
+    const fK = '600 30px "JBMono"'; setFont(c, fK, 9); c.fillStyle = mixH(C.paper, C.bbg, 0.45);
+    c.fillText(N.kicker, 150, base(250, 30, met(fK)));
+    let tpx = 150; for (;;) { setFont(mc, `680 ${tpx}px "SpaceG"`, -0.025 * tpx); if (mc.measureText(N.title).width <= 1656 || tpx <= 60) break; tpx -= 2; }
+    const fT = `680 ${tpx}px "SpaceG"`; setFont(c, fT, -0.025 * tpx); c.fillStyle = C.paper;
+    c.fillText(N.title, 144, base(312, tpx, met(fT)));
+    // tagline (até 2 linhas, encolhe)
+    let gpx = 46, gl; for (;;) { gl = wrapBal(`400 ${gpx}px "InterV"`, N.tagline, 1300); if (gl.length <= 2 || gpx <= 26) break; gpx -= 1; }
+    const fG = `400 ${gpx}px "InterV"`, lhG = gpx * 1.3, mG = met(fG); setFont(c, fG, 0); c.fillStyle = mixH(C.paper, C.bbg, 0.22);
+    gl.forEach((s, i) => c.fillText(s, 150, base(500 + i * lhG, lhG, mG)));
+    const trTop = Math.round(500 + gl.length * lhG + 14);
+    // linha de tradução: rótulo mono + texto (até 2 linhas, encolhe)
+    const tr = N.translation || {}; let trH = 0;
+    if (tr.text) {
+      const fL = '700 28px "JBMono"'; setFont(mc, fL, 5.6); const lw = mc.measureText(tr.label || '').width + 18;
+      let rpx = 40, rl; for (;;) { rl = wrapBal(`400 ${rpx}px "InterV"`, tr.text, 1500, lw); if (rl.length <= 2 || rpx <= 26) break; rpx -= 1; }
+      const fR = `400 ${rpx}px "InterV"`, lhR = rpx * 1.3, mR = met(fR);
+      const b0 = base(trTop, lhR, mR);
+      setFont(c, fL, 5.6); c.fillStyle = mixH(C.paper, C.bbg, 0.56); c.fillText(tr.label || '', 150, b0 - 5);
+      setFont(c, fR, 0); c.fillStyle = mixH(C.paper, C.bbg, 0.38);
+      rl.forEach((s, i) => c.fillText(s, i === 0 ? 150 + lw : 150, b0 + i * lhR));
+      trH = rl.length * lhR;
+    }
+    STATS_TOP = Math.round(trTop + trH + 58);
+    stats.style.top = STATS_TOP + 'px';
+    const tw = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+    let spx = 44; while (tw(stats) > 1620 && spx > 24) { spx -= 1; stats.style.fontSize = spx + 'px'; }
+  }
+
+  // ---------------- portal: escala final e miniatura em forma fechada ----------------
+  // no mergulho o laptop é frontal (órbita 0, sem rotação): tela local -> quadro é afim (escala sc, origem a)
+  const kL = PERS / (PERS - 30);
+  const lapAff = s => ({ sc: s * kL, ax: ZO[0] + s * (PO[0] + (DEV.laptop.left - PO[0]) * kL - ZO[0]),
+                                     ay: ZO[1] + s * (PO[1] + (DEV.laptop.top - PO[1]) * kL - ZO[1]) });
+  let MINI = { m: 1, tx: 0, ty: 0 };
+  function layoutPortal() {
+    // conteúdo da tela em coordenadas locais do laptop: x 3..877, y 3..550; cobre o quadro quando as 4 bordas passam
+    const a1 = lapAff(1);                           // a(s) = ZO + s*(a1 - ZO), sc = s*kL
+    const need = [];
+    need.push(ZO[0] / (ZO[0] - (a1.ax + 3 * kL)));          // borda esquerda <= 0
+    need.push((1920 - ZO[0]) / (a1.ax + 877 * kL - ZO[0])); // borda direita >= 1920
+    need.push(ZO[1] / (ZO[1] - (a1.ay + 3 * kL)));          // topo <= 0
+    need.push((1080 - ZO[1]) / (a1.ay + 550 * kL - ZO[1])); // base >= 1080
+    ZEND = 1.001 * Math.max(...need);
+    const e = lapAff(ZEND);
+    MINI = { m: 1 / e.sc, tx: -e.ax / e.sc, ty: -e.ay / e.sc };    // em ZEND: composição = identidade
+    let lo = T_DIVE, hi = T_DIVE_END;
+    for (let i = 0; i < 60; i++) { const mm = (lo + hi) / 2; (zoomAt(mm) < ZEND * 0.9995 ? lo = mm : hi = mm); }
+    T_CROSS = (lo + hi) / 2;
+  }
+
+  // ---------------- desenho projetado por COLUNAS ----------------
+  // Só há rotateY (device e órbita): toda vertical do device projeta numa vertical da tela (k depende só de Z).
+  // Cada coluna é um afim exato nas duas bordas (x) com o vetor vertical médio; o recorte é um retângulo em
+  // pixel inteiro — colunas vizinhas se encostam sem vão e sem sobreposição (nada de costura de anti-aliasing).
+  const ctx = $('stage').getContext('2d');
+  function drawDevice(A, dev, st, NC) {
+    if (Math.abs(st.r) < 1e-6 && Math.abs(st.orb) < 1e-6) {
+      // frontal: a projeção de um plano de frente é AFIM — um drawImage só (mesma matemática nos cantos)
+      const p0 = project(dev, st, A.x0, A.y0), p1 = project(dev, st, A.x0 + A.w, A.y0), p2 = project(dev, st, A.x0, A.y0 + A.h);
+      ctx.save();
+      ctx.setTransform((p1[0] - p0[0]) / (A.w * SC), (p1[1] - p0[1]) / (A.w * SC), (p2[0] - p0[0]) / (A.h * SC), (p2[1] - p0[1]) / (A.h * SC), p0[0], p0[1]);
+      ctx.drawImage(A.cv, 0, 0); ctx.restore();
+      return;
+    }
+    const E = [];
+    for (let i = 0; i <= NC; i++) {
+      const lx = A.x0 + A.w * i / NC;
+      E.push({ sx: (lx - A.x0) * SC, top: project(dev, st, lx, A.y0), bot: project(dev, st, lx, A.y0 + A.h) });
+    }
+    const Hs = A.h * SC;
+    for (let i = 0; i < NC; i++) {
+      const L = E[i], R = E[i + 1];
+      let xl = Math.round(L.top[0]), xr = Math.round(R.top[0]);
+      if (xr < xl) { const q = xl; xl = xr; xr = q; }
+      if (xr <= xl) continue;
+      const dsx = R.sx - L.sx;
+      const exx = (R.top[0] - L.top[0]) / dsx, exy = (R.top[1] - L.top[1]) / dsx;
+      const eyx = ((L.bot[0] - L.top[0]) + (R.bot[0] - R.top[0])) / 2 / Hs, eyy = ((L.bot[1] - L.top[1]) + (R.bot[1] - R.top[1])) / 2 / Hs;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(xl, -10, xr - xl, 1100); ctx.clip();
+      ctx.setTransform(exx, exy, eyx, eyy, L.top[0] - exx * L.sx, L.top[1] - exy * L.sx);
+      ctx.drawImage(A.cv, 0, 0);
+      ctx.restore();
+    }
+  }
+  function shadow(cxL, cyL, w, h, alpha, st) {        // sombra de contato no chão do rig (z = 0)
+    if (alpha <= 0) return;
+    const dev = { left: cxL - 0.5, top: cyL - 0.5, w: 1, h: 1 };
+    const stz = Object.assign({}, st, { r: 0, tx: 0, ty: 0, tz: 0 });
+    const c0 = project(dev, stz, 0.5, 0.5), cR = project(dev, stz, 0.5 + w / 2, 0.5), cB = project(dev, stz, 0.5, 0.5 + h / 2);
+    const rx = Math.hypot(cR[0] - c0[0], cR[1] - c0[1]), ry = Math.hypot(cB[0] - c0[0], cB[1] - c0[1]);
+    ctx.save(); ctx.translate(c0[0], c0[1]); ctx.scale(rx, ry);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, `rgba(0,0,0,${(0.5 * alpha).toFixed(4)})`); g.addColorStop(0.99, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 6.2832); ctx.fill(); ctx.restore();
+  }
+  function hud(t, s) {                                  // HUD no mesmo canvas, sob o mesmo zoom 2D
+    const inU = easeOut(clamp(inv(0.18, 0.55, t))), outU = easeOut(clamp(inv(T_PUSH + 0.12, T_PUSH + 0.5, t)));
+    if (inU <= 0 || outU >= 1) return;
+    const fK = '600 30px "JBMono"', fT = '640 58px "SpaceG"';
+    setFont(mc, fT, -0.87); const wT = mc.measureText(C.title).width;
+    setFont(mc, fK, 9); const wK = mc.measureText(C.kicker).width;
+    const W = Math.max(wT, wK) + 40;
+    ctx.save();
+    ctx.translate(ZO[0], ZO[1]); ctx.scale(s, s); ctx.translate(-ZO[0], -ZO[1]);
+    ctx.beginPath(); ctx.rect(96 - 14 + outU * 1.01 * W, 72 - 14, W * (inU - outU * 1.01) + 28, 150); ctx.clip();
+    ctx.textBaseline = 'alphabetic';
+    setFont(ctx, fK, 9); ctx.fillStyle = mixH(C.paper, C.bg, 0.5); ctx.fillText(C.kicker, 96, base(72, 30, met(fK)));
+    setFont(ctx, fT, -0.87); ctx.fillStyle = C.paper; ctx.fillText(C.title, 96, base(122, 58 * 1.08, met(fT)));
+    ctx.restore();
+  }
+  const maskIn = (el, t, a, d) => { const u = easeOut(clamp(inv(a, a + d, t)));
+    el.style.visibility = u > 0 ? 'visible' : 'hidden';
+    el.style.clipPath = u >= 1 ? 'none' : `inset(-14px ${((1 - u) * 101).toFixed(2)}% -14px -14px)`; };
+
+  window.seek = function (t) {
+    const u = sps(t, T_SPLAY, 12.5, 0.9);                              // leque
+    const orb = -4 * cubic(clamp(inv(T_ORB, T_ORB + 0.8, t))) + 4 * cubic(clamp(inv(T_ORB + 0.8, T_ORB + 1.6, t)));
+    const s = zoomAt(t);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 1920, 1080);
+    if (t >= T_CROSS) {                                                // do outro lado: a cena B nativa (identidade)
+      ctx.drawImage(bCv, 0, 0);
+    } else {
+      const dx = 175 * u, dxB = 165 * u;
+      const px = -dx - 130 * Math.max(0, s - 1), bx2 = dxB + 150 * Math.max(0, s - 1);
+      const base0 = { orb, s };
+      shadow(280 + 165 + px, 852 + 28, 330, 56, 0.75 * u, base0);
+      shadow(475 + 485, 786 + 32, 970, 64, 0.9, base0);
+      shadow(1245 + 235 + bx2, 726 + 25, 470, 50, 0.75 * u, base0);
+      // ordem de pintura do CSS (ordem no DOM): phone, browser, laptop
+      drawDevice(artPhone, DEV.phone, Object.assign({ r: 16 * u, tx: px, ty: 26 * (1 - u), tz: -140 + 100 * u }, base0), 72);
+      drawDevice(artBrowser, DEV.browser, Object.assign({ r: -14 * u, tx: bx2, ty: 20 * (1 - u), tz: -170 + 110 * u }, base0), 120);
+      drawDevice(artLaptop, DEV.laptop, Object.assign({ r: 0, tx: 0, ty: 0, tz: 30 * u }, base0), 96);
+      // a tela vira portal: íris circular a partir do centro da tela (C07), com a cena B DENTRO
+      const iu = easeOut(clamp(inv(T_DIVE + 0.08, T_DIVE + 0.52, t)));
+      if (iu > 0) {
+        const L = lapAff(s);
+        ctx.save(); ctx.setTransform(L.sc, 0, 0, L.sc, L.ax, L.ay);
+        ctx.beginPath(); ctx.rect(3, 3, 874, 547); ctx.clip();
+        ctx.beginPath(); ctx.arc(3 + 437, 3 + 272, 520 * iu, 0, 6.2832); ctx.clip();
+        ctx.fillStyle = C.bbg; ctx.fillRect(3, 3, 874, 547);   // o fundo da cena B ocupa a tela inteira dentro da íris
+        ctx.transform(MINI.m, 0, 0, MINI.m, MINI.tx, MINI.ty);
+        ctx.drawImage(bCv, 0, 0);
+        ctx.restore();
+      }
+      hud(t, s);
+    }
+    maskIn(stats, t, T_CROSS + 0.66, 0.34);
+    maskIn(source, t, T_CROSS + 0.70, 0.34);
+  };
+
+  // grão ESTÁTICO (semente fixa, <= 7/255)
+  (function () {
+    const g = $('grain'), gx = g.getContext('2d');
+    const gid = gx.createImageData(960, 540);
+    let s2 = 7919 * 9 % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) {
+      s2 = (s2 * 9301 + 49297) % 233280; const v = s2 / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 7;
+    }
+    gx.putImageData(gid, 0, 0);
+  })();
+
+  const imgs = [$('im-laptop'), $('im-phone'), $('im-browser')];
+  Promise.all([
+    ...imgs.map(im => im.decode()),
+    document.fonts.load('640 58px "SpaceG"'), document.fonts.load('680 150px "SpaceG"'),
+    document.fonts.load('600 30px "JBMono"'), document.fonts.load('400 46px "InterV"'),
+    document.fonts.load('700 28px "JBMono"'), document.fonts.load('500 20px "JBMono"'),
+    document.fonts.load('650 44px "SpaceG"'), document.fonts.load('500 28px "JBMono"')
+  ]).then(() => document.fonts.ready).then(() => {
+    bakeDevices(); bakeArrival(); layoutPortal();
+    window.seek(0); window.READY = true;
+  });
+})();
+</script>
+</body></html>

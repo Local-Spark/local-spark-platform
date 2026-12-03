@@ -1,0 +1,53 @@
+{
+  "duration": 7.6,
+  "title": "Adoção de agentes de IA",
+  "subtitle": "empresas que usam agentes no dia a dia",
+  "chip": "DADOS ILUSTRATIVOS",
+  "cats": [
+    "jan",
+    "fev",
+    "mar",
+    "abr",
+    "mai",
+    "jun",
+    "jul"
+  ],
+  "values": [
+    12,
+    18,
+    26,
+    31,
+    42,
+    55,
+    68
+  ],
+  "ymax": 80,
+  "yticks": [
+    0,
+    20,
+    40,
+    60,
+    80
+  ],
+  "unit": "%",
+  "ink": "#2b2521",
+  "bar": "#a99f90",
+  "accent": "#c65a32",
+  "grid": "#ddd4c4",
+  "axis": "#b9b0a2",
+  "t_morph1": 1.4,
+  "t_morph2": 4.95,
+  "stagger": 0.07,
+  "seg": 0.62,
+  "t_grow": 0.02,
+  "grow_stagger": 0.06,
+  "grow_dur": 0.4,
+  "t_shrink": 6.58,
+  "climax": "#cf9a22",
+  "climax_index": -1,
+  "t_climax": 3.07,
+  "push": 1.08,
+  "t_push_back": 4.42,
+  "paper": "#f4efe6",
+  "muted": "#8d8375"
+}

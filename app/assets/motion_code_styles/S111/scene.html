@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>S111 · blueprint-elevation-sheet</title>
+<!-- S111 · folha técnica: grade de papel -> moldura e cabeçalho -> linhas de construção -> elevação da torre
+     desenhada traço a traço (comprimento acumulado, com ponta de caneta) -> aguada nos telhados -> rótulos de camada
+     -> ficha de dados com sigla vertical, escala e carimbo. Canvas 2D, seek(t) puro. -->
+<style>
+@font-face{font-family:"Inter";src:url("fonts/Inter.ttf") format("truetype");font-weight:100 900}
+@font-face{font-family:"DMSerif";src:url("fonts/DMSerifDisplay-Regular.ttf") format("truetype")}
+@font-face{font-family:"JBM";src:url("fonts/JetBrainsMono.ttf") format("truetype");font-weight:100 900}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#ebe2cc}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="cv"></canvas>
+<script src="player.js"></script>
+<script>
+(async function () {
+const DEF = {
+  duration: 10.0,
+  paper: "#ebe2cc", ink: "#2b2620", faint: "#b9ad93", grid: "#ddd2b8", red: "#c8402a", wash: "#8f8a80",
+  header_serif: "Torre", header_latin: "TORRES DE AGENTES", sheet: "FOLHA A-02",
+  title_serif: "Fachada", title_latin: "ELEVAÇÃO SUL",
+  big_letters: ["I", "A"],
+  data_title: "TORRE DE AGENTES · IA",
+  data_sub: "Sua Marca · arquitetura de produção 2026",
+  data_rows: ["5 CAMADAS · 12 AGENTES", "ORQUESTRADOR NO TOPO", "1 HUMANO NO COMANDO"],
+  scale_label: "ESCALA", scale_ticks: ["0", "5", "10 tarefas"],
+  stamp: "M",
+  font_display: "DMSerif", font_body: "Inter", font_mono: "JBM",
+  tiers: 5,
+  tier_labels: ["Pesquisa", "Roteiro", "Narração", "Edição", "Orquestrador"],
+  t_grid: 0.0, t_frame: 0.3, t_header: 0.8, t_guides: 1.2, t_draw0: 1.7, t_draw1: 6.6,
+  t_wash: 6.4, t_labels: 6.9, t_data: 7.4, t_stamp: 8.6
+};
+let C;
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
+const inv = (a, b, x) => clamp((x - a) / (b - a)), eo = u => 1 - Math.pow(1 - u, 3), eio = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+let KJ, FB, FM;
+let W, H, U, PORT, PATHS, TOTAL, ROOFS, LABELS;
+// ---------- geometria da torre (unidades locais: x 0..100, y 0..150, y para baixo)
+function build() {
+  const P = []; const add = (pts, kind = 'main') => P.push({ pts, kind });
+  const base = 150, top = 120;
+  add([[6, base], [94, base]], 'main');
+  add([[10, base], [18, top], [82, top], [90, base], [10, base]]);
+  for (let k = 1; k < 7; k++) { const y = lerp(base, top, k / 7), xl = lerp(10, 18, k / 7), xr = lerp(90, 82, k / 7);
+    add([[xl, y], [xr, y]], 'fine');
+    const yb = lerp(base, top, (k - 1) / 7); for (let x = xl + 3 + (k % 2) * 3.5; x < xr - 2; x += 7) add([[x, y], [x + (k % 2 ? .2 : -.2), yb]], 'fine'); }
+  let y = top; ROOFS = []; LABELS = [];
+  const N = C.tiers;
+  for (let i = 0; i < N; i++) {
+    const w = 62 - i * (40 / Math.max(1, N - 1)) * 1.0, hw = 12 - i * 1.1, xl = 50 - w / 2, xr = 50 + w / 2;
+    // parede
+    add([[xl, y], [xl, y - hw], [xr, y - hw], [xr, y]]);
+    // janelas
+    const nwin = Math.max(2, Math.round(w / 7)); for (let j = 0; j < nwin; j++) { const wx = xl + (j + .5) * w / nwin - 1.4, wy = y - hw * .62;
+      add([[wx, wy], [wx + 2.8, wy], [wx + 2.8, wy + 2.4], [wx, wy + 2.4], [wx, wy]], 'fine'); }
+    LABELS.push({ x: xr, y: y - hw / 2, i });
+    y -= hw;
+    // telhado: beiral curvo + caimento
+    const e = w / 2 + 7, nextW = i < N - 1 ? 62 - (i + 1) * (40 / Math.max(1, N - 1)) : 10, rt = nextW / 2 + 1, rh = 7.5 - i * .4;
+    const eave = []; for (let k = 0; k <= 10; k++) { const u = k / 10; eave.push([50 - e - 2.5 + u * 2.5, y - 4 + Math.pow(u, .5) * 4]); }
+    eave.push([50 + e, y]); for (let k = 0; k <= 10; k++) { const u = k / 10; eave.push([50 + e + u * 2.5, y - Math.pow(u, 2) * 4]); }
+    add([[50 - e, y], ...eave.slice(10)]); add(eave.slice(0, 11));
+    add([[50 - e, y], [50 - rt, y - rh], [50 + rt, y - rh], [50 + e, y]]);
+    for (let k = 1; k < 10; k++) { const u = k / 10; add([[lerp(50 - e, 50 + e, u), y - .2], [lerp(50 - rt, 50 + rt, u), y - rh + .2]], 'fine'); }
+    ROOFS.push([[50 - e, y], [50 - rt, y - rh], [50 + rt, y - rh], [50 + e, y]]);
+    if (i % 2 === 1) { const gw = w * .32; add([[50 - gw, y - .5], [50, y - rh - 4], [50 + gw, y - .5]]); add([[50 - gw * .6, y - 1.5], [50, y - rh - 1.6], [50 + gw * .6, y - 1.5]], 'fine'); }
+    y -= rh;
+  }
+  // cumeeira final + ornamentos
+  add([[44, y], [50, y - 7], [56, y]]); add([[47, y - 3.5], [44.5, y - 9], [45.5, y - 9.5]]); add([[53, y - 3.5], [55.5, y - 9], [54.5, y - 9.5]]);
+  P.TOP = y - 10;
+  // linhas de construção
+  const G = [[[50, 2], [50, 152]], [[0, base], [100, base]], [[0, top], [100, top]], [[0, P.TOP], [100, P.TOP]], [[6, 0], [6, 152]], [[94, 0], [94, 152]]];
+  PATHS = P; TOTAL = 0;
+  for (const p of P) { let L = 0; for (let k = 1; k < p.pts.length; k++) L += Math.hypot(p.pts[k][0] - p.pts[k - 1][0], p.pts[k][1] - p.pts[k - 1][1]);
+    p.len = L * (p.kind === 'fine' ? .35 : 1); p.raw = L; p.s0 = TOTAL; TOTAL += p.len; }
+  PATHS.GUIDES = G;
+}
+function size() { W = innerWidth; H = innerHeight; cv.width = W; cv.height = H; U = Math.min(W, H) / 1080; PORT = H > W; }
+function txt(s, x, y, font, col, align = 'left', a = 1, ls = 0) { g.save(); g.globalAlpha *= a; g.font = font; g.fillStyle = col; g.textAlign = align; g.textBaseline = 'alphabetic'; g.letterSpacing = ls + 'px'; g.fillText(s, x, y); g.restore(); }
+function line(x0, y0, x1, y1, col, lw, u = 1) { if (u <= 0) return; g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.lineTo(lerp(x0, x1, u), lerp(y0, y1, u)); g.stroke(); }
+function seek(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = C.paper; g.fillRect(0, 0, W, H);
+  // grade de papel técnico (aparece em varredura)
+  const gs = 36 * U, gk = eo(inv(C.t_grid, C.t_grid + .8, t));
+  g.strokeStyle = C.grid; g.lineWidth = 1;
+  for (let x = gs; x < W; x += gs) { g.globalAlpha = (Math.round(x / gs) % 5 ? .55 : 1); line(x, 0, x, H, C.grid, Math.round(x / gs) % 5 ? 1 : 1.6, gk); }
+  for (let y = gs; y < H; y += gs) { g.globalAlpha = (Math.round(y / gs) % 5 ? .55 : 1); line(0, y, W, y, C.grid, Math.round(y / gs) % 5 ? 1 : 1.6, gk); }
+  g.globalAlpha = 1;
+  // moldura dupla
+  const m = 40 * U, fk = eio(inv(C.t_frame, C.t_frame + .7, t)), fw = W - 2 * m, fh = H - 2 * m;
+  g.strokeStyle = C.ink; g.lineWidth = 2.2 * U; g.beginPath();
+  const per = 2 * (fw + fh), d = per * fk, pts = [[m, m], [m + fw, m], [m + fw, m + fh], [m, m + fh], [m, m]]; let acc = 0; g.moveTo(m, m);
+  for (let k = 1; k < 5; k++) { const sl = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (acc + sl <= d) g.lineTo(...pts[k]); else { const u = (d - acc) / sl; g.lineTo(lerp(pts[k - 1][0], pts[k][0], u), lerp(pts[k - 1][1], pts[k][1], u)); break; } acc += sl; }
+  g.stroke(); g.lineWidth = 1 * U; g.globalAlpha = fk; g.strokeRect(m + 10 * U, m + 10 * U, fw - 20 * U, fh - 20 * U); g.globalAlpha = 1;
+  // cabeçalho
+  const hk = eo(inv(C.t_header, C.t_header + .6, t)), hx = m + 46 * U, hy = m + 78 * U;
+  txt(C.header_serif, hx, hy, `600 ${36 * U}px ${KJ}`, C.ink, 'left', hk);
+  g.font = `600 ${36 * U}px ${KJ}`; const hkw = g.measureText(C.header_serif).width;
+  txt(C.header_latin, hx + hkw + 22 * U, hy - 4 * U, `500 ${19 * U}px ${FM}`, C.ink, 'left', hk, 4 * U);
+  txt(C.sheet, W - m - 46 * U, hy - 4 * U, `500 ${19 * U}px ${FM}`, C.ink, 'right', hk, 4 * U);
+  const tk = eo(inv(C.t_header + .25, C.t_header + .85, t)), ty = hy + 92 * U;
+  txt(C.title_serif, hx, ty, `700 ${74 * U}px ${KJ}`, C.ink, 'left', tk);
+  g.font = `700 ${74 * U}px ${KJ}`; const tkw = g.measureText(C.title_serif).width;
+  txt(C.title_latin, hx + tkw + 22 * U, ty - 6 * U, `600 ${22 * U}px ${FB}`, C.ink, 'left', tk, 3 * U);
+  line(hx, ty + 26 * U, hx + 96 * U, ty + 26 * U, C.red, 5 * U, eo(inv(C.t_header + .5, C.t_header + 1.0, t)));
+  // ---- área do desenho
+  const headBottom = ty + 50 * U;
+  let ax, ay, aw, ah, dx0, dy0, dx1, dy1;
+  if (!PORT) { dx0 = m + 40 * U; dx1 = W * .6; dy0 = headBottom; dy1 = H - m - 40 * U; }
+  else { dx0 = m + 10 * U; dx1 = W - m - 250 * U; dy0 = headBottom + 20 * U; dy1 = H * .7; }
+  const sc = Math.min((dx1 - dx0) / 112, (dy1 - dy0) / (152 - PATHS.TOP + 4));
+  const ox = (dx0 + dx1) / 2 - 50 * sc, oy = dy1 - 152 * sc;
+  const X = x => ox + x * sc, Y = y => oy + y * sc;
+  // linhas de construção
+  PATHS.GUIDES.forEach((L, i) => { const u = eio(inv(C.t_guides + i * .07, C.t_guides + .5 + i * .07, t)), fade = 1 - .55 * inv(C.t_draw1, C.t_draw1 + 1, t);
+    g.save(); g.setLineDash([6 * U, 5 * U]); g.globalAlpha = fade; line(X(L[0][0]), Y(L[0][1]), X(L[1][0]), Y(L[1][1]), C.faint, 1.2 * U, u); g.restore(); });
+  // aguada dos telhados
+  const wk = eo(inv(C.t_wash, C.t_wash + 1.2, t));
+  if (wk > 0) { g.save(); g.globalAlpha = .28 * wk; g.fillStyle = C.wash;
+    ROOFS.forEach(r => { g.beginPath(); r.forEach((p, k) => k ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1]))); g.fill(); }); g.restore(); }
+  // traço a traço
+  const prog = eio(inv(C.t_draw0, C.t_draw1, t)) * TOTAL; let pen = null;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const p of PATHS) {
+    if (p.s0 >= prog) break;
+    const u = clamp((prog - p.s0) / p.len), dd = u * p.raw;
+    g.strokeStyle = C.ink; g.lineWidth = (p.kind === 'fine' ? 1.0 : 2.1) * U * Math.max(.8, sc / 6); g.globalAlpha = p.kind === 'fine' ? .75 : 1;
+    g.beginPath(); g.moveTo(X(p.pts[0][0]), Y(p.pts[0][1])); let a2 = 0;
+    for (let k = 1; k < p.pts.length; k++) { const [x0, y0] = p.pts[k - 1], [x1, y1] = p.pts[k], sl = Math.hypot(x1 - x0, y1 - y0);
+      if (a2 + sl <= dd) { g.lineTo(X(x1), Y(y1)); pen = [X(x1), Y(y1)]; } else { const v = (dd - a2) / sl; pen = [X(lerp(x0, x1, v)), Y(lerp(y0, y1, v))]; g.lineTo(...pen); break; } a2 += sl; }
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  if (pen && t < C.t_draw1) { g.fillStyle = C.red; g.beginPath(); g.arc(pen[0], pen[1], 4 * U, 0, 7); g.fill(); }
+  // rótulos das camadas (à direita da torre)
+  const lx = X(100) + 20 * U;
+  LABELS.forEach((L, i) => { const t0 = C.t_labels + i * .12, u = eo(inv(t0, t0 + .4, t)); if (u <= 0) return;
+    const ly = Y(L.y); g.save(); g.setLineDash([3 * U, 4 * U]); line(X(L.x) + 6 * U, ly, lx, ly, C.ink, 1 * U, u); g.restore();
+    txt(String(i + 1).padStart(2, '0'), lx + 8 * U, ly + 7 * U, `600 ${18 * U}px ${FM}`, C.red, 'left', u);
+    txt((C.tier_labels[i] || '').toUpperCase(), lx + 44 * U, ly + 7 * U, `600 ${19 * U}px ${FB}`, C.ink, 'left', u, 2 * U); });
+  // ---- ficha de dados
+  let bx, by, bw, bh;
+  if (!PORT) { bx = W * .64; by = H * .42; bw = W - m - 40 * U - bx; bh = H - m - 40 * U - by; }
+  else { bx = m + 30 * U; by = H * .735; bw = W - 2 * m - 60 * U; bh = H - m - 30 * U - by; }
+  const dk = eo(inv(C.t_data, C.t_data + .6, t));
+  if (dk > 0) {
+    g.save(); g.globalAlpha = dk; g.strokeStyle = C.ink; g.lineWidth = 1.6 * U; g.strokeRect(bx, by, bw, bh);
+    const kw = Math.min(bh / C.big_letters.length * .9, bw * .26), colW = kw * 1.35;
+    line(bx + colW, by, bx + colW, by + bh, C.ink, 1.2 * U);
+    C.big_letters.forEach((k, i) => { const u = eo(inv(C.t_data + .15 + i * .15, C.t_data + .55 + i * .15, t));
+      txt(k, bx + colW / 2, by + bh * .5 + (i - (C.big_letters.length - 1) / 2) * kw * 1.02 + kw * .36, `700 ${kw}px ${KJ}`, C.ink, 'center', u); });
+    const ix = bx + colW + 28 * U; let iy = by + 50 * U; const fs = Math.min(30 * U, (bw - colW) / 20);
+    txt(C.data_title, ix, iy, `800 ${fs}px ${FB}`, C.ink, 'left', 1, 2 * U); iy += fs * 1.25;
+    txt(C.data_sub, ix, iy, `400 ${fs * .68}px ${FB}`, C.ink, 'left', .85); iy += fs * .9;
+    line(ix, iy, bx + bw - 28 * U, iy, C.ink, 1 * U, eo(inv(C.t_data + .3, C.t_data + .8, t))); iy += fs * 1.1;
+    C.data_rows.forEach((r, i) => { const u = eo(inv(C.t_data + .45 + i * .15, C.t_data + .8 + i * .15, t)); txt(r, ix, iy + i * fs * .95, `500 ${fs * .62}px ${FM}`, C.ink, 'left', u, 1.5 * U); });
+    // escala
+    const sy = by + bh - 46 * U, sx = ix, swd = Math.min(260 * U, bx + bw - ix - 150 * U), su = eo(inv(C.t_data + .8, C.t_data + 1.3, t));
+    txt(C.scale_label, sx, sy - 22 * U, `600 ${15 * U}px ${FM}`, C.ink, 'left', su, 3 * U);
+    for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? C.paper : C.ink; g.globalAlpha = dk * su; g.fillRect(sx + k * swd / 4, sy - 8 * U, swd / 4, 8 * U); }
+    g.strokeStyle = C.ink; g.strokeRect(sx, sy - 8 * U, swd * su, 8 * U); g.globalAlpha = dk;
+    C.scale_ticks.forEach((s, k) => txt(s, sx + k * swd / 2, sy + 18 * U, `500 ${13 * U}px ${FM}`, C.ink, k === 0 ? 'left' : 'center', su));
+    // carimbo
+    const st = inv(C.t_stamp, C.t_stamp + .25, t);
+    if (st > 0) { const s2 = 70 * U, cx2 = bx + bw - s2 * .8, k2 = 1 + (1 - eo(st)) * .5;
+      g.save(); g.translate(cx2, by + bh - s2 * .8 - 0); g.rotate(-.06); g.scale(k2, k2); g.globalAlpha = dk * st * .9; g.strokeStyle = C.red; g.lineWidth = 3 * U;
+      g.strokeRect(-s2 / 2, -s2 / 2, s2, s2); txt(C.stamp, 0, s2 * .27, `700 ${s2 * .72}px ${KJ}`, C.red, 'center'); g.restore(); }
+    g.restore();
+  }
+}
+function flat(c) { c = c || {}; const o = {}; const pal = c.palette || {}, fo = c.fonts || {}, tx = c.texts || {};
+  for (const k in c) if (!['palette', 'fonts', 'texts', 'images', 'aspect'].includes(k)) o[k] = c[k];
+  const pm = { bg: 'paper', ink: 'ink', accent: 'red', accent2: 'wash', muted: 'faint', grid: 'grid' };
+  for (const k in pm) if (pal[k] != null) o[pm[k]] = pal[k];
+  Object.assign(o, tx); if (c.n_tiers != null) o.tiers = c.n_tiers;
+  if (fo.display) o.font_display = fo.display; if (fo.body) o.font_body = fo.body; if (fo.mono) o.font_mono = fo.mono;
+  return o; }
+function apply(cfg) { C = Object.assign({}, DEF, flat(cfg));
+  KJ = `"${C.font_display}",Georgia,serif`; FB = `"${C.font_body}",sans-serif`; FM = `"${C.font_mono}",monospace`;
+  document.body.style.background = C.paper; window.DURATION = C.duration; size(); build(); }
+apply(window.CFG || {});
+await document.fonts.load('600 20px Inter'); await document.fonts.load('500 20px JBM'); await document.fonts.load('400 40px DMSerif'); await document.fonts.ready;
+window.seek = seek; seek(0); window.READY = true;
+window.PLAYER_BOOT(C, apply);
+})();
+</script></body></html>

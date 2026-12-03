@@ -402,3 +402,22 @@ def test_last_copied_answer_supersedes_prior_format():
     latest = continued_instruction(first, "Story", questions=question)
     assert copied_format_reply(latest) == "story"
     assert copied_format_reply("Faz um post do café.") is None
+
+
+@pytest.mark.parametrize(("choice", "count"), [("three", 3), ("four", 4), ("five", 5), ("other", None)])
+async def test_lab_intent_binds_carousel_page_count_in_the_same_call(candidate, choice, count):
+    eligible = ["photo", "story", "reel", "story_video", "carousel_motion"]
+
+    def answer_request(request):
+        submitted = json.loads(request.content)
+        choices = set(submitted["questions"]["pages"]["criteria"])
+        body = response_body()
+        body["answers"]["format"] = answer("carousel_motion", set(eligible) | {"unspecified", "unsupported"})
+        body["answers"]["pages"] = answer(choice, choices)
+        return httpx.Response(200, json=body)
+
+    client = JevIntentProvider(SecretStr("key"), "jev-1.14.0", transport=httpx.MockTransport(answer_request))
+    result = await client.interpret(
+        "Faça um carrossel animado", [candidate], eligible, uuid4(), choose_carousel_pages=True
+    )
+    assert result.format == "carousel_motion" and result.carousel_pages == count

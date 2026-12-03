@@ -1,0 +1,33 @@
+{
+  "duration": null,
+  "beat": 0.5,
+  "kicker": "SUA MARCA — RELATÓRIO",
+  "pagenum": "12",
+  "lines": [
+    "As regras",
+    "do jogo",
+    "mudaram"
+  ],
+  "red_line": 2,
+  "items": [
+    [
+      "01",
+      "regulação"
+    ],
+    [
+      "02",
+      "abertura"
+    ],
+    [
+      "03",
+      "custo"
+    ]
+  ],
+  "footer": "setembro de 2026",
+  "paper": "#f5f3ee",
+  "ink": "#1d1d1b",
+  "gray": "#dcd9d1",
+  "red": "#d5301f",
+  "guide": "#e3e0d8",
+  "muted": "#8f8d85"
+}

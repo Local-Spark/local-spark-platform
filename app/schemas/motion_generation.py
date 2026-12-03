@@ -58,6 +58,7 @@ class CompactMotionElement(MotionModel):
 
 
 class CompactMotionScene(MotionModel):
+    code_style_id: str | None = Field(default=None, pattern=r"^S[0-9]{2,3}$", exclude_if=lambda value: value is None)
     scene_record: SceneRecord | None = Field(default=None, exclude_if=lambda value: value is None)
     id: Identifier
     start_ms: Moment

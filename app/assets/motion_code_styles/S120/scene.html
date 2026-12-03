@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S120 · murmuration-any-shape — esfera de pontos → girassol → revoada → QUALQUER forma feita de pássaros.
+  Origem: dw4rYWy8nLw t=178–182 (esfera marrom floresce em girassol e se dispersa em revoada).
+  Comentário do diretor criativo honrado: os pássaros formam qualquer texto ou imagem (cfg.phases: form "text" | "image").
+  Canvas 2D; cada pássaro é função pura de t (fórmulas por fase + transição com atraso/arco por pássaro). Sem Math.random.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("fonts/Archivo.ttf") format("truetype"); font-weight: 100 900; }
+  @font-face { font-family: "Instrument Serif"; src: url("fonts/InstrumentSerif-Italic.ttf") format("truetype"); font-style: italic; }
+  html, body { margin: 0; overflow: hidden; background: #000; }
+  #stage { position: absolute; left: 0; top: 0; }
+  canvas { display: block; }
+</style></head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+<script>window.EMBED = /*EMBED*/{"assets/lampada.png": "data:image/png;base64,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"}/*EEND*/;
+window.DEF = /*DEF*/{"duration": 14.4, "aspect": "auto", "palette": {"bg": "#3b2d63", "ink": "#22142a", "accent": "#e8a06a", "accent2": "#f7c736", "muted": "#9b4f7d"}, "fonts": {"display": "Archivo", "body": "Instrument Serif"}, "texts": {"word": "IA", "caption": ""}, "images": {"icon": "assets/lampada.png"}, "phases": [{"form": "sphere", "hold": 1.0}, {"form": "sunflower", "hold": 1.2}, {"form": "flock", "hold": 1.3}, {"form": "text", "text": "word", "hold": 1.7}, {"form": "flock", "hold": 0.6}, {"form": "image", "image": "icon", "hold": 1.7}], "d_transition": 1.3, "n_birds": 1700, "seed": 7, "spread": 0.45, "bird_size": 0.0105, "display_weight": 900, "shape_box": [0.62, 0.62], "dot_colors": ["#5a3a22", "#7a4e2c", "#3e2716"], "petal_colors": ["#f2b318", "#f7c736", "#e8951a"], "caption_color": "#fff3e6"}/*END*/;</script>
+<script src="player.js"></script>
+<script>
+(async function () {
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  let C;
+
+  async function loadImg(src) { return new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = (window.EMBED && window.EMBED[src]) || src; }); }
+
+  // amostra N pontos (coords normalizadas em px do palco) de uma máscara desenhada num canvas
+  function sampleMask(drawFn, N, W, H, rnd) {
+    const S = 420, k = S / Math.max(W, H), mw = Math.round(W * k), mh = Math.round(H * k);
+    const oc = document.createElement('canvas'); oc.width = mw; oc.height = mh; const o = oc.getContext('2d');
+    drawFn(o, mw, mh);
+    const d = o.getImageData(0, 0, mw, mh).data, pts = [];
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const i = (y * mw + x) * 4;
+      const a = d[i + 3], lum = (d[i] + d[i + 1] + d[i + 2]) / 765; if (a > 128 && lum < 0.55) pts.push([x, y]); }
+    if (!pts.length) pts.push([mw / 2, mh / 2]);
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    const out = [];
+    for (let n = 0; n < N; n++) { const p = pts[n % pts.length];
+      out.push([(p[0] + rnd() - 0.5) / k, (p[1] + rnd() - 0.5) / k]); }
+    return out;
+  }
+
+  // núcleo (palette/fonts/texts/images) -> nomes internos; aceita também as chaves antigas
+  function norm(C) {
+    const P = C.palette || {}, Fn = C.fonts || {}, X = C.texts || {}, I = C.images || {};
+    C.sky = C.sky || [P.bg, P.muted || P.bg, P.accent || P.muted || P.bg];
+    C.bird_color = C.bird_color || P.ink;
+    C.petal_colors = C.petal_colors || [P.accent2, P.accent2, P.accent2];
+    C.dot_colors = C.dot_colors || [P.ink, P.ink, P.ink];
+    C.birds = C.n_birds != null ? C.n_birds : C.birds;
+    C.transition = C.d_transition != null ? C.d_transition : C.transition;
+    C.text_font = C.text_font || `${C.display_weight || 900} 100px ${Fn.display || 'Archivo'}`;
+    C.caption_font = Fn.body || 'Instrument Serif';
+    C.caption = X.caption != null ? X.caption : (C.caption || '');
+    C.caption_color = C.caption_color || P.ink;
+    C.phases = C.phases.map(ph => Object.assign({}, ph,
+      ph.text != null ? { value: X[ph.text] != null ? X[ph.text] : ph.text } : {},
+      ph.image != null ? { src: I[ph.image] != null ? I[ph.image] : ph.image } : {}));
+    return C;
+  }
+  async function build(cfg) {
+    C = norm(Object.assign({}, window.DEF, cfg || {}));
+    const AS = { '16:9': [1920, 1080], '9:16': [1080, 1920] }[C.aspect];
+    const W = window.PLAYER_ACTIVE && AS ? AS[0] : innerWidth, H = window.PLAYER_ACTIVE && AS ? AS[1] : innerHeight;
+    cv.width = W; cv.height = H; const stg = document.getElementById('stage'); stg.style.width = W + 'px'; stg.style.height = H + 'px';
+    const VM = Math.min(W, H), N = C.birds | 0, rnd = mulberry(C.seed | 0);
+    await document.fonts.load(C.text_font.replace(/\d+px/, '100px'));
+    await document.fonts.load(`italic 60px "${C.caption_font}"`);
+    await document.fonts.ready;
+
+    // parâmetros por pássaro
+    const B = [];
+    for (let i = 0; i < N; i++) B.push({ d: rnd(), bulge: (rnd() - 0.5) * 2, ph: rnd() * 6.283, fl: 9 + rnd() * 6,
+      u: rnd() * 2 - 1, v: rnd() * 2 - 1, w: rnd(), j: rnd() * 6.283, s: 0.75 + rnd() * 0.5, c: rnd() });
+
+    // ---- formas estáticas pré-calculadas (posições alvo) ----
+    const cx = W / 2, cy = H / 2;
+    const golden = Math.PI * (3 - Math.sqrt(5));
+    const sphereR = 0.30 * VM;
+    const sphereP = B.map((b, i) => { const y = 1 - 2 * (i + 0.5) / N, r = Math.sqrt(1 - y * y), a = i * golden; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
+    // girassol: 55% sementes (filotaxia), 45% pétalas (2 coroas)
+    const nSeed = Math.round(N * 0.45), R0 = 0.15 * VM, petals = 17, Lp = 0.17 * VM;
+    const sunP = B.map((b, i) => {
+      if (i < nSeed) { const r = R0 * Math.sqrt((i + 0.5) / nSeed), a = i * golden * 1; return { x: Math.cos(a) * r, y: Math.sin(a) * r, seed: 1 }; }
+      const k = i - nSeed, p = k % petals, ring = 0, sAlong = b.w, wAcross = b.v;
+      const ang = (p + ring * 0.5) / petals * 6.283, len = Lp * (ring ? 0.82 : 1), rr = R0 * 0.96 + sAlong * len;
+      const wid = 0.042 * VM * Math.pow(Math.sin(Math.PI * Math.pow(sAlong, 0.7)), 0.8) * wAcross * (ring ? 0.85 : 1);
+      return { x: Math.cos(ang) * rr - Math.sin(ang) * wid, y: Math.sin(ang) * rr + Math.cos(ang) * wid, seed: 0, ring };
+    });
+    // formas do cfg (texto/imagem) -> pontos, atribuídos por ordem espacial
+    const shapes = [];
+    for (const ph of C.phases) {
+      if (ph.form === 'text' || ph.form === 'image') {
+        const im = ph.form === 'image' ? await loadImg(ph.src) : null;
+        const bw = C.shape_box[0] * W, bh = C.shape_box[1] * H;
+        let pts = sampleMask((o, mw, mh) => {
+          const k = mw / W; o.save(); o.scale(k, k);
+          if (im) { const s = Math.min(bw / im.width, bh / im.height); o.drawImage(im, cx - im.width * s / 2, cy - im.height * s / 2, im.width * s, im.height * s); }
+          else { o.fillStyle = '#000'; o.textAlign = 'center'; o.textBaseline = 'middle';
+            const lines = String(ph.value).split('\n'); let fs = 100; o.font = C.text_font.replace(/\d+px/, fs + 'px');
+            const mwid = Math.max(...lines.map(l => o.measureText(l).width));
+            fs = Math.min(bw / mwid * 100, bh / (lines.length * 0.95)); o.font = C.text_font.replace(/\d+px/, fs + 'px');
+            lines.forEach((l, li) => o.fillText(l, cx, cy + (li - (lines.length - 1) / 2) * fs * 0.95)); }
+          o.restore();
+        }, N, W, H, rnd);
+        shapes.push(pts);
+      } else shapes.push(null);
+    }
+    // ordem: pássaros ordenados por u (posição na revoada), alvos ordenados por x → fluxo coerente
+    const order = B.map((b, i) => i).sort((a, b) => B[a].u - B[b].u);
+    shapes.forEach((pts, si) => { if (!pts) return; const so = pts.slice().sort((a, b) => (a[0] + 0.25 * a[1]) - (b[0] + 0.25 * b[1]));
+      const out = new Array(N); order.forEach((bi, k) => out[bi] = so[k]); shapes[si] = out; });
+
+    // ---- linha do tempo ----
+    const T = C.transition, starts = []; let acc = 0;
+    C.phases.forEach((ph, k) => { starts.push(acc); acc += ph.hold + (k < C.phases.length - 1 ? T : 0); });
+    window.DURATION = C.duration != null ? Math.max(acc, C.duration) : acc + (C.tail || 0);   // duration manda; sobra = cauda
+
+    // posição de cada forma em t → [x, y, estilo(0 ponto / 1 pássaro), cor, tamanho]
+    function flock(b, t) {
+      const L = 0.36 * W, Hh = 0.11 * H, u = b.u;
+      const ccx = cx + Math.sin(t * 0.35) * 0.06 * W, ccy = cy - 0.06 * H + Math.cos(t * 0.27) * 0.04 * H;
+      const thick = Hh * Math.pow(Math.max(0, 1 - u * u), 0.7) * (1 + 0.35 * Math.sin(u * 2.3 + t * 0.9));
+      let x = u * L, y = b.v * thick + Math.sin(u * 3.1 + t * 1.25) * 0.07 * H + u * 0.08 * H;
+      x += Math.sin(t * 1.7 + b.j) * 0.006 * W; y += Math.cos(t * 1.9 + b.j * 1.3) * 0.006 * H;
+      const rot = Math.sin(t * 0.4) * 0.12, cr = Math.cos(rot), sr = Math.sin(rot);
+      return [ccx + x * cr - y * sr, ccy + x * sr + y * cr];
+    }
+    function formPos(k, i, t) {
+      const ph = C.phases[k], b = B[i];
+      if (ph.form === 'sphere') { const p = sphereP[i], a = t * 0.6, x = p[0] * Math.cos(a) + p[2] * Math.sin(a), z = -p[0] * Math.sin(a) + p[2] * Math.cos(a);
+        const s = 1 + 0.03 * Math.sin(t * 2); return { x: cx + x * sphereR * s, y: cy + p[1] * sphereR * s, st: 0, col: 0, sz: 0.55 + 0.45 * (z + 1) / 2, z }; }
+      if (ph.form === 'sunflower') { const p = sunP[i], a = t * 0.08, br = 1 + 0.015 * Math.sin(t * 2.2 + (p.seed ? 0 : 1));
+        const x = (p.x * Math.cos(a) - p.y * Math.sin(a)) * br, y = (p.x * Math.sin(a) + p.y * Math.cos(a)) * br;
+        return { x: cx + x, y: cy + y, st: 0, col: p.seed ? 0 : 1, sz: p.seed ? 0.8 : 1.15, z: p.seed ? 1 : (p.ring ? -1 : 0) }; }
+      if (ph.form === 'flock') { const [x, y] = flock(b, t); return { x, y, st: 1, col: 2, sz: 1, z: 0 }; }
+      const p = shapes[k][i];
+      return { x: p[0] + Math.sin(t * 1.6 + b.j) * 0.0025 * VM, y: p[1] + Math.cos(t * 1.4 + b.j) * 0.0025 * VM, st: 1, col: 2, sz: 0.8, z: 0 };
+    }
+    const sky = C.sky, birdRGB = hex(C.bird_color), dotRGB = C.dot_colors.map(hex), petRGB = C.petal_colors.map(hex);
+    const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+    function colOf(f, b) { return f.col === 0 ? dotRGB[Math.floor(b.c * dotRGB.length)] : f.col === 1 ? petRGB[Math.floor(b.c * petRGB.length)] : birdRGB; }
+
+    const idx = B.map((b, i) => i);
+    window.seek = function (t) {
+      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, sky[0]); gr.addColorStop(0.55, sky[1]); gr.addColorStop(1, sky[2]);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      // fase atual
+      let k = 0; while (k < C.phases.length - 1 && t >= starts[k + 1]) k++;
+      const hold = C.phases[k].hold, tr0 = starts[k] + hold, inTr = k < C.phases.length - 1 && t >= tr0;
+      const U = inTr ? (t - tr0) / T : 0, sp = C.spread;
+      const F = new Array(B.length);
+      for (const i of idx) {
+        const b = B[i]; const A = formPos(k, i, t);
+        if (!inTr) { F[i] = A; continue; }
+        const Bp = formPos(k + 1, i, t), u = ease(clamp((U - b.d * sp) / (1 - sp)));
+        const dx = Bp.x - A.x, dy = Bp.y - A.y, dist = Math.hypot(dx, dy) + 1e-6, bl = Math.sin(Math.PI * u) * b.bulge * Math.min(0.35 * dist, 0.12 * VM);
+        // estilo vira pássaro já na decolagem e só pousa como ponto no fim
+        const st = A.st === Bp.st ? A.st : (Bp.st ? clamp(u * 4) : clamp(1 - (1 - u) * 4));
+        F[i] = { x: A.x + dx * u - dy / dist * bl, y: A.y + dy * u + dx / dist * bl, st, sz: A.sz + (Bp.sz - A.sz) * u, z: A.z + (Bp.z - A.z) * u,
+          rgb: mix(colOf(A, b), colOf(Bp, b), u) };
+      }
+      // desenha (pontos de trás primeiro na esfera)
+      const ord = idx.slice().sort((a, b) => F[a].z - F[b].z);
+      const bs = C.bird_size * VM;
+      for (const i of ord) {
+        const f = F[i], b = B[i], rgb = f.rgb || colOf(f, b), s = bs * f.sz * b.s;
+        g.fillStyle = g.strokeStyle = `rgb(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0})`;
+        if (f.st < 0.5) { const r = s * 0.42 * (1 - f.st * 0.6); g.beginPath(); g.arc(f.x, f.y, r, 0, 6.2832); g.fill(); }
+        else {
+          // pássaro: V com batida de asa; direção pelo deslocamento em t+dt (aproximada pela velocidade da forma)
+          const flap = Math.sin(t * b.fl + b.ph), wy = s * (0.15 + 0.35 * flap), ww = s * 0.75;
+          const ang = Math.sin(b.j + t * 0.7) * 0.35 - 0.15;
+          const ca = Math.cos(ang), sa = Math.sin(ang), P = (x, y) => [f.x + x * ca - y * sa, f.y + x * sa + y * ca];
+          const p1 = P(-ww, -wy), p2 = P(0, s * 0.12), p3 = P(ww, -wy), q = P(0, -s * 0.05);
+          g.lineWidth = Math.max(1, s * 0.22); g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath(); g.moveTo(p1[0], p1[1]); g.quadraticCurveTo(q[0] - ww * 0.4 * ca, q[1], p2[0], p2[1]);
+          g.quadraticCurveTo(q[0] + ww * 0.4 * ca, q[1], p3[0], p3[1]); g.stroke();
+          g.beginPath(); g.arc(p2[0], p2[1], s * 0.16, 0, 6.2832); g.fill();
+        }
+      }
+      if (C.caption) { g.font = `italic ${Math.round(0.055 * VM)}px "${C.caption_font}"`; g.textAlign = 'center'; g.fillStyle = C.caption_color;
+        g.globalAlpha = clamp((t - 0.3) / 0.5); g.fillText(C.caption, cx, H - 0.09 * H); g.globalAlpha = 1; }
+    };
+    window.seek(0);
+  }
+  await build(window.CFG || {});
+  window.READY = true;
+  window.startPlayer(() => C, build);
+})();
+</script>
+</body></html>

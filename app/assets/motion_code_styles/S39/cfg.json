@@ -1,0 +1,20 @@
+{
+  "duration": 7.6,
+  "bg": "#161b22",
+  "bbg": "#181d25",
+  "paper": "#edf1f4",
+  "accent": "#e8a33d",
+  "kicker": "UI REAL · SEM IMITAÇÃO",
+  "title": "Os repositórios da onda",
+  "next": {
+    "kicker": "DENTRO DO REPOSITÓRIO",
+    "title": "hyperframes",
+    "tagline": "“Write HTML. Render video. Built for agents.”",
+    "translation": {
+      "label": "TRADUÇÃO",
+      "text": "“Escreva HTML. Renderize vídeo. Feito para agentes.”"
+    },
+    "stats": "53,7 mil estrelas · 4,9 mil forks · 395 blocos",
+    "source": "GitHub · heygen-com/hyperframes · capturado em 28/09/2026"
+  }
+}

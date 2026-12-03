@@ -51,3 +51,40 @@ def stroke_overlay_example() -> str:
     if hashlib.sha256(data).hexdigest() != "3e6821c2ab43b91c44e3d1829a794829e265eca7a7cbbafb29e87edf6d659a46":
         raise AuthError("MOTION_STYLE_BYTES_CHANGED", 409)
     return data.decode()
+
+
+def full_style_sources(selected: set[str] | None) -> dict[str, Any]:
+    """Planning sees compact choices. Construction sees only styles bound to scenes."""
+    catalog = json.loads((ROOT / "full-catalog.json").read_text())
+    choices = []
+    for style in catalog["styles"]:
+        if selected is not None and style["id"] not in selected:
+            continue
+        item = {key: style[key] for key in ("id", "slug", "what", "script_beats", "uses_real_evidence", "alpha_ok")}
+        if selected is not None:
+            item["cfg_keys"] = style["cfg_keys"]
+            for name, expected in style["files"].items():
+                data = (ROOT / style["id"] / name).read_bytes()
+                if hashlib.sha256(data).hexdigest() != expected:
+                    raise AuthError("MOTION_STYLE_BYTES_CHANGED", 409)
+                item[name] = data.decode()
+        choices.append(item)
+    if selected is not None and len(selected) != len(choices):
+        raise AuthError("MOTION_STYLE_NOT_IN_CATALOG", 409)
+    result = {
+        "version": catalog["version"],
+        "styles": choices,
+        "rules": "Escolha code_style_id pela função narrativa de cada cena. Use null se o material já "
+        "conduz a cena. Adapte ao kit e ao relógio absoluto. Preserve o material e a leitura.",
+    }
+    if selected is not None and any("scene.html" in item for item in choices):
+        if any("../_kit/kit.js" in item["scene.html"] for item in choices):
+            kit = (ROOT / "kit.js").read_bytes()
+            if hashlib.sha256(kit).hexdigest() != catalog["kit_sha256"]:
+                raise AuthError("MOTION_STYLE_BYTES_CHANGED", 409)
+            result["shared_kit"] = kit.decode()
+        library = (ROOT / "lib.js").read_bytes()
+        if hashlib.sha256(library).hexdigest() != json.loads((ROOT / "catalog.json").read_text())["library_sha256"]:
+            raise AuthError("MOTION_STYLE_BYTES_CHANGED", 409)
+        result["shared_library"] = library.decode()
+    return result

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S26 · step-rail-recipe — explicativo-diagrama (FACTS S26, lote C).
+  Explicador de processo com TRILHO persistente: 4 nós numerados marcam onde estamos.
+  Conector se traça antes do nó ativar, o anel do nó desenha, e o cartão da etapa entra por
+  deslize curto + blur-in (~0,26 s) com título curto e UM elemento vivo (terminal com comando
+  e progresso; ligação ponto-a-ponto com check; contador tabular-nums com ticks; status com
+  pulso único). Hold de leitura por etapa; UMA leitura por vez. Fecho: um sinal percorre o
+  trilho e cada nó vira check — processo concluído. Elementos vivos em canvas (repaint total
+  por quadro). Sem will-change; opacidades quantizadas; posições inteiras.
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #kicker { position: absolute; left: 120px; top: 88px; font: 560 30px/1 "JetBrains Mono", monospace; letter-spacing: .24em; }
+  #title { position: absolute; left: 118px; top: 138px; font: 740 56px/1.1 "Inter", sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+  #tag { position: absolute; right: 120px; top: 90px; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .14em; }
+  #cardzone { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  .card { position: absolute; left: 460px; top: 286px; width: 1000px; height: 452px; border-radius: 20px; }
+  .steptag { position: absolute; left: 64px; top: 50px; font: 560 30px/1 "JetBrains Mono", monospace; letter-spacing: .2em; }
+  .ctitle { position: absolute; left: 62px; top: 98px; font: 700 76px/1 "Inter", sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+  .cdesc { position: absolute; left: 64px; top: 196px; font: 440 42px/1.25 "Inter", sans-serif; width: 872px; white-space: nowrap; }
+  .live { position: absolute; left: 64px; top: 272px; }
+  #rail { position: absolute; left: 0; top: 0; }
+  .nodename { position: absolute; font: 560 34px/1 "Inter", sans-serif; text-align: center; width: 300px; white-space: nowrap; }
+</style></head>
+<body>
+<div id="kicker"></div><div id="title"></div><div id="tag"></div>
+<div id="cardzone"></div>
+<canvas id="rail" width="1920" height="1080"></canvas>
+<div id="labels"></div>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.018*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 9.0,
+    paper: "#f4efe5", ink: "#27231d", accent: "#c05a2e",   // card (opcional no CFG): derivado do papel se ausente
+    kicker: "GUIA RÁPIDO — SUA MARCA",
+    title: "Rodar um agente local em 4 passos",
+    tag: "EXEMPLO ILUSTRATIVO",
+    steps: [
+      { name: "Instalar", desc: "", live: "terminal", cmd: "$ agente --local", done_label: "pronto" },
+      { name: "Conectar", desc: "", live: "link", from: "agente", to: "ferramentas" },
+      { name: "Limites",  desc: "", live: "count", count_to: 50, count_suffix: "ações/dia" },
+      { name: "Rodar",    desc: "", live: "status", status_label: "agente ativo" }
+    ],
+    t0: 0.40, step_dur: 2.10, t_close: 7.72,
+    rail_y: 880, rail_x0: 330, rail_x1: 1590
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const U = window.CFG || {};
+  const { clamp, inv, sp, P, easeInOut, easeOut } = window.CM;
+  // ---- cores: TODA cor secundária derivada de paper/ink/accent pelo _kit (contraste WCAG medido
+  // nos textos; o cartão também é derivado do papel se o CFG não trouxer um)
+  const KIT = window.KIT;
+  const TH = KIT.theme({ paper: C.paper, ink: C.ink, accent: C.accent });
+  const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); };
+  const mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+  const css = (c, al) => al === undefined ? "rgb(" + c.join(",") + ")" : "rgba(" + c.join(",") + "," + al + ")";
+  const PAPER = rgb(C.paper), INK = rgb(C.ink);
+  const DARK = (0.2126 * PAPER[0] + 0.7152 * PAPER[1] + 0.0722 * PAPER[2]) / 255 < 0.5;
+  const cardHex = U.card ? U.card : KIT.rgb2hex(DARK ? mix(PAPER, INK, 0.07) : mix(PAPER, [255, 253, 248], 0.55));
+  const CARD = cardHex;
+  const inkOnCard = KIT.ensureContrast(C.ink, cardHex, 4.5);      // texto principal sobre o cartão
+  const accOnCard = KIT.ensureContrast(C.accent, cardHex, 4.5);   // acento usado como texto no cartão
+  const numOnInk = KIT.ensureContrast(cardHex, C.ink, 4.5);       // numeral/check sobre nó de tinta
+  const SHADE = DARK ? mix(PAPER, [0, 0, 0], 0.8) : INK;
+  const K = { soft: KIT.ensureContrast(U.ink_soft || TH.soft, cardHex, 4.5), line: css(INK, 0.22),
+              tag: TH.soft, todo: TH.soft, num: TH.soft, track: css(INK, 0.14), term: css(INK, 0.06),
+              shadow: "0 3px 6px " + css(SHADE, DARK ? 0.2 : 0.05) + ", 0 24px 54px " + css(SHADE, DARK ? 0.4 : 0.10) };
+  document.body.style.background = C.paper;
+  const $ = id => document.getElementById(id);
+  $("kicker").textContent = C.kicker; $("kicker").style.color = K.soft;
+  $("title").textContent = C.title; $("title").style.color = TH.label;
+  $("tag").textContent = C.tag; $("tag").style.color = K.tag;
+  const q64 = v => (Math.round(clamp(v) * 64) / 64);
+
+  const N = C.steps.length;
+  const nodeX = i => Math.round(C.rail_x0 + (C.rail_x1 - C.rail_x0) * i / (N - 1));
+  const T = i => C.t0 + i * C.step_dur;
+  const pad2 = n => String(n).padStart(2, "0");
+
+  // ---- trilho em canvas, redesenhado por inteiro a cada seek (sem invalidação parcial de SVG:
+  // o anel antialias não depende do que foi pintado antes — determinismo em qualquer ordem)
+  const rcv = $("rail"), rx = rcv.getContext("2d");
+  const labels = $("labels");
+  const names = C.steps.map((st, i) => {
+    const nm = document.createElement("div"); nm.className = "nodename"; nm.textContent = st.name;
+    nm.style.left = (nodeX(i) - 150) + "px"; nm.style.top = (C.rail_y + 58) + "px"; labels.appendChild(nm); return nm;
+  });
+
+  // ---- cartões
+  const cards = C.steps.map((st, i) => {
+    const c = document.createElement("div"); c.className = "card";
+    Object.assign(c.style, { background: CARD, border: "2px solid " + K.line, boxShadow: K.shadow });
+    c.innerHTML = '<div class="steptag" style="color:' + accOnCard + '"></div><div class="ctitle" style="color:' + inkOnCard + '"></div>' +
+      '<div class="cdesc" style="color:' + K.soft + '"></div><canvas class="live" width="872" height="150"></canvas>';
+    c.querySelector(".steptag").textContent = st.tag || ("PASSO " + pad2(i + 1) + "/" + pad2(N));
+    c.querySelector(".ctitle").textContent = st.name;
+    c.querySelector(".cdesc").textContent = st.desc || "";
+    $("cardzone").appendChild(c);
+    return { el: c, cx: c.querySelector(".live").getContext("2d"), st };
+  });
+  function fit() {                                   // textos longos do CFG: reduz o corpo (mín. 40 px na descrição)
+    cards.forEach(({ el, st }) => {
+      const t = el.querySelector(".ctitle"), d = el.querySelector(".cdesc");
+      if (!st.desc) {                                // sem descrição: elemento vivo sobe, cartão encolhe e centra
+        d.style.display = "none"; el.querySelector(".live").style.top = "196px";
+        el.style.height = "372px"; el.style.top = "326px";
+        let f = 76; while (t.scrollWidth > 872 && f > 52) { f -= 2; t.style.fontSize = f + "px"; }
+        return;
+      }
+      let f = 76; while (t.scrollWidth > 872 && f > 52) { f -= 2; t.style.fontSize = f + "px"; }
+      let g = 42; while (d.scrollWidth > 872 && g > 40) { g -= 1; d.style.fontSize = g + "px"; }
+      if (d.scrollWidth > 872) {                     // não coube numa linha: quebra (até 3 linhas) e o elemento vivo desce
+        d.style.whiteSpace = "normal"; d.style.lineHeight = "1.12"; d.style.top = "184px";
+        d.style.display = "-webkit-box"; d.style.webkitBoxOrient = "vertical"; d.style.webkitLineClamp = "3";
+        d.style.overflow = "hidden";
+        const liveTop = Math.max(272, d.offsetTop + d.offsetHeight + 16);
+        el.querySelector(".live").style.top = liveTop + "px";
+        el.style.height = Math.max(452, liveTop + 150 + 22) + "px";   // cartão cresce; o trilho segue livre
+      }
+    });
+    names.forEach(nm => {                            // nomes dos nós: 34 -> 28 px; se não couber, 2 linhas (≥ 28 px)
+      let f = 34; while (nm.scrollWidth > 300 && f > 28) { f -= 1; nm.style.fontSize = f + "px"; }
+      if (nm.scrollWidth > 300) { nm.style.whiteSpace = "normal"; nm.style.lineHeight = "1.1"; nm.style.textWrap = "balance"; }
+    });
+    const ti = $("title"), tmax = 1920 - 118 - 120;
+    let f = 56; ti.style.fontSize = f + "px";
+    while (ti.scrollWidth > tmax && f > 40) { f -= 1; ti.style.fontSize = f + "px"; }
+    if (ti.scrollWidth > tmax) { ti.style.whiteSpace = "normal"; ti.style.width = tmax + "px"; ti.style.textWrap = "balance"; }
+    // kicker: nunca invade o rótulo "EXEMPLO ILUSTRATIVO" (espaçamento .24 -> .08em, depois corpo até 28 px)
+    const kk = $("kicker"), kmax = 1920 - 120 - $("tag").offsetWidth - 60 - 120;
+    let ls = 0.24, kf = 30; const kap = () => { kk.style.letterSpacing = ls.toFixed(2) + "em"; kk.style.fontSize = kf + "px"; };
+    kk.style.whiteSpace = "nowrap"; kap();
+    while (kk.scrollWidth > kmax && ls > 0.08) { ls -= 0.02; kap(); }
+    while (kk.scrollWidth > kmax && kf > 28) { kf -= 1; kap(); }
+  }
+
+  function rr(cx, x, y, w, h, r) {
+    cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r);
+    cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); cx.fill();
+  }
+  // ---- layout do elemento vivo, MEDIDO uma vez (measureText) — nada de posição fixa que colide
+  const LAY = [];
+  function fitFont(cx, text, weight, fam, size, min, maxw) {
+    let f = size; cx.font = weight + " " + f + 'px "' + fam + '"';
+    while (cx.measureText(text).width > maxw && f > min) { f -= 1; cx.font = weight + " " + f + 'px "' + fam + '"'; }
+    return f;
+  }
+  function splitBalanced(cx, text, maxw) {           // 2 linhas equilibradas por espaço
+    const w = text.split(" "); let best = null;
+    for (let k = 1; k < w.length; k++) {
+      const a = w.slice(0, k).join(" "), b = w.slice(k).join(" ");
+      const m = Math.max(cx.measureText(a).width, cx.measureText(b).width);
+      if (!best || m < best.m) best = { m, lines: [a, b] };
+    }
+    return best ? best.lines : [text];
+  }
+  function layoutLive() {
+    cards.forEach(({ el, cx, st }, i) => {
+      const Lr = {};
+      if (st.live === "terminal" || st.live === "bar") {
+        if (st.cmd) {                                  // comando: 40 px -> 28 px; se ainda não couber, 2 linhas
+          Lr.cmdF = fitFont(cx, st.cmd, 560, "JetBrains Mono", 40, 28, 816);
+          Lr.cmd = cx.measureText(st.cmd).width > 816 ? splitBalanced(cx, st.cmd, 816) : [st.cmd];
+        }
+        const done = st.done_label || "pronto";        // estado: check + rótulo; a barra cede o espaço que ele pede
+        const room = 872 - 28 - 24 - 240 - 40 - 12;    // espaço do rótulo com a barra no mínimo (240 px)
+        Lr.stF = fitFont(cx, done, 560, "JetBrains Mono", 36, 28, room);
+        cx.font = "560 " + Lr.stF + 'px "JetBrains Mono"';
+        Lr.st = cx.measureText(done).width > room ? splitBalanced(cx, done, room) : [done];
+        const stW = Math.max(40 + Math.max(...Lr.st.map(x => cx.measureText(x).width)), cx.measureText("100%").width);
+        Lr.barW = Math.max(240, 872 - 28 - 24 - stW - 12); Lr.stX = 28 + Lr.barW + 24;
+        // vertical MEDIDO: 1 linha de comando + 1 de estado mantém a geometria original; com 2 linhas
+        // em qualquer um dos dois, a linha barra/estado desce abaixo do comando e o terminal cresce
+        const cl = st.cmd ? Lr.cmd.length : 0, sl = Lr.st.length;
+        if (cl <= 1 && sl === 1) { Lr.cmdY = [44]; Lr.rowY = 103; Lr.stY = [104]; Lr.rectH = 136; Lr.h = 150; Lr.clipH = 80; }
+        else {
+          const cmdBot = cl === 2 ? 62 + Math.round(Lr.cmdF * 0.58) : (cl === 1 ? 44 + Math.round(Lr.cmdF * 0.58) : 0);
+          const sp2 = Math.round(Lr.stF * 1.15);        // passo entre as linhas do estado
+          Lr.cmdY = cl === 2 ? [28, 62] : [44];
+          Lr.clipH = Math.max(80, cmdBot + 4);
+          Lr.rowY = Math.max(103, cmdBot + 18 + Math.round(sl * sp2 / 2));
+          Lr.stY = sl === 1 ? [Lr.rowY + 1] : [Lr.rowY + 1 - Math.round(sp2 / 2), Lr.rowY + 1 + Math.round(sp2 / 2)];
+          const bottom = Math.max(140, Lr.rowY + Math.max(9, Math.round(sl * sp2 / 2)) + 18);
+          Lr.rectH = bottom - 4; Lr.h = Math.max(150, bottom + 10);
+        }
+      } else if (st.live === "link") {                 // rótulos das pontas: nunca se cruzam
+        const a = st.from || "agente", b = st.to || "ferramentas";
+        let f = 32; cx.font = "560 " + f + 'px "JetBrains Mono"';
+        const wd = x => cx.measureText(x).width;
+        while (wd(a) + wd(b) + 40 > 672 && f > 28) { f -= 1; cx.font = "560 " + f + 'px "JetBrains Mono"'; }
+        Lr.lf = f; Lr.bX = 672; Lr.la = [a]; Lr.lb = [b];
+        if (wd(a) + wd(b) + 40 > 672) {                // 2 linhas por rótulo, cada um na sua metade
+          let half = (672 - 40) / 2;
+          Lr.la = wd(a) > half ? splitBalanced(cx, a, half) : [a]; Lr.lb = wd(b) > half ? splitBalanced(cx, b, half) : [b];
+          const mw = arr => Math.max(...arr.map(wd));
+          if (mw(Lr.la) + mw(Lr.lb) + 40 > 672) {      // ainda largo: o da direita pode ir até a borda (872)
+            half = (872 - 40) / 2;
+            Lr.la = wd(a) > half ? splitBalanced(cx, a, half) : [a]; Lr.lb = wd(b) > half ? splitBalanced(cx, b, half) : [b];
+            Lr.bX = Math.min(872, Math.max(672, mw(Lr.la) + 40 + mw(Lr.lb)));
+          }
+        }
+      } else if (st.live === "count") {                // número (largura do maior valor) -> sufixo -> ticks
+        const n = String(st.count_to || 50);
+        cx.font = '700 84px "JetBrains Mono"'; Lr.numW = cx.measureText(n).width;
+        Lr.sufX = Math.round(Lr.numW + 22);
+        Lr.sufF = fitFont(cx, st.count_suffix || "", 460, "Inter", 40, 28, 872 - Lr.sufX - 30 - 200);
+        cx.font = "460 " + Lr.sufF + 'px "Inter"';
+        Lr.tickX = Math.max(470, Math.round(Lr.sufX + cx.measureText(st.count_suffix || "").width + 30));
+        Lr.pitch = Math.min(40, (872 - Lr.tickX) / 10);
+      } else if (st.live === "status") {               // rótulo: 50 -> 40 px; se não couber, 2 linhas
+        const lab = st.status_label || "ativo";
+        Lr.f = fitFont(cx, lab, 600, "Inter", 50, 40, 872 - 86);
+        Lr.lines = cx.measureText(lab).width > 872 - 86 ? splitBalanced(cx, lab, 872 - 86) : [lab];
+      }
+      if (Lr.h > 150) {                                // terminal mais alto: o canvas e o cartão crescem para baixo
+        const cv = el.querySelector(".live"), h0 = parseFloat(getComputedStyle(el).height);
+        cv.height = Lr.h; el.style.height = Math.round(h0 + Lr.h - 150) + "px";
+      }
+      LAY[i] = Lr;
+    });
+  }
+
+  function rr(cx, x, y, w, h, r) {
+    cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r);
+    cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); cx.fill();
+  }
+  // elemento vivo de cada etapa, desenhado por inteiro a cada seek
+  function drawLive(i, u, cx) {
+    cx.clearRect(0, 0, cx.canvas.width, cx.canvas.height);
+    const st = C.steps[i], Lr = LAY[i];
+    cx.textBaseline = "middle"; cx.textAlign = "left";
+    if (st.live === "terminal" || st.live === "bar") {   // "bar" (formato antigo) = terminal sem comando
+      // linha de comando (máscara na direção da escrita) + barra de progresso + estado
+      cx.fillStyle = K.term; rr(cx, 0, 4, 872, Lr.rectH, 14);
+      const uc = easeInOut(clamp(u / 0.28));
+      if (st.cmd) {
+        cx.save(); cx.beginPath(); cx.rect(0, 0, 28 + 816 * uc, Lr.clipH); cx.clip();
+        cx.font = "560 " + Lr.cmdF + 'px "JetBrains Mono"'; cx.fillStyle = inkOnCard;
+        Lr.cmd.forEach((s, k) => cx.fillText(s, 28, Lr.cmdY[k]));
+        cx.restore();
+      }
+      const p = easeInOut(clamp((u - 0.30) / 0.55)), by = Lr.rowY - 9, cy = Lr.rowY + 1;
+      cx.fillStyle = K.track; rr(cx, 28, by, Lr.barW, 18, 9);
+      if (p > 0.003) { cx.fillStyle = C.accent; rr(cx, 28, by, Math.max(18, Lr.barW * p), 18, 9); }
+      cx.font = "560 " + Lr.stF + 'px "JetBrains Mono"'; cx.fillStyle = inkOnCard;
+      if (p >= 1) {                                    // check desenhado (a mono não tem o glifo ✓)
+        const x = Lr.stX;
+        cx.strokeStyle = C.accent; cx.lineWidth = 6; cx.lineCap = "round"; cx.lineJoin = "round";
+        cx.beginPath(); cx.moveTo(x + 2, cy); cx.lineTo(x + 12, cy + 10); cx.lineTo(x + 30, cy - 12); cx.stroke();
+        Lr.st.forEach((s, k) => cx.fillText(s, x + 40, Lr.stY[k]));
+      } else cx.fillText(Math.round(p * 100) + "%", Lr.stX, cy);
+    } else if (st.live === "link") {
+      const p = easeInOut(clamp(u / 0.62)), q = clamp((u - 0.62) / 0.3) * 2;
+      cx.font = "560 " + Lr.lf + 'px "JetBrains Mono"'; cx.fillStyle = K.soft;
+      const ly = n => n === 1 ? [118] : [104, 134];
+      Lr.la.forEach((x, k) => cx.fillText(x, 0, ly(Lr.la.length)[k]));
+      cx.textAlign = "right"; Lr.lb.forEach((x, k) => cx.fillText(x, Lr.bX, ly(Lr.lb.length)[k])); cx.textAlign = "left";
+      cx.strokeStyle = inkOnCard; cx.lineWidth = 7; cx.lineCap = "round";
+      cx.beginPath(); cx.arc(30, 52, 22, 0, 6.2832); cx.stroke();
+      cx.beginPath(); cx.arc(640, 52, 22, 0, 6.2832); cx.stroke();
+      cx.strokeStyle = C.accent;
+      if (p > 0) { cx.beginPath(); cx.moveTo(58, 52); cx.lineTo(58 + (612 - 58) * p, 52); cx.stroke(); }
+      if (q > 0) {
+        const q1 = clamp(q), q2 = clamp(q - 1);
+        cx.lineWidth = 8; cx.beginPath(); cx.moveTo(710, 52); cx.lineTo(710 + 20 * q1, 52 + 20 * q1);
+        if (q2 > 0) cx.lineTo(730 + 36 * q2, 72 - 46 * q2);
+        cx.stroke();
+      }
+    } else if (st.live === "count") {
+      const p = easeOut(clamp(u / 0.8));
+      const to = st.count_to || 50, v = Math.round(to * p);
+      cx.font = '700 84px "JetBrains Mono"'; cx.fillStyle = inkOnCard; cx.textAlign = "right";
+      cx.fillText(String(v), Lr.numW, 64);                            // alinhado à direita: casas estáveis
+      cx.textAlign = "left"; cx.font = "460 " + Lr.sufF + 'px "Inter"'; cx.fillStyle = K.soft;
+      cx.fillText(st.count_suffix || "", Lr.sufX, 70);
+      const ticks = 10, done = Math.round(ticks * p);
+      cx.fillStyle = C.accent;
+      for (let k = 0; k < ticks; k++) { cx.globalAlpha = k < done ? 1 : 0.18; rr(cx, Lr.tickX + k * Lr.pitch, 44, Lr.pitch * 0.65, 38, 5); }
+      cx.globalAlpha = 1;
+    } else if (st.live === "status") {
+      const p = clamp(u * 1.6), ring = clamp(u / 0.9);
+      cx.fillStyle = C.accent; cx.beginPath(); cx.arc(34, 60, 18, 0, 6.2832); cx.fill();
+      if (ring > 0 && ring < 1) {
+        cx.strokeStyle = C.accent; cx.globalAlpha = q64(1 - ring); cx.lineWidth = 5;
+        cx.beginPath(); cx.arc(34, 60, 18 + 40 * easeOut(ring), 0, 6.2832); cx.stroke(); cx.globalAlpha = 1;
+      }
+      cx.font = "600 " + Lr.f + 'px "Inter"'; cx.fillStyle = inkOnCard;
+      if (p > 0.35) {
+        if (Lr.lines.length === 1) cx.fillText(Lr.lines[0], 86, 62);
+        else { cx.fillText(Lr.lines[0], 86, 38); cx.fillText(Lr.lines[1], 86, 86); }
+      }
+    }
+  }
+
+  // instante em que o sinal do fecho passa por cada nó (inversão do easeInOut, uma vez)
+  const tPass = [];
+  for (let i = 0; i < N; i++) {
+    const target = clamp((nodeX(i) - 12 - C.rail_x0) / (C.rail_x1 - C.rail_x0));
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (easeInOut(mid) < target) lo = mid; else hi = mid; }
+    tPass.push(C.t_close + 0.50 * hi);
+  }
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    const uClose = inv(C.t_close, C.t_close + 0.50, t);
+    const px = C.rail_x0 + (C.rail_x1 - C.rail_x0) * easeInOut(uClose);        // sinal do fecho
+    rx.clearRect(0, 0, 1920, 1080);
+    rx.lineCap = "round"; rx.lineJoin = "round";
+    rx.strokeStyle = K.line; rx.lineWidth = 6;
+    rx.beginPath(); rx.moveTo(C.rail_x0, C.rail_y); rx.lineTo(C.rail_x1, C.rail_y); rx.stroke();
+    const nodeState = [];
+    for (let i = 0; i < N; i++) {
+      const tin = T(i), tout = i < N - 1 ? T(i + 1) : 1e9;
+      if (i > 0) {                                     // conector se traça ANTES do nó ativar
+        const useg = easeInOut(inv(tin - 0.30, tin - 0.04, t));
+        if (useg > 0.002) {
+          rx.strokeStyle = C.accent; rx.lineWidth = 6;
+          rx.beginPath(); rx.moveTo(nodeX(i - 1) + 40, C.rail_y);
+          rx.lineTo(Math.round(nodeX(i - 1) + 40 + (nodeX(i) - nodeX(i - 1) - 80) * useg), C.rail_y); rx.stroke();
+        }
+      }
+      const uring = easeOut(inv(tin - 0.05, tin + 0.4, t));
+      const ck = clamp((t - tPass[i]) / 0.2);            // check desenha em 0,2 s depois que o sinal passa
+      const state = ck > 0 ? "done" : (t >= tout ? "done" : (t >= tin ? "active" : "todo"));
+      nodeState.push({ uring, ck, state });
+      names[i].style.color = state === "todo" ? K.todo : TH.label;
+      names[i].style.fontWeight = state === "active" ? 660 : 560;
+      // cartão: entra por deslize + blur-in; sai por blur rápido (o último fica)
+      const c = cards[i];
+      const visible = t >= tin - 0.02 && t <= tout + 0.02;
+      if (!visible) { c.el.style.display = "none"; continue; }
+      c.el.style.display = "block";
+      let uin = sp(t, tin, P.FAST); if (uin > 0.995) uin = 1;
+      const uout = i < N - 1 ? clamp(inv(tout - 0.14, tout - 0.02, t)) : 0;
+      const op = q64(clamp(uin * 1.3) * (1 - uout));
+      c.el.style.opacity = op >= 1 ? "" : op.toFixed(4);
+      const bl = (1 - uin) * 12 + uout * 10;
+      c.el.style.filter = bl < 0.15 ? "none" : "blur(" + (Math.round(bl * 4) / 4) + "px)";
+      const ty = Math.round((1 - uin) * 36 + uout * -14);
+      c.el.style.transform = ty === 0 ? "none" : "translateY(" + ty + "px)";
+      drawLive(i, clamp(inv(tin + 0.20, tin + 0.95, t)), c.cx);
+    }
+    // nós: fundo, anel (arco), número ou check parcial
+    for (let i = 0; i < N; i++) {
+      const x = nodeX(i), y = C.rail_y, { uring, ck, state } = nodeState[i];
+      rx.fillStyle = state === "todo" ? C.paper : (state === "active" ? C.accent : C.ink);
+      rx.strokeStyle = K.line; rx.lineWidth = 5;
+      rx.beginPath(); rx.arc(x, y, 34, 0, 6.283185307); rx.fill(); rx.stroke();
+      if (uring > 0.002) {
+        rx.strokeStyle = C.accent; rx.lineWidth = 6;
+        rx.beginPath(); rx.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + 6.283185307 * Math.min(1, uring)); rx.stroke();
+      }
+      if (ck > 0) {                                    // check desenhado por comprimento
+        const pts = [[x - 13, y + 1], [x - 4, y + 10], [x + 14, y - 10]];
+        const L1 = Math.hypot(9, 9), L2 = Math.hypot(18, 20), Lt = (L1 + L2) * easeOut(ck);
+        rx.strokeStyle = numOnInk; rx.lineWidth = 6;
+        rx.beginPath(); rx.moveTo(pts[0][0], pts[0][1]);
+        if (Lt <= L1) rx.lineTo(pts[0][0] + 9 * Lt / L1, pts[0][1] + 9 * Lt / L1);
+        else { rx.lineTo(pts[1][0], pts[1][1]); const k = (Lt - L1) / L2; rx.lineTo(pts[1][0] + 18 * k, pts[1][1] - 20 * k); }
+        rx.stroke();
+      } else {
+        rx.fillStyle = state === "todo" ? K.num : (state === "active" ? TH.onAccent : numOnInk);
+        rx.font = '600 30px "JetBrains Mono"'; rx.textAlign = "center"; rx.textBaseline = "alphabetic";
+        rx.fillText(String(i + 1), x, y + 11);
+      }
+    }
+    // sinal percorre o trilho no fecho (um só elemento em destaque)
+    if (uClose > 0 && uClose < 1) {
+      rx.fillStyle = C.accent; rx.beginPath(); rx.arc(Math.round(px), C.rail_y, 11, 0, 6.283185307); rx.fill();
+    }
+  };
+
+  Promise.all([
+    document.fonts.load('740 56px "Inter"'), document.fonts.load('700 76px "Inter"'), document.fonts.load('440 42px "Inter"'),
+    document.fonts.load('600 50px "Inter"'), document.fonts.load('460 40px "Inter"'), document.fonts.load('560 34px "Inter"'),
+    document.fonts.load('560 30px "JetBrains Mono"'), document.fonts.load('700 84px "JetBrains Mono"'),
+    document.fonts.load('560 40px "JetBrains Mono"'), document.fonts.load('560 36px "JetBrains Mono"'), document.fonts.load('560 32px "JetBrains Mono"')
+  ]).then(() => document.fonts.ready).then(() => { fit(); layoutLive(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

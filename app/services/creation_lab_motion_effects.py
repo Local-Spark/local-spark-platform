@@ -71,7 +71,7 @@ class LabMotionEffects(MotionEffects):
         self.ledger = LabMotionLedger(requests.settings, requests.database, run)
 
     async def model(self, row, token, provider, request):
-        from app.adapters.motion_ai import OpenAIMotionProvider
+        from app.adapters.motion_ai import MotionAIError, OpenAIMotionProvider
 
         if not isinstance(provider, OpenAIMotionProvider):
             return await super().model(row, token, provider, request)
@@ -95,6 +95,15 @@ class LabMotionEffects(MotionEffects):
         provider.delta_observer = observe
         try:
             return await super().model(row, token, provider, request)
+        except MotionAIError as exc:
+            if exc.code.startswith("MOTION_AI_STREAM_"):
+                await self.execution.evidence(
+                    row["actor_id"], self.bound_run(row), token,
+                    uuid5(request.operation_id, "stream-outcome"), request.kind,
+                    {"error_code": exc.code, "provider_request_id": exc.provider_request_id},
+                    effect=request.operation_id,
+                )
+            raise
         finally:
             provider.delta_observer = previous
 

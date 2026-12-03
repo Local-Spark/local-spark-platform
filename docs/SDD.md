@@ -1,5 +1,80 @@
 # SDD geral — Meu Braço Direito
 
+## 03/12/2026 — Fechamento revisado no Story
+
+Em vídeos com contrato v5, o planejamento verifica CTAs com posição vertical, corpo e duas linhas declarados. Se o bloco excede a área legível, o parecer de planejamento descreve a geometria para o replano. A recuperação de uma peça já capturada admite recomposição localizada quando há um parecer acionável para o texto. Ela mede a frase na fonte do kit, inclui o deslocamento vertical da entrada, conserva a hierarquia planejada e compara os hashes fora da cena. O crítico e a decisão humana continuam vinculados à nova captura.
+
+## 03/12/2026 — Segunda rodada do Story no Lab
+
+Uma revisão de implementação usa a operação correct, com o HTML e a animação da composição de origem, o parecer e o plano congelado. A restauração reconstrói as prévias canônicas dos materiais e confere o manifesto antes da chamada. O adaptador valida a identidade do plano e o escopo do reparo. Um resultado visual novo exige decisão vinculada ao novo manifesto.
+
+## 03/12/2026 — Continuidade da revisão visual
+
+O quadro auxiliar de borda é insumo exclusivo do crítico. O manifesto da decisão humana permanece vinculado à composição anteriormente apresentada. Uma mudança visual na cena final exige revisão e decisão sobre os quadros novos.
+
+A recaptura qualificada compara os hashes de cada PNG em duas execuções independentes. O pedido de revisão do storyboard passa essa evidência ao crítico, com a ordem de amostragem explícita. Uma lacuna isolada de repetibilidade pode voltar ao crítico com essa prova. O parecer original é conservado e o novo parecer ainda precisa passar pelos validadores.
+
+O transporte de geração distingue stream interrompido, evento de erro do provedor, dados inválidos e excesso de tamanho. O Lab registra o código estável e a identidade da requisição quando disponível. A retomada da revisão usa outra operação idempotente e preserva a reserva incerta. Após recusa explícita por crédito, uma nova operação exige o recibo da recusa. Os quadros e o manifesto do render recebido são conferidos antes de chamar o crítico.
+
+## 02/12/2026 — Retomada do plano de Story
+
+O worker do Lab recapturou a revisão aprovada e verificou os 30 hashes. O crítico visual encerrou sem resposta terminal (MOTION_AI_STREAM_INCOMPLETE). O recibo de revisão contém apenas o pedido e mantém US$ 0,85 reservados com cobrança indeterminada. O checkpoint revisado e o MP4 dependem de um parecer completo.
+
+O Lab pode requalificar uma revisão de títulos e do encerramento vinculada ao recibo local que falhou por divergência de direção. A qualificação mede todos os quadros com os controles originais, antes de enfileirar. O worker verifica os pixels novamente e mantém a revisão visual e a decisão do checkpoint.
+
+Para superfícies vetoriais retangulares declaradas em tela cheia, o primeiro retângulo criado pelo executor deve ocupar 100% do SVG mesmo se a ilustração definir outro viewBox. Camadas menores preservam suas dimensões. A inspeção de quadros deve verificar a superfície realmente pintada.
+
+A montagem com a referência foi recebida. A captura parou em MOTION_CREATIVE_BRIEF_DRIFT. O HTML declarava o arquivo DejaVuSerif.ttf como AuroraSerif. A normalização do nome de família pelo arquivo do kit passou nos testes locais. A validação no Lab e o aceite do MP4 continuam pendentes.
+
+Uma superfície gráfica opaca em tela cheia que entra ou sai na borda e mantém sua cor entre cenas conta como transição editorial e progressão de composição. O gesto de reenquadramento na abertura admite reparo local quando o plano fixa uma aproximação mas parte da mesma escala do destino.
+
+Uma revisão de storyboard ainda pendente pode receber uma prancha JPEG de direção do titular. A retomada guarda os bytes no trace protegido e confere a identidade em repetição. O planejador, o implementador e o crítico recebem a referência visual como imagem. As respostas da UI omitem a imagem codificada do contexto.
+
+O render normaliza o contêiner neutro também nas cenas intermediárias sem texto. Isso impede que rótulos ocultos de outras cenas sejam interpretados como sobreposição. O Lab capturou 32 quadros no ensaio 3cf23c96 e chegou ao checkpoint de aprovação do storyboard.
+
+A validação editorial considera a entrada de um grafismo seguida de presença visível por pelo menos 800 ms, inclusive quando a animação ocupa vários beats. Pontos internos distinguem um traço sobreposto de uma camada que cobre a forma. O storyboard verifica o resultado visual.
+
+## 02/12/2026 — Voz e trilha no Story
+
+A orientação visual “sem outras pessoas” segue ao intérprete com a mensagem completa. A exclusão de um ingrediente continua pedindo esclarecimento de catálogo.
+
+O compilador de áudio de vídeo mantém o ganho autorizado da trilha. Com ASR local, reduz a base musical a um quarto durante a fala mapeada pela EDL e restaura o ganho nas pausas elegíveis. Na ausência de segmentação utilizável, o áudio original controla a compressão da música.
+
+## Formatos de motion no Lab local
+
+No planejamento de vídeos com staging, o construtor descreve o foco antes e depois do corte e o mecanismo que faz a passagem. No parecer, o modelo confronta esses estados com as amostras, identifica qual ação se desenvolve e avalia se mudanças de janela ou de texto bastam para o briefing. A escolha de objeto, técnica e intensidade permanece editorial.
+
+A inspeção identifica o primeiro texto pela sua entrada na linha do tempo e aceita uma cena inicial exclusivamente visual. A retomada do plano de reparo após falha de título confere a identidade do efeito e a impressão digital do plano ajustado antes de passar à implementação.
+
+Uma falha de tamanho do diagnóstico após o upload permite recuperar o MP4 integral para avaliação privada. O serviço confere os recibos de render e upload da execução, namespace, chave e SHA-256 dos bytes armazenados, e registra uma versão candidata idempotente.
+
+O pacote de skills de Instagram é gerado pelo repositório meu-braco-direito-skills. O Docker incorpora o ZIP e seu SHA-256. O manifesto resolve cada ID, formato, composição e versão corrente, inclusive snapshots históricos. O planejamento de novas peças de motion recebe o índice dos estilos; o campo code_style_id opcional vincula uma cena à fonte carregada na implementação. A direção de referência e suas métricas ficam congeladas no snapshot.
+
+O verificador de fotos aplica o perfil 4:5 do carrossel. Na fronteira de um deslize, o primeiro quadro pertence à página seguinte. A interpolação da página anterior mantém os tempos do plano até o último quadro dela.
+
+A entrada por mensagem distingue Story estático, Reel e Story em vídeo. O Story exige uma gravação, usa o contrato versionado de edição de vídeo com a direção de Story e passa pelos checkpoints do produto. O perfil do encoder e o do storyboard derivam da mesma função. A migração 0136 amplia a admissão do Lab.
+
+A migração 0137 liga páginas a uma versão e a efeitos de render recebidos no mesmo ensaio. O leitor ordena por posição e verifica tamanho e SHA-256 no download privado. Uma versão de carrossel completa deve conter de três a cinco MP4s 4:5 com duração individual de cinco a oito segundos. O operador pode percorrer a sequência na prévia. A migração 0138 admite o formato no Lab. O intérprete escolhe a quantidade na mesma chamada de catálogo. Plano e storyboard usam os limites das páginas no relógio comum. O exportador codifica e verifica cada MP4 e registra o manifesto na transação de seleção. Uma continuação pode carregar somente a página escolhida no relógio e reutilizar os bytes autorizados das demais. Uma recusa explícita por falta de crédito permite retomar o plano por uma nova operação vinculada ao efeito recusado, sob o teto existente.
+
+## Estado da implementação em 01/12/2026
+
+O Creation Lab já gera imagens de feed, Stories estáticos e MP4 de Reel no ambiente local. O marco atual é fazer o proprietário obter uma peça utilizável pela UI, avaliar a versão entregue e consultar seu histórico. Os ensaios de feed, Story estático e Reel já foram realizados. As próximas implementações são Story em vídeo e carrossel com motion. Em paralelo, há trabalho para concluir a avaliação automática do Reel já renderizado. As entradas datadas abaixo preservam o estado de cada ensaio na respectiva data.
+
+| Superfície | Implementação verificada | Trabalho em aberto |
+| --- | --- | --- |
+| Briefing, marca e acervo | A entrada automática resolve o formato e encaminha o pedido aos serviços do Lab. Kit, materiais e contexto alimentam a construção. BL02 já prevê escolha de fontes do kit. | Validar legibilidade, contraste e identidade com pedidos concretos em cada formato. A ampliação da biblioteca de fontes licenciadas é uma evolução própria. |
+| Feed e Story estáticos | O executor de imagens atende `photo` e `story`, usa contexto editorial e material autorizado, persiste arte e copy, verifica o hash no armazenamento e registra `human_review_required`. | Ensaios realizados segundo o titular. Preservar esses percursos como regressão. |
+| Reel | O executor atende `reel`. Temporal coordena criação, captura, parecer sobre os quadros, decisão humana, render, registro do MP4 e revisão final. O produto possui retomadas delimitadas por estado, recibos e orçamento. | Fechar o parecer final da versão existente e demonstrar numa geração nova a qualidade das transições da prévia preferida. |
+| Carrossel e Story em vídeo | Os contratos de conteúdo nomeiam `carousel_motion` e `story_video`; propostas editoriais também admitem `carousel`. O dispatcher privado de criação atende hoje `photo`, `story` e `reel`. | Integrar primeiro Story em vídeo 9:16; depois, carrossel com motion em páginas 4:5 ordenadas, com revisão do conjunto e ajuste por página. |
+| WhatsApp e Instagram | Há serviços de ingestão, vínculo, criação por mensagem e entrega. F06 possui fluxo local de publicação. Gerar, aprovar o conteúdo e autorizar postagem são decisões com identidades próprias. | Após qualificar os formatos, provar a jornada por WhatsApp e depois homologar a publicação real em conta de teste autorizada. |
+
+O teste do Café comprovou que um ensaio pode ter MP4 íntegro e terminar com falha em uma etapa posterior. Ao investigar ou apresentar o resultado na UI, consultar separadamente o estado de execução, a versão armazenada, o parecer e a seleção. O histórico do Lab e a consulta ao objeto constituem a evidência de entrega. Uma prévia produzida localmente é referência de direção para a próxima execução.
+
+**Critério para avançar:** os três formatos ensaiados servem de base para os dois restantes. A liberação por formato depende de pedido pela UI, artefato recuperável, copy quando aplicável, avaliação registrada e custo rastreável. Para publicação, acrescentar autorização explícita sobre versão, conta e destino. A ordem de implementação, casos de teste e pendências do Reel estão no [SDD ativo da BL04](phases/BL04-context-and-ai-production.md#plano-tecnico-de-entrega). Para o restante do produto, consultar o [índice das fases](phases/README.md).
+
+Pontos de inspeção no código: [roteamento do Lab](../app/services/creation_lab_runner.py), [executor de imagens](../app/services/creation_lab_images.py), [saída e seleção do Reel](../app/services/creation_lab_motion_output.py), [consulta e download](../app/services/creation_lab_results.py) e [formatos de conteúdo](../app/schemas/content_pieces.py).
+
+
 ## 01/12/2026 — Continuidade nas passagens do Reel
 
 A revisão editorial recebe a ordem de atenção por cena e avalia as duas bordas da inserção visual. A prévia local de Café Aurora liga o aro da xícara ao traço do coador e passa da xícara filmada à foto em tela cheia com deslocamento até o croissant. A versão registrada no Lab permanece a v0 até aprovação da nova montagem.
@@ -6002,6 +6077,8 @@ ambiente. Meta/Instagram reais e avaliação comercial da imagem produzida ainda
 não são serviços comerciais ativos só por constarem no desenho.
 
 ## 11. Sequência e condições de liberação
+
+Para a sequência operacional da geração no Lab em dezembro, consultar o [plano técnico da BL04](phases/BL04-context-and-ai-production.md#plano-tecnico-de-entrega).
 
 BL01/BL02 e BL03.1/BL03.2 locais → BL04.2 guarda, conexão e primeira chamada
 controlada concluídas (partes 1/2/3) → skills de feed/story e avaliação com

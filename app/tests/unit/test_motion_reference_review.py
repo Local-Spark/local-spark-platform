@@ -50,13 +50,14 @@ def test_bed_tracks_follow_source_cues_after_edit_and_preserve_legacy():
     tracks = [original, music]
     assert speech_mix(tracks, {}) == (tracks, DUCK)
     ctx = {"creative_brief": {"motion_reference": {"slug": "showreel"}}}
-    assert speech_mix(tracks, ctx)[1]["ratio"] < DUCK["ratio"]
+    assert speech_mix(tracks, ctx) == (tracks, DUCK)
     ctx["transcript"] = {"provenance": "local_asr_unreviewed", "cues": [{"start_ms": 9000, "end_ms": 10000}]}
     for crowded in ([original, music, music], [original, music] + [{"role": "effect"}] * 14):
-        assert speech_mix(crowded, ctx) == (crowded, {**DUCK, "ratio": 1.5, "threshold": 0.12})
+        assert speech_mix(crowded, ctx) == (crowded, DUCK)
     mixed, duck = speech_mix(tracks, ctx)
     assert duck is None and mixed[0] == original
-    assert mixed[1]["volume"] < music["volume"]
+    assert mixed[1]["volume"] == pytest.approx(music["volume"] * 0.25)
+    assert all(t["volume"] + mixed[1]["volume"] == pytest.approx(music["volume"]) for t in mixed[2:])
     assert sorted((t["offset_ms"], t["trim_end_ms"]) for t in mixed[2:]) == [(0, 900), (2140, 4000)]
     assert all(t["fade_in_ms"] and t["fade_out_ms"] for t in mixed[2:])
 

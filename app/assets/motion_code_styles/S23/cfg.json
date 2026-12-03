@@ -1,0 +1,23 @@
+{
+  "duration": 7.0,
+  "paper": "#f1ede3",
+  "card": "#faf7ee",
+  "ink": "#23201b",
+  "accent": "#e2531f",
+  "ptitle": "Assistente de IA — Preferências",
+  "psub": "controles do modo autônomo",
+  "lab_toggle": "Modo agente",
+  "lab_slider": "Autonomia",
+  "chip": "AGENTE ATIVO",
+  "bigcap": "das tarefas sem revisão",
+  "tag": "INTERFACE RECRIADA — DEMONSTRAÇÃO",
+  "target_pct": 70,
+  "t_move1": 0.6,
+  "t_click": 1.5,
+  "t_move2": 2.7,
+  "t_press": 3.32,
+  "t_drag_end": 4.8,
+  "t_park": 5.32,
+  "d_park": 0.8,
+  "drag_over": 3
+}

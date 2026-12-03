@@ -1,0 +1,21 @@
+{
+  "duration": 7.5,
+  "bg0": "#171C22",
+  "bg1": "#101419",
+  "panel": "#1D242D",
+  "panelDark": "#11161C",
+  "ink": "#D6DBE0",
+  "dim": "#8A929C",
+  "accent": "#E8794A",
+  "cream": "#EFE0C8",
+  "title": "A mola que move tudo isso",
+  "file": "code-motion/engine/lib.js · linhas 8–13",
+  "firstLine": 8,
+  "groups": [[0], [1, 2], [3, 4, 5]],
+  "groupT": [-0.45, -0.1, 0.25],
+  "highlights": [{"line": 2, "t": 1.9, "out": 3.9, "label": "amortecimento crítico: sem oscilação"}, {"line": 4, "t": 3.9, "out": 6.1, "label": "resposta subamortecida em forma fechada"}],
+  "orbit": [[0, -7, 6], [1.0, -4, 4], [1.4, -4, 4], [1.9, -7, 5], [2.7, -7, 5], [3.9, -5.4, 4.3, "lin"], [4.5, -2, 2.5], [4.9, -2, 2.5], [6.1, -0.4, 1.8, "lin"], [6.85, 7, -3]],
+  "spread": [[0, 0], [1.4, 0], [1.9, 1], [6.1, 1], [6.65, 0]],
+  "zoom": [[0, 1], [6.1, 1], [6.85, 1.05]],
+  "drawer": 74
+}

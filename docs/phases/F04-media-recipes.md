@@ -1,7 +1,6 @@
 # F04 — Artes, carrosséis e edição de vídeo
 
-Atualizado em **28/10/2026**. Estado: renderers técnicos, revisões e candidata
-simulada locais; geração visual real e receitas comerciais pendentes.
+Atualizado em **01/12/2026**. O Lab já registrou artes de feed, Stories estáticos e Reels com MP4. Os renderers e a candidata simulada descritos em 28/10 são a base histórica de F04. A qualificação por formato e a integração de carrossel seguem o [plano técnico da BL04](BL04-context-and-ai-production.md#plano-tecnico-de-entrega).
 Dependências: F02/F03. A prioridade corrente é [BL04](BL04-context-and-ai-production.md)
 seguida de BL05; o [SDD geral](../SDD.md) e as [decisões](../DECISIONS.md)
 prevalecem sobre premissas antigas. A [versão anterior integral](../history/2026-10-28-pre-documentation-reconciliation/phases/F04-media-recipes.md)
@@ -24,7 +23,7 @@ antigos. A aprovação final liga peça/hash, legenda, destino e horário na F06
 BL01 é vitrine fictícia pré-produzida, sem gerar a cada visita. BL02 já entrega
 seleção/edição do kit; BL03.1/BL03.2 entregam acervo privado opcional. F03 congela
 o kit exato e o briefing experimental pode recuperar itens/fotos pertinentes.
-A simulação BL04 aplica o kit; a produção visual real ainda não está conectada.
+A simulação BL04 aplica o kit. O fluxo local de geração real é descrito na BL04.
 A galeria inteira não acompanha a chamada: uma referência pertinente do kit,
 quando necessária, e referências reais do negócio são entradas distintas.
 

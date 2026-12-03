@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S102 · filmstrip-fill-timecode — tira de filme preta sobre papel kraft se preenche quadro a quadro com fotogramas,
+  agulha laranja corre pelos quadros, timecode avança e a legenda "cada segundo" entra (palavra com fita adesiva).
+  Origem: 0I5AWAuPFj0 t=38–45. Canvas 2D, tudo função pura de t (texturas pré-geradas com semente).
+-->
+<style>
+  @font-face { font-family: "JBM"; src: url("fonts/JetBrainsMono.ttf") format("truetype"); font-weight: 100 900; }
+  @font-face { font-family: "Instrument Serif"; src: url("fonts/InstrumentSerif-Italic.ttf") format("truetype"); font-style: italic; }
+  html, body { margin: 0; overflow: hidden; background: #000; }
+  #stage { position: absolute; left: 0; top: 0; } canvas { display: block; }
+</style></head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+<script>window.EMBED = /*EMBED*/{}/*EEND*/;
+window.DEF = /*DEF*/{"duration": 6.5, "aspect": "auto", "palette": {"bg": "#c9a77c", "ink": "#2a1d14", "accent": "#e07a45", "accent2": "#e9805a", "muted": "#efe6d2"}, "fonts": {"display": "Instrument Serif", "body": "JetBrains Mono"}, "texts": {"caption": ["cada", "segundo"]}, "images": {"frames": []}, "seed": 3, "caption_tape_word": 1, "t_caption": 1.3, "n_frames": 9, "n_frames_vertical": 3, "film": "#141210", "placeholder_hue": 18, "t_strip": 0.15, "t_fill": 0.85, "fill_step": 0.3, "tc_start": 42.0, "tc_fps": 25, "tc_speed": 1.0, "push": 1.05}/*END*/;</script>
+<script src="player.js"></script>
+<script>
+(async function () {
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
+  const eo = u => 1 - Math.pow(1 - clamp(u), 3), eio = u => (u = clamp(u), u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  const back = u => { u = clamp(u); const c = 1.7; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const loadImg = src => new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = (window.EMBED && window.EMBED[src]) || src; });
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  let C;
+
+  // fotograma placeholder: apresentador estilizado num estúdio quente; varia levemente por índice (parece vídeo)
+  function placeholder(i, w, h, hue, rnd) {
+    const c = mk(w, h), o = c.getContext('2d');
+    const bg = o.createLinearGradient(0, 0, w, h); bg.addColorStop(0, `hsl(${hue},38%,34%)`); bg.addColorStop(1, `hsl(${hue + 10},30%,16%)`);
+    o.fillStyle = bg; o.fillRect(0, 0, w, h);
+    // estante ao fundo
+    o.fillStyle = `hsl(${hue},25%,12%)`; o.fillRect(w * 0.68, 0, w * 0.32, h);
+    for (let s = 0; s < 3; s++) { o.fillStyle = `hsl(${hue},20%,24%)`; o.fillRect(w * 0.68, h * (0.22 + s * 0.24), w * 0.32, h * 0.025);
+      for (let b = 0; b < 6; b++) { o.fillStyle = `hsl(${(hue + b * 47) % 360},45%,${30 + b % 3 * 8}%)`;
+        o.fillRect(w * (0.71 + b * 0.045), h * (0.22 + s * 0.24) - h * (0.09 + (b % 2) * 0.03), w * 0.035, h * (0.09 + (b % 2) * 0.03)); } }
+    // abajur
+    const lg = o.createRadialGradient(w * 0.15, h * 0.25, 0, w * 0.15, h * 0.25, w * 0.35); lg.addColorStop(0, 'rgba(255,210,150,.55)'); lg.addColorStop(1, 'rgba(255,210,150,0)');
+    o.fillStyle = lg; o.fillRect(0, 0, w, h);
+    const tilt = Math.sin(i * 1.7) * 0.05, dx = Math.sin(i * 0.9) * w * 0.02;
+    o.save(); o.translate(w * 0.5 + dx, h * 0.62); o.rotate(tilt);
+    o.fillStyle = '#16151a'; o.beginPath(); o.ellipse(0, h * 0.42, w * 0.42, h * 0.32, 0, Math.PI, 0); o.fill(); // ombros
+    o.fillStyle = '#c99476'; o.fillRect(-w * 0.06, -h * 0.05, w * 0.12, h * 0.14);                              // pescoço
+    o.beginPath(); o.ellipse(0, -h * 0.2, w * 0.15, h * 0.2, 0, 0, 6.283); o.fill();                             // rosto
+    o.fillStyle = '#3a2a22'; o.beginPath(); o.ellipse(0, -h * 0.33, w * 0.155, h * 0.1, 0, Math.PI, 0); o.fill();   // cabelo
+    o.beginPath(); o.ellipse(0, -h * 0.07, w * 0.12, h * 0.1, 0, 0, Math.PI); o.fill();                             // barba
+    o.strokeStyle = '#1a1414'; o.lineWidth = Math.max(1, w * 0.012);                                               // óculos
+    o.strokeRect(-w * 0.11, -h * 0.24, w * 0.09, h * 0.07); o.strokeRect(w * 0.02, -h * 0.24, w * 0.09, h * 0.07);
+    o.fillStyle = '#7a4a40'; o.fillRect(-w * 0.03, -h * 0.1 + Math.abs(Math.sin(i * 2.3)) * h * 0.01, w * 0.06, h * (0.012 + Math.abs(Math.sin(i * 2.3)) * 0.02)); // boca
+    o.restore();
+    o.fillStyle = '#5a5a60'; o.beginPath(); o.ellipse(w * 0.5, h * 0.86, w * 0.06, h * 0.12, 0, 0, 6.283); o.fill(); // microfone
+    o.fillStyle = '#2b2b30'; o.fillRect(w * 0.49, h * 0.95, w * 0.02, h * 0.05);
+    return c;
+  }
+  // papel rasgado (bilhete) com sombra
+  function tornNote(w, h, col, rnd) {
+    const pad = 30, c = mk(w + pad * 2, h + pad * 2), o = c.getContext('2d'), pts = [];
+    const edge = (x0, y0, x1, y1, n, amp) => { for (let k = 0; k <= n; k++) { const u = k / n; pts.push([lerp(x0, x1, u) + (rnd() - .5) * amp * (y0 === y1 ? 0 : 1), lerp(y0, y1, u) + (rnd() - .5) * amp * (x0 === x1 ? 0 : 1)]); } };
+    edge(pad, pad, pad + w, pad, 40, 7); edge(pad + w, pad, pad + w, pad + h, 24, 7); edge(pad + w, pad + h, pad, pad + h, 40, 7); edge(pad, pad + h, pad, pad, 24, 7);
+    o.shadowColor = 'rgba(40,25,10,.35)'; o.shadowBlur = 18; o.shadowOffsetY = 8;
+    o.fillStyle = col; o.beginPath(); pts.forEach((p, k) => k ? o.lineTo(p[0], p[1]) : o.moveTo(p[0], p[1])); o.closePath(); o.fill();
+    o.shadowColor = 'transparent';
+    for (let k = 0; k < 900; k++) { o.fillStyle = `rgba(120,90,50,${rnd() * 0.06})`; o.fillRect(pad + rnd() * w, pad + rnd() * h, 2, 2); }
+    return c;
+  }
+  function tape(w, h, col, rnd) {
+    const c = mk(w, h), o = c.getContext('2d'); o.fillStyle = col; o.globalAlpha = 0.9; o.beginPath(); o.moveTo(0, 0);
+    for (let k = 0; k <= 8; k++) o.lineTo(w, h * k / 8 + 0 * rnd()); for (let k = 8; k >= 0; k--) o.lineTo((rnd() - .5) * 6, h * k / 8); o.fill();
+    o.globalAlpha = 1; o.globalCompositeOperation = 'source-atop';
+    for (let k = 0; k < 400; k++) { o.fillStyle = `rgba(255,255,255,${rnd() * 0.1})`; o.fillRect(rnd() * w, rnd() * h, 3, 1); }
+    // bordas serrilhadas
+    o.globalCompositeOperation = 'destination-out';
+    for (let k = 0; k < h; k += 4) { o.fillRect(0, k, rnd() * 5, 2); o.fillRect(w - rnd() * 5, k, 5, 2); }
+    return c;
+  }
+
+  async function build(cfg) {
+    const D = window.DEF, U = cfg || {};
+    C = Object.assign({}, D, U, { palette: Object.assign({}, D.palette, U.palette), texts: Object.assign({}, D.texts, U.texts), images: Object.assign({}, D.images, U.images) });
+    const P = C.palette; C.paper = P.bg; C.ink = P.ink; C.tape = P.accent; C.playhead = P.accent2; C.note = P.muted;
+    C.caption = C.texts.caption || []; C.frames = C.images.frames || []; C.count = C.n_frames; C.count_vertical = C.n_frames_vertical;
+    const W = innerWidth, H = innerHeight;
+    cv.width = W; cv.height = H; const stg = document.getElementById('stage'); stg.style.width = W + 'px'; stg.style.height = H + 'px';
+    const VM = Math.min(W, H), port = H > W, rnd = mulberry(C.seed | 0);
+    window.DURATION = C.duration;
+    await document.fonts.load('500 40px "JBM"'); await document.fonts.load('italic 80px "Instrument Serif"'); await document.fonts.ready;
+
+    // kraft
+    const paper = mk(W, H); { const o = paper.getContext('2d'); o.fillStyle = C.paper; o.fillRect(0, 0, W, H);
+      const id = o.getImageData(0, 0, W, H), d = id.data; let s = (C.seed * 7919) | 0;
+      for (let i = 0; i < d.length; i += 4) { s = (s * 1103515245 + 12345) & 0x7fffffff; const n = (s / 0x7fffffff - .5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+      o.putImageData(id, 0, 0);
+      for (let k = 0; k < 2500; k++) { o.strokeStyle = `rgba(${rnd() < .5 ? '90,60,30' : '240,220,190'},${0.08 + rnd() * 0.1})`; o.lineWidth = 1;
+        const x = rnd() * W, y = rnd() * H, a = rnd() * 6.28, l = 3 + rnd() * 10; o.beginPath(); o.moveTo(x, y); o.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); o.stroke(); }
+      const vg = o.createRadialGradient(W / 2, H / 2, VM * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.6); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(40,20,5,.28)');
+      o.fillStyle = vg; o.fillRect(0, 0, W, H); }
+    // bilhetes nos cantos (posições em fração do palco)
+    const notesDef = [[-0.02, -0.06, 0.32, 0.2, -2], [0.66, -0.07, 0.33, 0.21, 3], [0.02, 0.8, 0.33, 0.24, 2], [0.62, 0.8, 0.36, 0.24, -3], [-0.05, 0.12, 0.2, 0.34, 0]];
+    const notes = notesDef.map(([x, y, w, h, r]) => ({ x: x * W, y: y * H, r: r * Math.PI / 180, img: tornNote(w * W, h * H, C.note, rnd) }));
+    const tapes = notesDef.slice(0, 4).map(([x, y, w, h], k) => ({ x: (x + w * (0.35 + 0.2 * (k % 2))) * W, y: (k < 2 ? y + h : y) * H, r: (k % 2 ? -6 : 5) * Math.PI / 180,
+      img: tape(0.13 * VM * 1.35, 0.055 * VM, C.tape, rnd) }));
+
+    // tira de filme
+    const n = port ? C.count_vertical : C.count;
+    const SW = W * (port ? 0.88 : 0.92), fw = SW / n, fh = Math.min(fw * 0.98, H * 0.3), band = fh * 0.22;
+    const SH = fh + band * 2, SX = (W - SW) / 2, SY = H * (port ? 0.42 : 0.44) - SH / 2;
+    const imgs = [];
+    for (const f of (C.frames || [])) imgs.push(await loadImg(f));
+    const frames = []; for (let i = 0; i < n; i++) {
+      const im = imgs.length ? imgs[i % imgs.length] : null, w = Math.round(fw - band * 0.5), h = Math.round(fh);
+      const c = mk(w, h), o = c.getContext('2d');
+      if (im) { const zoom = 1 + (imgs.length === 1 ? 0.04 * Math.sin(i) : 0), s = Math.max(w / im.width, h / im.height) * zoom;
+        o.drawImage(im, (w - im.width * s) / 2 + (imgs.length === 1 ? Math.sin(i * 1.3) * w * 0.02 : 0), (h - im.height * s) / 2, im.width * s, im.height * s); }
+      else o.drawImage(placeholder(i, w, h, C.placeholder_hue, rnd), 0, 0);
+      frames.push(c); }
+    const strip = mk(Math.ceil(SW), Math.ceil(SH)); { const o = strip.getContext('2d'); o.fillStyle = C.film; o.fillRect(0, 0, SW, SH);
+      const hw = band * 0.42, hh = band * 0.46, step = hw * 1.9;
+      o.globalCompositeOperation = 'destination-out';
+      for (let x = step * 0.4; x < SW - hw; x += step) { [band * 0.27, SH - band * 0.73].forEach(y => { o.beginPath(); o.roundRect(x, y, hw, hh, hw * 0.18); o.fill(); }); }
+      o.globalCompositeOperation = 'source-over'; }
+    const holesFill = C.note;
+
+    const tapeW = 1;
+    window.seek = function (t) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+      const pz = 1 + (C.push - 1) * eio((t - 0.2) / (C.duration - 0.2));
+      g.setTransform(pz, 0, 0, pz, W / 2 * (1 - pz), H / 2 * (1 - pz));
+      g.drawImage(paper, 0, 0);
+      notes.forEach(nt => { g.save(); g.translate(nt.x, nt.y); g.rotate(nt.r); g.drawImage(nt.img, -30, -30); g.restore(); });
+      tapes.forEach(tp => { g.save(); g.translate(tp.x, tp.y); g.rotate(tp.r); g.drawImage(tp.img, -tp.img.width / 2, -tp.img.height / 2); g.restore(); });
+
+      // tira entra deslizando
+      const us = eo((t - C.t_strip) / 0.7), sx = SX + (1 - us) * -W * 1.05;
+      g.save(); g.translate(sx, SY); g.rotate(-0.006);
+      g.shadowColor = 'rgba(30,15,0,.45)'; g.shadowBlur = 24; g.shadowOffsetY = 10; g.fillStyle = holesFill;
+      g.fillRect(0, band * 0.25, SW, SH - band * 0.5); g.shadowColor = 'transparent';  // papel aparece pelos furos
+      g.drawImage(strip, 0, 0);
+      // fotogramas
+      let cur = -1;
+      for (let i = 0; i < n; i++) {
+        const t0 = C.t_fill + i * C.fill_step, u = clamp((t - t0) / 0.22); if (u <= 0) continue; cur = i;
+        const x = i * fw + band * 0.25, y = band;
+        g.globalAlpha = u; g.drawImage(frames[i], x, y, frames[i].width, fh);
+        const flash = clamp(1 - (t - t0) / 0.28);                                       // revelação: estoura e assenta
+        if (flash > 0) { g.globalAlpha = flash * 0.85; g.fillStyle = '#fff6e8'; g.fillRect(x, y, frames[i].width, fh); }
+        g.globalAlpha = 1;
+      }
+      // agulha (playhead) no quadro atual
+      const tEnd = C.t_fill + (n - 1) * C.fill_step;
+      const ph = clamp((t - C.t_fill) / (tEnd - C.t_fill + C.fill_step)), px = eio(ph) * SW * 0.999;
+      if (t > C.t_fill - 0.1) { g.fillStyle = C.playhead; g.globalAlpha = clamp((t - C.t_fill + 0.1) / 0.2);
+        g.fillRect(px - 2, -band * 0.9, 4, SH + band * 1.8); g.beginPath(); g.arc(px, SH + band * 0.9, 5, 0, 6.283); g.fill(); g.globalAlpha = 1; }
+      g.restore();
+
+      // timecode
+      const tc = C.tc_start + Math.max(0, t - C.t_fill) * C.tc_speed, fr = Math.floor((tc % 1) * C.tc_fps), ss = Math.floor(tc);
+      const tcs = `${String(Math.floor(ss / 60)).padStart(2, '0')}:${String(ss % 60).padStart(2, '0')}.${String(fr).padStart(2, '0')}`;
+      g.font = `500 ${Math.round(VM * 0.042)}px "JBM"`; g.fillStyle = C.ink; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      g.globalAlpha = clamp((t - C.t_strip - 0.3) / 0.3); g.fillText(tcs, SX + 6, SY + SH + VM * 0.095); g.globalAlpha = 1;
+
+      // legenda: palavras sobem; a palavra marcada ganha fita atrás
+      const fs = Math.round(VM * (port ? 0.11 : 0.105)); g.font = `italic ${fs}px "Instrument Serif"`;
+      let x = SX + 6; const y = SY - VM * 0.07;
+      C.caption.forEach((w, k) => {
+        const u = back((t - C.t_caption - k * 0.22) / 0.45), ww = g.measureText(w).width;
+        if (k === C.caption_tape_word) { const ut = eo((t - C.t_caption - k * 0.22 - 0.05) / 0.35);
+          g.save(); g.translate(x - fs * 0.12, y - fs * 0.62); g.rotate(-0.035); g.globalAlpha = 0.92; g.fillStyle = C.tape;
+          g.fillRect(0, 0, (ww + fs * 0.24) * ut, fs * 0.62); g.restore(); g.globalAlpha = 1; }
+        g.save(); g.globalAlpha = clamp(u); g.translate(x, y + (1 - u) * fs * 0.4); g.fillStyle = C.ink; g.fillText(w, 0, 0); g.restore();
+        x += ww + fs * 0.25;
+      });
+    };
+    window.seek(0);
+  }
+  await build(window.CFG || {});
+  window.READY = true;
+  window.startPlayer(() => C, build);
+})();
+</script></body></html>

@@ -133,3 +133,27 @@ def test_declared_reading_hold_must_exist_in_executed_plan():
     data["motion_plan"]["scenes"][0]["scene_record"]["concept"]["text"][0]["hold_s"] = 3
     with pytest.raises(AuthError, match="READING_HOLD"):
         verify_qcr(HTMLMotionComposition.model_validate(data), ctx)
+
+
+@pytest.mark.parametrize("headline_ms", [960, 2000])
+def test_title_can_follow_a_visual_opening_within_reading_window(headline_ms):
+    ctx, data = inspected()
+    opening, title, *_ = data["motion_plan"]["scenes"]
+    opening["scene_record"]["concept"]["text"].clear()
+    opening["video_layout"]["text_element_ids"] = []
+    opening["elements"] = [e for e in opening["elements"] if e["role"] != "text"]
+    original_end = opening["end_ms"]
+    opening["end_ms"] = title["start_ms"] = headline_ms
+    opening["keyframe_ms"] = headline_ms // 2
+    for visual in opening["elements"]:
+        for beat in visual["beats"]:
+            for key in ("start_ms", "end_ms"):
+                beat[key] = beat[key] * headline_ms // original_end
+    element = next(e for e in title["elements"] if e["id"] == title["scene_record"]["concept"]["text"][0]["element_id"])
+    element["beats"][0]["start_ms"] = headline_ms
+    composition = HTMLMotionComposition.model_validate(data)
+    if headline_ms == 2000:
+        with pytest.raises(AuthError, match="MOTION_QCR_HEADLINE"):
+            verify_qcr(composition, ctx)
+    else:
+        verify_qcr(composition, ctx)

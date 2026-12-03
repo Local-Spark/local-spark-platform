@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S25 · halftone-field — geométrico-abstrato (FACTS S25, lote C).
+  Prova de impressão em duas tintas: o TAMANHO de cada ponto codifica o tom da imagem
+  (área do ponto ∝ tom). A retícula fica 100% FIXA na tela e a imagem nunca se move —
+  tudo acontece trocando o limiar:
+    rolo 1 (tinta escura, retícula 45°) imprime a palavra gigante com sombreado tonal
+      e um tinte de fundo; cada ponto "floresce" quando a frente do rolo passa;
+    a legenda entra por máscara na direção da escrita e convive com a imagem;
+    rolo 2 (vinho, retícula 15°, misregistro FIXO de poucos px) imprime a sombra;
+    dissolve por limiar (nunca opacidade) limpa o tinte de fundo e deixa o lockup final.
+  Canvas redesenhado por inteiro em cada seek(t) — nada persiste entre quadros.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  @font-face { font-family: "Instrument Serif"; src: url("../_fonts/InstrumentSerif-Regular.ttf"); }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #cv { position: absolute; left: 0; top: 0; }
+  #kicker { position: absolute; left: 120px; top: 92px; font: 560 28px/1 "JetBrains Mono", monospace; letter-spacing: .24em; }
+  #edge { position: absolute; right: 120px; top: 92px; font: 560 28px/1 "JetBrains Mono", monospace; letter-spacing: .2em; }
+  #caption { position: absolute; font-family: "Instrument Serif", serif; font-weight: 400; line-height: 1.1;
+             letter-spacing: -0.005em; text-wrap: balance; white-space: pre-line; }
+  .crop { position: absolute; width: 38px; height: 38px; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<div id="kicker"></div><div id="edge"></div><div id="caption"></div>
+<div class="crop" id="c0"></div><div class="crop" id="c1"></div><div class="crop" id="c2"></div><div class="crop" id="c3"></div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 5.9,
+    paper: "#f3ead8", ink: "#2b2622", ink2: "#8a2431",
+    word: "IA",
+    kicker: "SUA MARCA — RETÍCULA",
+    edge: "BEN-DAY · 45° / 15°",
+    caption: "duas letras,\ntodas as manchetes",
+    word_x: 150, word_base: 870, word_w: 1080, word_cap_max: 640,
+    cell: 16, tone_top: 0.58, tone_bot: 1.0, tint: 0.075,
+    shadow: [40, 40], shadow_tone: 0.62, misreg: [4, 3],
+    angles: [45, 15], tilt: 10,
+    t_roll1: [0.0, 0.95], t_caption: [1.30, 1.85], t_roll2: [2.45, 3.25], t_dissolve: [4.15, 4.95],
+    caption_size: 72
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const { clamp, inv, spring } = window.CM;
+  const $ = id => document.getElementById(id);
+  const W = 1920, H = 1080, CX = 960, CY = 540;
+  document.body.style.background = C.paper;
+  $("kicker").textContent = C.kicker; $("kicker").style.color = "rgba(43,38,34,.62)";
+  $("edge").textContent = C.edge; $("edge").style.color = "rgba(43,38,34,.42)";
+  // marcas de corte (prova de impressão) — estáticas desde o quadro 0
+  const cm = "rgba(43,38,34,.40)";
+  [["c0", 48, 48, "left", "top"], ["c1", 48, 48, "right", "top"], ["c2", 48, 48, "left", "bottom"], ["c3", 48, 48, "right", "bottom"]]
+    .forEach(([id, a, b, h, v]) => {
+      const el = $(id); el.style[h] = a + "px"; el.style[v] = b + "px";
+      el.style["border-" + v] = "2px solid " + cm; el.style["border-" + h] = "2px solid " + cm;
+    });
+
+  const cv = $("cv"), cx = cv.getContext("2d");
+  const RF = C.cell * 0.74;                 // raio do ponto em tom 100% (cobre a célula)
+  const tanT = Math.tan(C.tilt * Math.PI / 180);
+  const sine = p => 0.5 - 0.5 * Math.cos(Math.PI * clamp(p));
+  // instante em que a frente de um rolo (L→R ou R→L) cruza a coordenada inclinada u
+  const SPAN0 = -260, SPAN = W + 520;
+  function crossLR(u, t0, t1) { const s = clamp((u - SPAN0) / SPAN); return t0 + (t1 - t0) * Math.acos(1 - 2 * s) / Math.PI; }
+  function crossRL(u, t0, t1) { const s = clamp((W - SPAN0 - u) / SPAN); return t0 + (t1 - t0) * Math.acos(1 - 2 * s) / Math.PI; }
+  // floração do ponto quando a frente passa (ganho de ponto sutil, assenta exato)
+  const bloom = tau => tau <= 0 ? 0 : (tau >= 0.6 ? 1 : clamp(spring(tau, 24, 0.7), 0, 1.06));
+  const fade = tau => tau <= 0 ? 1 : (tau >= 0.28 ? 0 : 1 - Math.pow(tau / 0.28, 1.6));
+
+  let dark = [], wine = [], wordBox = null, SH = C.shadow;
+  function build() {
+    // 1) máscara da palavra (cobertura antialias) num canvas fora da tela
+    const off = document.createElement("canvas"); off.width = W; off.height = H;
+    const ox = off.getContext("2d", { willReadFrequently: true });
+    ox.fillStyle = "#ffffff"; ox.fillRect(0, 0, W, H);
+    ox.font = '900 1000px "Archivo"'; ox.fontStretch = "expanded";
+    let m = ox.measureText(C.word);
+    const inkW1000 = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    const cap1000 = m.actualBoundingBoxAscent;
+    // palavra curta (ex.: "IA"): bloco à esquerda + legenda em coluna à direita.
+    // palavra larga (ex.: "AGENTES"): ocupa a largura toda e a legenda desce para baixo dela —
+    // senão as letras ficariam baixas demais para a retícula resolver.
+    const wide = inkW1000 / cap1000 > 2.6;
+    const WX = wide ? 120 : C.word_x;
+    let fs = Math.min(1000 * (wide ? 1680 : C.word_w) / inkW1000, 1000 * C.word_cap_max / cap1000);
+    ox.font = '900 ' + fs.toFixed(2) + 'px "Archivo"'; ox.fontStretch = "expanded";
+    m = ox.measureText(C.word);
+    const inkL = m.actualBoundingBoxLeft, inkW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    const capH = m.actualBoundingBoxAscent;
+    const k = Math.max(0.45, Math.min(1, capH / 606));                       // sombra acompanha o corpo (só no modo largo)
+    SH = wide ? [Math.round(C.shadow[0] * k), Math.round(C.shadow[1] * k)] : C.shadow;
+    let capBoxH = C.caption_size * 1.1 * 2;
+    if (wide) {                                    // mede a legenda na largura total para centrar o bloco de verdade
+      const c0 = $("caption"); c0.textContent = C.caption; c0.style.width = "1680px"; c0.style.fontSize = C.caption_size + "px";
+      capBoxH = c0.getBoundingClientRect().height;
+    }
+    const WB = wide ? Math.round(560 - (capH + SH[1] + 56 + capBoxH) / 2 + capH) : C.word_base;
+    ox.fillStyle = "#000000"; ox.textBaseline = "alphabetic";
+    ox.fillText(C.word, WX + inkL, WB);
+    wordBox = { x: WX, y: WB - capH, w: inkW, h: capH };
+    const px = ox.getImageData(0, 0, W, H).data;
+    const cov = (x, y) => {           // cobertura média 3x3 (±3 px): pontos de borda com tamanho parcial
+      let s = 0;
+      for (let dy = -3; dy <= 3; dy += 3) for (let dx = -3; dx <= 3; dx += 3) {
+        const xi = clamp(Math.round(x + dx), 0, W - 1), yi = clamp(Math.round(y + dy), 0, H - 1);
+        s += 1 - px[(yi * W + xi) * 4] / 255;
+      }
+      return s / 9;
+    };
+    // 2) legenda: coluna à direita da palavra, pé alinhado à linha de base
+    const cap = $("caption");
+    const colX = wide ? WX : Math.round(wordBox.x + wordBox.w + SH[0] + 70);
+    const colW = wide ? 1680 : Math.max(360, 1832 - colX);
+    let size = C.caption_size;
+    cap.textContent = C.caption; cap.style.color = C.ink;
+    cap.style.left = colX + "px"; cap.style.width = colW + "px";
+    const fitLong = () => {                       // palavra longa demais para a coluna -> reduz o corpo (mín. 44 px)
+      cap.style.fontSize = size + "px";
+      const meas = document.createElement("canvas").getContext("2d");
+      meas.font = size + 'px "Instrument Serif"';
+      const longest = Math.max(...C.caption.split(/\s+/).map(w => meas.measureText(w).width));
+      return longest <= colW;
+    };
+    while (!fitLong() && size > 44) size -= 2;
+    while (cap.getBoundingClientRect().height > size * 1.1 * 3 + 1 && size > 44) { size -= 2; cap.style.fontSize = size + "px"; }
+    const meas = document.createElement("canvas").getContext("2d"); meas.font = size + 'px "Instrument Serif"';
+    const mm = meas.measureText("Hg"), asc = mm.fontBoundingBoxAscent, desc = mm.fontBoundingBoxDescent;
+    const lh = size * 1.1, boxH = cap.getBoundingClientRect().height;
+    if (wide) cap.style.top = Math.round(WB + SH[1] + 56) + "px";         // legenda abaixo da palavra
+    else {
+      const bottom = WB + (lh - (asc + desc)) / 2 + desc;                    // pé alinhado à linha de base
+      cap.style.top = Math.round(bottom - boxH) + "px";
+    }
+    // 3) áreas limpas no tinte (rótulos e legenda ficam sobre papel liso)
+    const rects = ["kicker", "edge", "caption"].map(id => {
+      const r = $(id).getBoundingClientRect(); return { x0: r.left - 10, y0: r.top - 8, x1: r.right + 10, y1: r.bottom + 8 };
+    });
+    const ko = (x, y) => {
+      let k = 1;
+      for (const r of rects) {
+        const dx = Math.max(r.x0 - x, 0, x - r.x1), dy = Math.max(r.y0 - y, 0, y - r.y1);
+        k = Math.min(k, Math.pow(clamp(Math.hypot(dx, dy) / 72), 1.5));
+      }
+      return k;
+    };
+    const grad = y => C.tone_top + (C.tone_bot - C.tone_top) * clamp((y - wordBox.y) / wordBox.h);
+    const tintAt = (x, y) => C.tint * (1 - 0.72 * clamp(Math.hypot(x - CX, (y - CY) * 1.35) / 1150)) * ko(x, y);
+    function lattice(angleDeg, ox0, oy0) {
+      const a = angleDeg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const n = Math.ceil(Math.hypot(W, H) / 2 / C.cell) + 2, pts = [];
+      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) {
+        const x = CX + (i * ca - j * sa) * C.cell + ox0, y = CY + (i * sa + j * ca) * C.cell + oy0;
+        if (x < -C.cell || x > W + C.cell || y < -C.cell || y > H + C.cell) continue;
+        pts.push({ x, y, u: x + (y - CY) * tanT });
+      }
+      return pts;
+    }
+    // 4) chapa escura (45°): palavra com sombreado tonal + tinte de fundo
+    dark = [];
+    for (const p of lattice(C.angles[0], 0, 0)) {
+      const L = cov(p.x, p.y), tl = L * grad(p.y), tb = tintAt(p.x, p.y);
+      if (tl < 0.004 && tb < 0.004) continue;
+      dark.push({ x: p.x, y: p.y, tl, tb, t1: crossLR(p.u, C.t_roll1[0], C.t_roll1[1]),
+                  t3: crossRL(p.u, C.t_dissolve[0], C.t_dissolve[1]) });
+    }
+    // 5) chapa vinho (15°, misregistro fixo): sombra deslocada, vazada sob a palavra
+    wine = [];
+    for (const p of lattice(C.angles[1], C.misreg[0], C.misreg[1])) {
+      const xs = p.x - C.misreg[0], ys = p.y - C.misreg[1];     // posição nominal (sem o erro de registro)
+      const ts = C.shadow_tone * cov(xs - SH[0], ys - SH[1]) * (1 - cov(xs, ys));
+      if (ts < 0.004) continue;
+      wine.push({ x: p.x, y: p.y, ts, t2: crossLR(p.u, C.t_roll2[0], C.t_roll2[1]) });
+    }
+  }
+
+  function plate(list, color, key, tkey, dissolve) {
+    cx.fillStyle = color; cx.beginPath();
+    for (const d of list) {
+      const g = bloom(t_now - d[tkey]);
+      if (g <= 0) continue;
+      let tone = d[key];
+      if (dissolve) tone = Math.max(d.tl, d.tb * fade(t_now - d.t3));
+      const r = RF * Math.sqrt(tone) * g;
+      if (r < 0.3) continue;
+      cx.moveTo(d.x + r, d.y); cx.arc(d.x, d.y, r, 0, 6.283185307);
+    }
+    cx.fill();
+  }
+  let t_now = 0;
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    t_now = t;
+    cx.globalCompositeOperation = "source-over";
+    cx.fillStyle = C.paper; cx.fillRect(0, 0, W, H);
+    plate(dark, C.ink, "tl", "t1", true);
+    cx.globalCompositeOperation = "multiply";      // sobreimpressão: a 2ª tinta escurece onde cruza a 1ª
+    plate(wine, C.ink2, "ts", "t2", false);
+    cx.globalCompositeOperation = "source-over";
+    // legenda: janela na direção da escrita (sem fade)
+    const uc = sine(inv(C.t_caption[0], C.t_caption[1], t));
+    const cw = $("caption").offsetWidth, right = Math.round((1 - uc) * (cw + 12));   // borda em pixel inteiro
+    $("caption").style.clipPath = uc >= 1 ? "none" : "inset(-30px " + right + "px -40px -12px)";
+    $("caption").style.visibility = uc <= 0 ? "hidden" : "visible";
+  };
+
+  Promise.all([
+    document.fonts.load('900 100px "Archivo"'), document.fonts.load('560 28px "JetBrains Mono"'),
+    document.fonts.load('72px "Instrument Serif"')
+  ]).then(() => document.fonts.ready).then(() => {
+    build(); window.seek(0); window.READY = true;
+  });
+})();
+</script>
+</body></html>

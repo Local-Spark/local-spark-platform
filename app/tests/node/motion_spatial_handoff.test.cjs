@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '../../assets');
-const source = fs.readFileSync(path.join(root, 'motion_skills/instagram-reel-v13.md'), 'utf8');
+const source = require('node:child_process').execFileSync('unzip',['-p',path.join(root,'instagram-skills.zip'),'instagram-reel-v13.md'],{encoding:'utf8'});
 const examples = [...source.matchAll(/```javascript\n([\s\S]*?)\n```/g)].map(match => match[1]);
 const handoff = examples.find(example => example.includes('function makeGroundedPassage'));
 assert.ok(handoff);

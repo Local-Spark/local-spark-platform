@@ -66,3 +66,57 @@ def test_phrase_uses_current_kit(color, valid):
     context["video_reel_contract"]["version"] = "motion-video-reel-v5"
     context["creative_brief"]["palette"]["roles"]["ink"] = "#233441"
     assert (type_issues(plan, context) == []) is valid
+
+
+@pytest.mark.parametrize("top,invalid", [(922, True), (850, False)])
+def test_planned_two_line_invitation_respects_readable_area(top, invalid):
+    plan, context = sample("Vem tomar um café", "DejaVu Serif 54 px, duas linhas")
+    context["video_reel_contract"]["version"] = "motion-video-reel-v5"
+    context["output"]["height"] = 1280
+    scene = plan.motion_plan.scenes[0]
+    scene.video_layout.cta_element_id = "title"
+    scene.elements.append(Obj(id="title", role="text", coordination=f"x=76 px, y={top} px"))
+    issues = type_issues(plan, context)
+    assert any("área de leitura" in issue for issue in issues) is invalid
+
+
+def test_scoped_reflow_preserves_copy_and_geometry():
+    from copy import deepcopy
+    from unittest.mock import patch
+
+    from app.services.creation_lab_qualified_revision import reflow_reviewed_text
+
+    plan, context = sample()
+    context["output"]["height"] = 1280
+    scene = plan.motion_plan.scenes[0]
+    scene.elements.append(Obj(id="title", role="text"))
+    element = {
+        "id": "title",
+        "role": "text",
+        "coordination": "x=76 px, y=922 px, largura máxima 560 px. Duas linhas",
+        "beats": [{"start_state": '{"y":16}', "end_state": '{"y":0}'}],
+    }
+    direction = {"element_id": "title", "appearance": "DejaVu Serif 54 px, duas linhas"}
+    item = {"element_id": "title", "string": "Um convite"}
+    doc = {
+        "motion_plan": {
+            "scenes": [{"id": "end", "elements": [element], "scene_record": {"concept": {"text": [item]}}}]
+        },
+        "scene_direction": {"scenes": [{"scene_id": "end", "elements": [direction]}]},
+    }
+    from unittest.mock import Mock
+
+    original = Mock(html="<head></head>", motion_plan=plan.motion_plan)
+    original.model_dump.side_effect = lambda **kw: deepcopy(doc)
+    original.model_copy.side_effect = lambda update: Obj(**update)
+    context["creative_brief"]["palette"]["roles"]["ink"] = "#342211"
+    with patch(
+        "app.services.creation_lab_qualified_revision.HTMLMotionComposition.model_validate", side_effect=lambda x: x
+    ):
+        result = reflow_reviewed_text(original, context, "title")
+        assert "white-space:nowrap" in result["html"] and "top:922px" in result["html"]
+        assert result["motion_plan"]["scenes"][0]["scene_record"]["concept"]["text"] == [item]
+        assert result["scene_direction"]["scenes"][0]["elements"][0]["appearance"].endswith("uma linha")
+        item["string"] *= 15
+        with pytest.raises(AuthError, match="MOTION_OVERLAY_ADJUSTMENT_INVALID"):
+            reflow_reviewed_text(original, context, "title")

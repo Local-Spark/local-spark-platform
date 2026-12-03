@@ -279,7 +279,21 @@ def capture_motion_guidance(
             "media_visibility_policy": video_rules,
             "direction": cast(dict[str, Any], creative)["direction"].replace(MEDIA_VISIBILITY_POLICY, video_rules),
         }
+    catalog_guidance = {}
+    if staging and previous is None:
+        from app.services.motion_code_motion import CODE_MOTION_CONTRACT
+        from app.services.motion_gallery import PROMO, choose_reference, resolve_identity
+
+        catalog_guidance = {
+            "direction_reference": choose_reference(
+                request.instruction, promo=resolve_identity(request.instruction) == PROMO
+            ),
+            "code_motion_contract": dict(CODE_MOTION_CONTRACT),
+        }
+    elif previous:
+        catalog_guidance = {k: previous[k] for k in ("direction_reference", "code_motion_contract") if k in previous}
     return {
+        **catalog_guidance,
         **video_contract,
         **video_edit,
         **capture_scene_visibility(video=bool(video_contract), previous=previous),

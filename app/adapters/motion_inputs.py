@@ -18,6 +18,7 @@ from app.schemas.motion_production import MotionDucking, MotionSoundEvent
 from app.services.auth import AuthError
 from app.services.motion_audio import compile_soundtrack
 from app.services.motion_preparation import additional_source_times
+from app.services.motion_render_profile import render_profile
 from app.services.motion_repertoire import RepertoireImage, load_repertoire_images
 from app.services.motion_sound_analysis import prepare_sound_assessment
 from app.services.motion_sound_library import load_sound_library
@@ -308,6 +309,7 @@ class MotionInputLoader:
                 "references",
                 "execution",
                 "collection_photos",
+                "carousel_revision",
                 "audio_materials",
             }
         }
@@ -341,7 +343,7 @@ class MotionInputLoader:
             from app.services.motion_stock import stock_eligibility
 
             context["stock_status"] = stock_eligibility(context, configured=False, budget=0)
-        context["output"] = {"width": 720, "height": 1280, "fps": 30, "duration_ms": duration_ms}
+        context["output"] = render_profile(context, duration_ms)
         context["transcript"] = speech_context(context, context["source"])
         context["limitations"] = [
             "Owner-reviewed timing supplied, not automatic listening; preserve the entire original audio."

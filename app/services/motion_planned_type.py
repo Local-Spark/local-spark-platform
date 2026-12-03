@@ -21,7 +21,7 @@ def _font(family: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(FONTS / _FAMILIES[family]), size)
 
 
-def _width(appearance: str, word: str) -> float | None:
+def text_width(appearance: str, word: str) -> float | None:
     sizes = _SIZE.findall(appearance)
     families = [family for family in _FAMILIES if family.casefold() in appearance.casefold()]
     if len(families) != 1 or len(sizes) != 1:
@@ -76,6 +76,17 @@ def type_issues(plan: MotionConstructionPlan | HTMLMotionComposition, context: d
             if version == "motion-video-reel-v4" and split_words and len(item.string.split()) > 1:
                 issues.append(f"{where}: separar as palavras em elementos com placas exclusivas.")
             appearance = directions.get(scene.id, {}).get(key, "")
+            if version == "motion-video-reel-v5" and key and key == getattr(layout, "cta_element_id", None):
+                height = context.get("output", {}).get("height")
+                top = re.search(r"\by\s*=\s*(\d+)\s*px", elements[key].coordination, re.I)
+                sizes = _SIZE.findall(appearance)
+                if height and top and len(sizes) == 1 and "duas linhas" in appearance.lower():
+                    bottom = int(top[1]) + 2 * float(sizes[0])
+                    if bottom > height * 0.78:
+                        issues.append(
+                            f"{where}: convite termina em {bottom:g}px e a área de leitura termina em "
+                            f"{height * 0.78:g}px. Recompor o grupo de texto e assinatura antes da implementação."
+                        )
             color = _glyph_color(appearance)
             bg = brief.get("palette", {}).get("roles", {}).get("bg", "").upper()
             if (
@@ -96,7 +107,7 @@ def type_issues(plan: MotionConstructionPlan | HTMLMotionComposition, context: d
                 and elements[layer.element_id].related_element_ids == (key,)
             ]
             if canvas and len(plates) == 1:
-                width = max((_width(appearance, line) or 0 for line in item.string.splitlines()), default=0)
+                width = max((text_width(appearance, line) or 0 for line in item.string.splitlines()), default=0)
                 available = plates[0].box.width * canvas
                 if width is not None and width > available:
                     issues.append(f"{where}: texto mede {width:.1f}px para placa de {available:.1f}px.")

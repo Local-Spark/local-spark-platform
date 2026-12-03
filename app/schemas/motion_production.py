@@ -67,7 +67,9 @@ class MotionRequest(MotionModel):
     photo_duration_ms: int | None = Field(
         default=None, strict=True, ge=5000, le=60000, exclude_if=lambda value: value is None
     )
-    format: Literal["reel"] = "reel"
+    format: Literal["reel", "story_video", "carousel_motion"] = "reel"
+    carousel_page: int | None = Field(default=None, strict=True, ge=1, le=5, exclude_if=lambda v: v is None)
+    carousel_pages: int | None = Field(default=None, strict=True, ge=3, le=5, exclude_if=lambda v: v is None)
     storyboard: bool = Field(default=False, exclude_if=lambda value: not value)
     collection_photo_ids: tuple[UUID, ...] = Field(default=(), max_length=4, exclude_if=lambda value: not value)
     repertoire_id: (
@@ -107,6 +109,20 @@ class MotionRequest(MotionModel):
 
     @model_validator(mode="after")
     def unique_photos(self) -> Self:
+        if (self.format == "carousel_motion") != (self.carousel_pages is not None):
+            raise ValueError("Carousel requires its ordered page count")
+        if self.carousel_page is not None and (not self.carousel_pages or self.carousel_page > self.carousel_pages):
+            raise ValueError("Carousel revision requires an existing page")
+        timed_pages = 1 if self.carousel_page else self.carousel_pages
+        if timed_pages is not None and (
+            self.source_asset_id is not None
+            or self.photo_duration_ms is None
+            or self.photo_duration_ms % (timed_pages * 1000)
+            or not 5000 <= self.photo_duration_ms // timed_pages <= 8000
+        ):
+            raise ValueError("Carousel requires five to eight seconds per page")
+        if self.format == "story_video" and self.source_asset_id is None:
+            raise ValueError("Story video requires a source recording")
         if (self.source_asset_id is None) != (self.photo_duration_ms is not None):
             raise ValueError("Photo motion requires its own duration and no source video")
         if self.source_asset_id is None and (self.speech_timing is not None or self.evolution is not None):
@@ -361,6 +377,10 @@ class MotionReview(MotionModel):
         if any(statuses[issue.criterion] != "fail" for issue in actionable):
             raise ValueError("Actionable issues must match failed criteria")
         return self
+
+
+class OwnerMotionRequest(MotionRequest):
+    format: Literal["reel"] = "reel"
 
 
 class MotionRequestRead(MotionModel):

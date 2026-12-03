@@ -1,0 +1,19 @@
+{
+  "duration": 7.0,
+  "aspect": "auto",
+  "palette": { "bg": "#05060a", "ink": "#f2f2f6", "accent": "#ff9d7a", "accent2": "#ffcf8a", "muted": "#8f8cff" },
+  "fonts": { "display": "Inter", "body": "JetBrains Mono" },
+  "texts": {
+    "hud_top": "SUA MARCA — SHOWREEL",
+    "hud_sub": "120 BPM · AGENTES · 25 FPS",
+    "chapter": "02 — GEOMETRIA",
+    "headline": "Pensar em geometria.",
+    "chapter_name": "GEOMETRIA"
+  },
+  "images": {},
+  "ribbon_colors": ["#3fe0ff", "#7a6bff", "#d46cff", "#ff7aa8", "#ffb36b"],
+  "chapter_index": 2, "chapter_total": 4,
+  "knot_p": 2, "knot_q": 3, "n_particles": 11000, "spread": 0.05, "streak": 1.0,
+  "t_morph": 0.6, "d_morph": 1.8, "t_text": 2.4, "spin": 0.55,
+  "seed": 11
+}

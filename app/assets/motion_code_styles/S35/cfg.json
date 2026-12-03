@@ -1,0 +1,39 @@
+{
+  "duration": 6.0,
+  "phosphor": "green",
+  "bg": "#0a0f0b",
+  "accent": "#e4a63c",
+  "kicker": "MODO TERMINAL",
+  "title": "Claude Code",
+  "sub": "motion em código, renderizado no terminal",
+  "log": [
+    "$ python3 render.py cena.html cfg.json \\",
+    "    saida.mp4 --fps 25 --sub 4"
+  ],
+  "log_ok": null,
+  "grid": [
+    150,
+    84
+  ],
+  "segs": [
+    [
+      -0.45,
+      1.36,
+      2.1
+    ],
+    [
+      1.86,
+      3.34,
+      2.2
+    ],
+    [
+      3.84,
+      5.34,
+      2.0
+    ]
+  ],
+  "t_log": [
+    1.98,
+    3.96
+  ]
+}

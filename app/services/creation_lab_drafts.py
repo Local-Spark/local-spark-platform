@@ -106,7 +106,11 @@ class CreationLabDrafts:
             if row is None:
                 raise AuthError("CREATION_LAB_RUN_NOT_FOUND", 404)
             result = self.present(dict(row))
-            if row["origin"] == "lab" and row["format"] == "reel" and row["state"] in {"failed", "uncertain"}:
+            if (
+                row["origin"] == "lab"
+                and row["format"] in {"reel", "story_video", "carousel_motion"}
+                and row["state"] in {"failed", "uncertain"}
+            ):
                 result["can_resume_storyboard"] = bool(
                     await session.scalar(
                         text("""
@@ -122,6 +126,35 @@ class CreationLabDrafts:
                         {"run": run},
                     )
                 )
+            if row["origin"] == "lab" and row["failure_code"] in {
+                "MOTION_AI_HTTP_FAILED",
+                "MOTION_AI_CREDITS_EXHAUSTED",
+            }:
+                from app.services.creation_lab_motion_resume import credit_rejection
+
+                latest = (
+                    (
+                        await session.execute(
+                            text("""
+                    SELECT e.id,t.payload_ciphertext FROM creation_lab_effects e
+                    JOIN creation_lab_trace t ON t.effect_id=e.id AND t.run_id=e.run_id AND t.slot='response'
+                    WHERE e.run_id=:run AND e.provider='openai' AND e.kind='generate' AND e.state='received'
+                    AND CAST(:expires AS timestamptz)>clock_timestamp()
+                    AND NOT EXISTS (SELECT 1 FROM creation_lab_effects n WHERE n.run_id=e.run_id
+                                    AND n.created_at>e.created_at)
+                    LIMIT 1"""),
+                            {"run": run, "expires": row["trace_expires_at"]},
+                        )
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                if latest and credit_rejection(self.cipher.open(latest["payload_ciphertext"])["value"]):
+                    result["diagnostic_code"] = "MOTION_AI_CREDITS_EXHAUSTED"
+                    initial = uuid5(run, "generate:plan:0")
+                    event = row["execution_event_id"]
+                    if latest["id"] == initial or (event and latest["id"] == uuid5(event, "plan")):
+                        result["interrupted_plan_effect_id"] = latest["id"]
             # Explain historical generic failures from existing evidence only.
             # Never rewrite their financial state or repeat the provider call.
             if row["failure_code"] == "CREATION_LAB_IMAGE_EXECUTION_FAILED":

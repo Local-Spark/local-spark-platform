@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S04 · infinite-collage-zoom — cinematográfico-câmera (FACTS LOTE A, v2).
+  Zoom infinito em colagem vintage: a câmera mergulha por um ponto fixo e cada cena contém a
+  próxima — e cada mergulho abre um MUNDO DIFERENTE:
+     SERRA (portal = sol de papel) → MAR (portal = lua em meio-tom) →
+     CIDADE (portal = mostrador do relógio da torre) → COSMOS (legenda final).
+  Matéria de colagem:
+    · papel de cartolina com borda rasgada (ruído em função do comprimento de arco), fibras em
+      overlay PRESAS À PEÇA, sombra de contato com offset fixo (luz única);
+    · recortes P&B em MEIO-TOM (retícula a 45°, pontos vetoriais — nítidos em qualquer zoom)
+      com MARGEM BRANCA de tesoura em volta, como foto recortada de revista;
+    · textura em "mip": a trama nunca é ampliada além de 2× — ao dobrar a escala, a camada
+      troca por crossfade para uma trama mais fina (FACTS: nunca ampliar bitmap além da captura).
+  Mecânica (FACTS S04): escala da camada = câmera^Z com Z ∈ {0,55 · 0,85 · 1,0 · 1,22} em volta
+  do ponto fixo; zoom exponencial (constante em log) com PLATÔS; recortes animam on twos
+  (12,5 poses/s) só durante os mergulhos — nos platôs tudo para (imobilidade real);
+  emenda escondida no portal: raio_portal × razão = 175 × 6,6 = 1155 > meia-diagonal 1101.
+  Função pura de t via window.seek(t); RNG só CM.rand; sem rAF, CSS animation, Date.
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #efe6d4; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv, sp, P, easeInOut, rand } = window.CM;
+  const D = {
+    duration: 7.6,
+    caption: "SUA MARCA",
+    caption_t: 6.45,
+    holds: [[0, 0.2], [1.9, 2.6], [4.3, 5.0], [6.7, 7.6]],   // mergulho já no quadro 5; platôs de 17 q; cauda de 20 q
+    R: 6.6, portal_r: 175, cx: 960, cy: 520,
+    ink: "#2f2822", accent: "#c65a32", climax: "#d9a441", white: "#f5f0e4", photo: "#e9e1cf",
+    w0_sky: "#efe6d4", w0_kraft: "#c9ab88", w0_kraft2: "#b08f6c", w0_front: "#5b4a3a",
+    w1_sky: "#dfe3de", w1_sea: ["#b2bcbc", "#a2aeaf", "#93a0a2", "#859295"], w1_rock: "#4d5051",
+    w2_sky: "#ebe5d8", w2_tower: "#bcb09a", w2_roof: "#6e604f", w2_front: "#3b352f",
+    w3_sky: "#2e3137", w3_star: "#efe6d4"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const CX = C.cx, CY = C.cy, R = C.R, RP = C.portal_r, NLEV = 4;
+  const TAU = Math.PI * 2;
+  const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+
+  // ---------- geometria ----------
+  function noise1(u, seed) {
+    const i = Math.floor(u), f = u - i;
+    const a = rand(seed * 31.7 + i * 1.618) * 2 - 1, b = rand(seed * 31.7 + (i + 1) * 1.618) * 2 - 1;
+    return a + (b - a) * f * f * (3 - 2 * f);
+  }
+  function catmull(pts, k, closed) {
+    const out = [], n = pts.length;
+    const g = i => closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))];
+    const segs = closed ? n : n - 1;
+    for (let i = 0; i < segs; i++) {
+      const p0 = g(i - 1), p1 = g(i), p2 = g(i + 1), p3 = g(i + 2);
+      for (let j = 0; j < k; j++) {
+        const t = j / k, t2 = t * t, t3 = t2 * t;
+        out.push([
+          0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+          0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)]);
+      }
+    }
+    if (!closed) out.push(pts[n - 1]);
+    return out;
+  }
+  function resample(poly, step, closed) {
+    const out = [poly[0]], n = poly.length, segs = closed ? n : n - 1;
+    let carry = 0;
+    for (let i = 0; i < segs; i++) {
+      const a = poly[i], b = poly[(i + 1) % n];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 1e-6) continue;
+      let d = step - carry;
+      while (d <= L) { out.push([a[0] + (b[0] - a[0]) * d / L, a[1] + (b[1] - a[1]) * d / L]); d += step; }
+      carry = L - (d - step);
+    }
+    return out;
+  }
+  function torn(poly, seed, tear) {
+    const pts = resample(poly, 4, true);
+    const path = new Path2D();
+    let s = 0, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let i = 0; i < pts.length; i++) {
+      if (i) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      const u = s * 0.05;
+      const x = pts[i][0] + (noise1(u, seed) + noise1(u * 4.1, seed + 3) * 0.35) * tear;
+      const y = pts[i][1] + (noise1(u, seed + 7) + noise1(u * 4.1, seed + 9) * 0.35) * tear;
+      if (i) path.lineTo(x, y); else path.moveTo(x, y);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    path.closePath();
+    return { path, box: [x0, y0, x1 - x0, y1 - y0], seed };
+  }
+  function circlePoly(cx, cy, r, n = 64) { const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; }
+  function ellPoly(cx, cy, rx, ry, n = 48, wob = 0, seed = 0) {
+    const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU, j = 1 + (wob ? noise1(i * 0.6, seed) * wob : 0); p.push([cx + Math.cos(a) * rx * j, cy + Math.sin(a) * ry * j]); } return p;
+  }
+  function ridge(x0, x1, ctrl, bottom, k = 10) { return catmull(ctrl, k, false).concat([[x1, bottom], [x0, bottom]]); }
+  // desloca um polígono para fora (normal média por vértice) — margem branca de tesoura
+  function offsetPoly(poly, m) {
+    const pts = resample(poly, 6, true), n = pts.length, out = [];
+    let area = 0; for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+    const sgn = area > 0 ? 1 : -1;
+    for (let i = 0; i < n; i++) {
+      const a = pts[(i - 2 + n) % n], b = pts[(i + 2) % n];
+      const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      out.push([pts[i][0] + sgn * dy / l * m, pts[i][1] - sgn * dx / l * m]);
+    }
+    return out;
+  }
+  function pip(x, y, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c;
+    }
+    return c;
+  }
+
+  // ---------- textura de papel + "mip" (nunca amplia a trama além de 2×) ----------
+  function makeTexture(size, seed) {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d');
+    let k = 0; const r = () => rand(seed * 1000 + (k++) * 0.7131);
+    g.fillStyle = '#808080'; g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 900; i++) { const sh = Math.round(100 + r() * 60); g.fillStyle = `rgba(${sh},${sh},${sh},0.08)`; g.beginPath(); g.arc(r() * size, r() * size, 6 + r() * 26, 0, TAU); g.fill(); }
+    for (let i = 0; i < 1400; i++) {
+      g.strokeStyle = r() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.18)'; g.lineWidth = 0.6 + r() * 0.8;
+      const x = r() * size, y = r() * size, a = r() * Math.PI, l = 3 + r() * 12, bend = (r() - 0.5) * 4;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + bend, y + Math.sin(a) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    for (let i = 0; i < 2500; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.25)'; g.fillRect(r() * size, r() * size, 1, 1); }
+    return c;
+  }
+  const TEX = ctx.createPattern(makeTexture(512, 11), 'repeat');
+  let S_EFF = 1;                                    // escala em tela da camada corrente (para o mip)
+  function texLevel(g, pc, m, a) {
+    const k = Math.pow(2, -Math.max(0, m));
+    g.save(); g.clip(pc.path);
+    g.globalAlpha = a; g.globalCompositeOperation = 'overlay';
+    TEX.setTransform(new DOMMatrix().translate((pc.seed * 97) % 512, (pc.seed * 57) % 512).scale(k));
+    g.fillStyle = TEX;
+    const b = pc.box; g.fillRect(b[0] - 8, b[1] - 8, b[2] + 16, b[3] + 16);
+    g.restore();
+  }
+  function texture(g, pc, alpha) {
+    const a = alpha * smooth(0.28, 0.6, S_EFF);
+    if (a <= 0.004) return;
+    const L = Math.log2(Math.max(S_EFF, 1e-3)), m0 = Math.floor(Math.max(0, L)), fr = Math.max(0, L) - m0;
+    const up = smooth(0.72, 1.0, fr);
+    if (up < 1) texLevel(g, pc, m0, a * (1 - up));
+    if (up > 0) texLevel(g, pc, m0 + 1, a * up);
+  }
+  const LIGHT = { x: -0.7, y: 0.7 }, LN = Math.hypot(LIGHT.x, LIGHT.y), lx = LIGHT.x / LN, ly = LIGHT.y / LN;
+  function shadowOn(g, s = 8) { g.shadowColor = 'rgba(40,30,20,0.34)'; g.shadowBlur = s; g.shadowOffsetY = s * 0.45; g.shadowOffsetX = -s * 0.2; }
+  function shadowOff(g) { g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetX = 0; g.shadowOffsetY = 0; }
+  function paper(g, pc, fill, o = {}) {
+    g.save();
+    if (o.shadow !== 0) shadowOn(g, o.shadow == null ? 8 : o.shadow);
+    g.fillStyle = fill; g.fill(pc.path);
+    g.restore();
+    if (o.rim) {
+      g.save(); g.clip(pc.path); g.fillStyle = o.rim[0]; g.fill(pc.path);
+      g.translate(lx * o.rim[1], ly * o.rim[1]); g.fillStyle = fill; g.fill(pc.path); g.restore();
+    }
+    texture(g, pc, o.tex == null ? 0.3 : o.tex);
+    if (o.edge !== false) { g.save(); g.strokeStyle = 'rgba(255,250,238,0.34)'; g.lineWidth = 1.3 / Math.max(0.2, S_EFF); g.stroke(pc.path); g.restore(); }
+  }
+
+  // ---------- recorte em meio-tom (retícula 45°) com margem branca ----------
+  function halftone(poly, f, cell, seed, margin = 9) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    poly.forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; });
+    const path = new Path2D(); poly.forEach((p, i) => i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1])); path.closePath();
+    const dots = []; let sum = 0, cnt = 0;
+    const ca = Math.SQRT1_2, sa = Math.SQRT1_2;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, half = Math.hypot(x1 - x0, y1 - y0) / 2 + cell;
+    for (let u = -half; u <= half; u += cell) for (let v = -half; v <= half; v += cell) {
+      const x = mx + u * ca - v * sa, y = my + u * sa + v * ca;
+      if (x < x0 - cell || x > x1 + cell || y < y0 - cell || y > y1 + cell) continue;
+      if (!pip(x, y, poly)) continue;
+      const d = clamp(f(x, y)); sum += d; cnt++;
+      const r = cell * 0.5 * Math.sqrt(d) * 1.32;
+      if (r > 0.22) dots.push(x, y, r);
+    }
+    return { path, dots: new Float32Array(dots), cell, mean: cnt ? sum / cnt : 0.4, border: torn(offsetPoly(poly, margin), seed, 1.6) };
+  }
+  function drawHalftone(g, H, tone) {
+    // margem branca recortada na tesoura, com sombra própria
+    g.save(); shadowOn(g, 7); g.fillStyle = C.white; g.fill(H.border.path); g.restore();
+    texture(g, H.border, 0.22);
+    g.save(); g.clip(H.path);
+    g.fillStyle = tone || C.photo; g.fill(H.path);
+    const px = H.cell * S_EFF, w = smooth(1.3, 2.8, px);
+    if (w < 1) { g.globalAlpha = (1 - w) * H.mean * 0.9; g.fillStyle = C.ink; g.fill(H.path); }
+    if (w > 0) {
+      const iv = g.getTransform().inverse();
+      const a = iv.transformPoint({ x: 0, y: 0 }), b = iv.transformPoint({ x: 1920, y: 1080 });
+      const vx0 = Math.min(a.x, b.x), vx1 = Math.max(a.x, b.x), vy0 = Math.min(a.y, b.y), vy1 = Math.max(a.y, b.y);
+      g.globalAlpha = w; g.fillStyle = C.ink; g.beginPath();
+      const Dd = H.dots;
+      for (let i = 0; i < Dd.length; i += 3) {
+        const x = Dd[i], y = Dd[i + 1], r = Dd[i + 2];
+        if (x + r < vx0 || x - r > vx1 || y + r < vy0 || y - r > vy1) continue;
+        g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU);
+      }
+      g.fill();
+    }
+    g.restore();
+    g.save(); g.strokeStyle = 'rgba(255,252,244,0.5)'; g.lineWidth = 1.2 / Math.max(0.2, S_EFF); g.stroke(H.border.path); g.restore();
+  }
+
+  // ---------- MUNDO 0 · SERRA ----------
+  const MTN_CTRL = [[-700, 640], [-300, 520], [60, 430], [330, 505], [560, 404], [820, 520],
+      [1100, 540], [1330, 430], [1560, 360], [1820, 480], [2100, 420], [2380, 520], [2620, 600]];
+  const MTN_TOP = catmull(MTN_CTRL, 16, false);
+  function yTop(x) {
+    for (let i = 1; i < MTN_TOP.length; i++) if (MTN_TOP[i][0] >= x) {
+      const a = MTN_TOP[i - 1], b = MTN_TOP[i]; return lerp(a[1], b[1], clamp((x - a[0]) / ((b[0] - a[0]) || 1)));
+    }
+    return MTN_TOP[MTN_TOP.length - 1][1];
+  }
+  const W0 = {
+    far: halftone(ridge(-700, 2620, MTN_CTRL, 800, 16),
+      (x, y) => {                                    // foto de serra: face pela inclinação do cume, esporões, neve, névoa
+        const d = y - yTop(x), sl = (yTop(x + 8) - yTop(x - 8)) / 16;
+        const face = 0.5 + 0.42 * Math.tanh(sl * 2.6);
+        const spur = 0.5 + 0.5 * noise1((x + d * 0.8) * 0.013, 5);
+        const f2 = face * 0.62 + spur * 0.38;
+        const snow = smooth(6, 64, d + noise1(x * 0.03, 8) * 22);
+        const haze = smooth(90, 330, d);
+        return clamp(0.07 + f2 * 0.82 * snow * (1 - 0.55 * haze) + 0.05 * noise1(x * 0.06 + y * 0.04, 9));
+      }, 7, 201, 10),
+    kraft: torn(ridge(-900, 2820, [[-900, 760], [-400, 712], [120, 736], [620, 700], [1120, 744], [1620, 706], [2120, 740], [2820, 716]], 4000), 211, 2.4),
+    kraft2: torn(ridge(-900, 2820, [[-900, 850], [-300, 826], [300, 860], [900, 820], [1500, 856], [2100, 824], [2820, 852]], 4000), 212, 2.4),
+    front: torn(ridge(-1200, 3100, [[-1200, 1000], [-500, 960], [100, 1010], [600, 950], [1150, 1016], [1700, 956], [2300, 1004], [3100, 970]], 4000), 213, 2.6),
+    balloon: halftone(catmull([[0, -96], [70, -70], [86, -8], [52, 60], [14, 96], [-14, 96], [-52, 60], [-86, -8], [-70, -70]], 6, true),
+      (x, y) => clamp(0.18 + 0.62 * Math.pow(clamp((x + 60) / 150), 1.4) + 0.12 * Math.abs(Math.sin(x * 0.06))), 6, 221, 8),
+    basket: halftone([[-20, 112], [20, 112], [16, 140], [-16, 140]], () => 0.8, 5, 222, 6)
+  };
+  // ---------- MUNDO 1 · MAR ----------
+  function waveTop(y0, amp, per, seed) {
+    const pts = []; for (let x = -1300; x <= 3200; x += per / 2) pts.push([x, y0 + (((x / (per / 2)) | 0) % 2 ? amp : -amp) * 0.5 + noise1(x * 0.01, seed) * 4]);
+    return pts;
+  }
+  const W1 = {
+    headland: halftone(ridge(-700, 760, [[-700, 700], [-420, 610], [-120, 574], [180, 590], [420, 630], [600, 668], [760, 700]], 720, 10),
+      (x, y) => clamp(0.35 + 0.35 * clamp((y - 570) / 140) + noise1(x * 0.03, 7) * 0.15), 7, 301, 9),
+    lighthouse: halftone([[292, 604], [372, 604], [360, 398], [304, 398]],
+      (x, y) => { const band = Math.floor((y - 398) / 40) % 2 === 0 ? 0.62 : 0.12; const cyl = Math.pow(Math.abs((x - 332) / 40), 1.6) * 0.3; return clamp(band + cyl); }, 5, 302, 7),
+    lamp: halftone([[296, 398], [368, 398], [368, 350], [332, 318], [296, 350]], (x, y) => y < 356 ? 0.78 : 0.18, 5, 303, 7),
+    sea: [0, 1, 2, 3].map(i => torn(catmull(waveTop(676 + i * 76, 14 + i * 3, 110 + i * 30, 310 + i), 3, false).concat([[3200, 4000], [-1300, 4000]]), 311 + i, 1.8)),
+    clouds: [[300, 210, 170, 46, 351], [1640, 170, 140, 40, 352], [1240, 330, 90, 26, 353]].map(([x, y, rx, ry, sd]) => torn(catmull(ellPoly(x, y, rx, ry, 9, 0.2, sd), 6, true), sd, 1.8)),
+    rockL: torn(catmull([[-900, 1080], [-600, 1000], [-300, 958], [0, 972], [220, 1008], [330, 1068], [300, 1140], [-100, 1300], [-900, 1640]], 6, true), 321, 2.6),
+    rockR: torn(catmull([[2800, 1080], [2500, 1000], [2200, 966], [1900, 980], [1700, 1010], [1592, 1070], [1620, 1142], [2000, 1300], [2800, 1640]], 6, true), 322, 2.6),
+    hull: halftone([[-92, 0], [92, 0], [66, 40], [-66, 40]], (x, y) => clamp(0.55 + (y / 40) * 0.35), 5, 331, 7),
+    sail: torn([[6, -8], [6, -150], [86, -8]], 332, 1.4),
+    sail2: torn([[-4, -8], [-4, -126], [-70, -8]], 333, 1.4),
+    moon: (() => {
+      const ring = []; const n = 96;
+      for (let i = 0; i < n; i++) { const a = i / n * TAU; ring.push([Math.cos(a) * RP * 1.2, Math.sin(a) * RP * 1.2]); }
+      return halftone(ring, (x, y) => {
+        const r = Math.hypot(x, y) / (RP * 1.2);
+        let d = 0.10 + 0.34 * Math.pow(r, 3);
+        [[0.3, -0.6, 0.18], [-0.55, 0.2, 0.22], [0.6, 0.45, 0.14], [-0.2, 0.75, 0.12], [0.75, -0.15, 0.1]].forEach(([mx, my, mr]) => {
+          const dd = Math.hypot(x / (RP * 1.2) - mx, y / (RP * 1.2) - my); if (dd < mr) d += 0.32 * (1 - dd / mr);
+        });
+        return d;
+      }, 6.5, 341, 10);
+    })()
+  };
+  // ---------- MUNDO 2 · CIDADE ----------
+  const bld = [];
+  for (let i = 0, x = -900; x < 2800; i++) {
+    const w = 110 + rand(i * 3.1 + 5) * 150, h = 170 + rand(i * 7.7 + 1) * 250;
+    if (!(x + w > 700 && x < 1220)) bld.push([x, 720 - h, w, h, i]);
+    x += w + 14;
+  }
+  const W2 = {
+    skyline: bld.map(([x, y, w, h, i]) => halftone([[x, y], [x + w, y], [x + w, 720], [x, 720]], (px, py) => {
+      const lx = px - x, ly = py - y, col = Math.floor((lx - 10) / 36), row = Math.floor((ly - 18) / 50);
+      const wx = lx - 10 - col * 36, wy = ly - 18 - row * 50;
+      const inWin = col >= 0 && row >= 0 && wx > 6 && wx < 26 && wy > 8 && wy < 36 && lx < w - 12;
+      const tone = 0.34 + rand(i * 5.7 + 3) * 0.22 + (lx / w) * 0.16;
+      if (inWin) return rand(i * 100 + col * 7.3 + row * 13.1) > 0.72 ? 0.05 : 0.86;
+      return clamp(tone + noise1(px * 0.03 + i, 9) * 0.05);
+    }, 5, 400 + i, 8)),
+    houses: torn((() => {
+      const pts = [[-1300, 4000], [-1300, 800]];
+      for (let i = 0, x = -1300; x < 3200; i++) {
+        const w = 120 + rand(i * 4.3 + 9) * 110, y0 = 790 + rand(i * 2.1 + 4) * 40, ph = 40 + rand(i * 6.6) * 40;
+        pts.push([x, y0], [x + w / 2, y0 - ph], [x + w, y0]); x += w;
+      }
+      pts.push([3200, 800], [3200, 4000]); return pts;
+    })(), 425, 2.0),
+    tower: torn([[722, 4000], [722, 262], [1198, 262], [1198, 4000]], 421, 2.2),
+    roof: torn([[690, 272], [960, 96], [1230, 272]], 422, 2.0),
+    front: torn([[-1200, 4000], [-1200, 1000], [-700, 1000], [-700, 950], [-560, 950], [-560, 1000], [-200, 1000], [-200, 1036],
+      [260, 1036], [260, 976], [330, 976], [330, 1036], [640, 1036], [640, 1060], [1300, 1060], [1300, 1010], [1600, 1010],
+      [1600, 960], [1660, 960], [1660, 1010], [2100, 1010], [2100, 990], [3100, 990], [3100, 4000], [-1200, 4000]], 431, 2.4),
+    blimp: halftone(ellPoly(0, 0, 120, 38, 40), (x, y) => clamp(0.2 + 0.55 * clamp((y + 38) / 76) + 0.1 * Math.abs(Math.sin(x * 0.08))), 5, 441, 7)
+  };
+  // ---------- MUNDO 3 · COSMOS ----------
+  const stars = [];
+  for (let i = 0; i < 70; i++) {
+    const x = rand(i * 5.3 + 2) * 2400 - 240, y = rand(i * 9.1 + 7) * 1300 - 110;
+    if (Math.abs(x - CX) < 520 && Math.abs(y - CY) < 150) continue;       // livre p/ a legenda
+    const r = 5 + rand(i * 2.9) * 9;
+    const pts = []; for (let k = 0; k < 8; k++) { const a = k / 8 * TAU - Math.PI / 2, rr = k % 2 ? r * 0.34 : r; pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+    stars.push(torn(pts, 500 + i, 0.5));
+  }
+  const W3 = {
+    stars,
+    planet: halftone(circlePoly(1470, 300, 150, 72), (x, y) => clamp(0.12 + 0.7 * clamp((x - 1370 + (y - 250) * 0.4) / 260) + 0.18 * (Math.sin((y - 300) * 0.07) * 0.5 + 0.5)), 6, 511, 10),
+    ring: (() => { const a = torn(ellPoly(1470, 300, 270, 58, 96), 512, 1.2), b = torn(ellPoly(1470, 300, 196, 36, 96).reverse(), 513, 1.0);
+                   const path = new Path2D(); path.addPath(a.path); path.addPath(b.path); return { path, box: a.box, seed: 512 }; })(),
+    moon: halftone((() => { const p = []; for (let i = 0; i <= 40; i++) { const a = -Math.PI / 2 + i / 40 * Math.PI; p.push([420 + Math.cos(a) * 118, 380 + Math.sin(a) * 118]); } for (let i = 40; i >= 0; i--) { const a = -Math.PI / 2 + i / 40 * Math.PI; p.push([420 + Math.cos(a) * 64, 380 + Math.sin(a) * 118]); } return p; })(),
+      (x, y) => clamp(0.08 + 0.3 * Math.pow(clamp((x - 400) / 140), 2) + noise1(x * 0.05 + y * 0.03, 3) * 0.12), 6, 521, 8),
+    earth: halftone((() => { const p = []; for (let i = 0; i <= 80; i++) { const a = Math.PI + 0.25 + i / 80 * (Math.PI - 0.5); p.push([960 + Math.cos(a) * 1500, 2420 + Math.sin(a) * 1500]); } p.push([2600, 4000], [-700, 4000]); return p; })(),
+      (x, y) => {
+        const r = Math.hypot(x - 960, y - 2420) / 1500;
+        const cont = noise1(x * 0.0042 + y * 0.0021, 11) * 0.65 + noise1(x * 0.011 - y * 0.007, 12) * 0.35;
+        let d = cont > 0.12 ? 0.30 : 0.58;
+        const cloud = noise1(x * 0.0055 + y * 0.022, 13) * 0.7 + noise1(x * 0.019 + y * 0.05, 14) * 0.3;
+        if (cloud > 0.3) d = 0.06 + (0.3 - Math.min(0.3, cloud - 0.3)) * 0.2;
+        return clamp(d + smooth(0.93, 1.0, r) * 0.3);
+      }, 7, 531, 10)
+  };
+
+  // ---------- relógio de câmera: log-constante nos mergulhos, platôs parados ----------
+  function camK(t) {
+    const H = C.holds;
+    for (let i = 0; i < H.length; i++) {
+      if (t <= H[i][1]) return i;
+      // curva cúbica (pico de velocidade 1,5× a média): mais perto de "constante em log" que a quíntica
+      if (i + 1 < H.length && t < H[i + 1][0]) { const u = inv(H[i][1], H[i + 1][0], t); return i + u * u * (3 - 2 * u); }
+    }
+    return H.length - 1;
+  }
+  // tempo local dos recortes: só anda fora dos platôs (poses on twos param nos holds)
+  function localT(t) {
+    let acc = 0; const H = C.holds;
+    for (let i = 0; i < H.length; i++) {
+      const a = H[i][1], b = i + 1 < H.length ? H[i + 1][0] : 1e9;
+      if (t > a) acc += Math.min(t, b) - a;
+    }
+    return Math.floor(acc * 12.5) / 12.5;             // on twos: 12,5 poses/s
+  }
+
+  // camada com parallax: escala s^p em volta do ponto fixo
+  function layer(g, s, p, fn) {
+    const sl = Math.pow(s, p);
+    const prev = S_EFF; S_EFF = sl;
+    g.save(); g.translate(CX, CY); g.scale(sl, sl); g.translate(-CX, -CY);
+    fn(); g.restore(); S_EFF = prev;
+  }
+  function inkBird(g, x, y, sc, up) {
+    g.save(); g.translate(x, y); g.scale(sc, sc);
+    g.strokeStyle = C.ink; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-30, up ? -14 : 6); g.quadraticCurveTo(-8, up ? 8 : -8, 0, 0); g.quadraticCurveTo(8, up ? 8 : -8, 30, up ? -14 : 6); g.stroke();
+    g.restore();
+  }
+
+  function drawBase(lv, t, s, lt) {
+    const g = ctx;
+    if (lv === 0) {
+      layer(g, s, 1.0, () => { g.fillStyle = C.w0_sky; g.fillRect(-4000, -4000, 9920, 9080); texture(g, SKYPC, 0.22); });
+      layer(g, s, 0.55, () => drawHalftone(g, W0.far));
+      layer(g, s, 0.85, () => {
+        const st = Math.round(lt * 12.5);
+        g.save(); g.translate(1450 + 22 * Math.sin(lt * 0.9), 290 + (rand(st * 1.7) - 0.5) * 8);
+        g.strokeStyle = C.ink; g.lineWidth = 3; g.beginPath(); g.moveTo(-40, 70); g.lineTo(-18, 114); g.moveTo(40, 70); g.lineTo(18, 114); g.stroke();
+        drawHalftone(g, W0.balloon); drawHalftone(g, W0.basket); g.restore();
+        [[560, 250, 1.0, 1.1], [690, 205, 0.8, 2.2], [470, 320, 0.7, 3.3]].forEach(([x, y, sc, sd]) =>
+          inkBird(g, x + 30 * Math.sin(lt * 0.8 + sd), y + (rand(sd * 9 + st) - 0.5) * 6, sc, st % 2 === 0));
+      });
+      layer(g, s, 1.0, () => { paper(g, W0.kraft, C.w0_kraft, { shadow: 9, rim: ['#d8bf9f', 3] }); paper(g, W0.kraft2, C.w0_kraft2, { shadow: 10, rim: ['#c19f7c', 3] }); });
+    } else if (lv === 1) {
+      layer(g, s, 1.0, () => { g.fillStyle = C.w1_sky; g.fillRect(-4000, -4000, 9920, 9080); texture(g, SKYPC, 0.22); });
+      layer(g, s, 0.45, () => { W1.clouds.forEach(pc => paper(g, pc, '#eef0ea', { shadow: 6, tex: 0.26 })); });
+      layer(g, s, 0.55, () => { drawHalftone(g, W1.headland); drawHalftone(g, W1.lighthouse); drawHalftone(g, W1.lamp); });
+      layer(g, s, 1.0, () => { W1.sea.forEach((pc, i) => paper(g, pc, C.w1_sea[i], { shadow: 9, rim: ['#c8d0cf', 2.5] })); });
+      layer(g, s, 0.85, () => {
+        const st = Math.round(lt * 12.5);
+        g.save(); g.translate(1390, 700 + (rand(st * 2.3 + 1) - 0.5) * 7); g.rotate((rand(st * 3.1 + 2) - 0.5) * 0.07);
+        paper(g, W1.sail2, C.w1_sky, { shadow: 6, tex: 0.3 }); paper(g, W1.sail, C.accent, { shadow: 6, tex: 0.3 });
+        g.strokeStyle = C.ink; g.lineWidth = 5; g.beginPath(); g.moveTo(2, 0); g.lineTo(2, -156); g.stroke();
+        drawHalftone(g, W1.hull); g.restore();
+        [[1180, 300, 0.8, 4.4], [1290, 250, 0.6, 5.5]].forEach(([x, y, sc, sd]) =>
+          inkBird(g, x + 26 * Math.sin(lt * 0.8 + sd), y + (rand(sd * 9 + st) - 0.5) * 6, sc, st % 2 === 1));
+      });
+    } else if (lv === 2) {
+      layer(g, s, 1.0, () => { g.fillStyle = C.w2_sky; g.fillRect(-4000, -4000, 9920, 9080); texture(g, SKYPC, 0.22); });
+      layer(g, s, 0.55, () => { W2.skyline.forEach(h => drawHalftone(g, h)); });
+      layer(g, s, 0.85, () => {
+        g.save(); g.translate(360 + 40 * lt, 190 + (rand(Math.round(lt * 12.5) * 1.3) - 0.5) * 5); drawHalftone(g, W2.blimp); g.restore();
+      });
+      layer(g, s, 0.8, () => {
+        paper(g, W2.houses, '#a69c89', { shadow: 10, rim: ['#bdb4a2', 3] });
+        g.save(); g.fillStyle = 'rgba(47,40,34,0.42)';
+        for (let i = 0; i < 60; i++) { const x = -1200 + i * 74 + rand(i * 3.3) * 20, y = 860 + (i % 3) * 70; if (x > 690 && x < 1230) continue; g.fillRect(x, y, 26, 36); }
+        g.restore();
+      });
+      layer(g, s, 1.0, () => {
+        paper(g, W2.tower, C.w2_tower, { shadow: 11, rim: ['#cfc4ae', 3] });
+        paper(g, W2.roof, C.w2_roof, { shadow: 9, rim: ['#8a7b69', 3] });
+        g.save(); g.fillStyle = 'rgba(47,40,34,0.55)';
+        for (let y = 760; y < 1100; y += 110) for (let x = 790; x < 1150; x += 118) g.fillRect(x, y, 40, 64);
+        g.restore();
+      });
+    } else {
+      layer(g, s, 1.0, () => { g.fillStyle = C.w3_sky; g.fillRect(-4000, -4000, 9920, 9080); texture(g, SKYPC, 0.26); });
+      layer(g, s, 0.55, () => {
+        W3.stars.forEach(pc => paper(g, pc, C.w3_star, { shadow: 3, tex: 0, edge: false }));
+        g.save(); g.beginPath(); g.rect(1100, 180, 800, 120); g.clip();       // metade de trás
+        paper(g, W3.ring, C.climax, { shadow: 6, tex: 0.3 }); g.restore();
+        drawHalftone(g, W3.planet);
+        g.save(); g.beginPath(); g.rect(1100, 300, 800, 120); g.clip();       // metade da frente
+        paper(g, W3.ring, C.climax, { shadow: 6, tex: 0.3 }); g.restore();
+      });
+      layer(g, s, 0.85, () => drawHalftone(g, W3.moon));
+    }
+  }
+  function drawPortal(lv, t, s, lt) {
+    const g = ctx;
+    layer(g, s, 1.0, () => {
+      if (lv === 0) {                                  // sol de papel (acento), raios on twos
+        const st = Math.round(lt * 12.5);
+        RAYS[st % 2].forEach(pc => paper(g, pc, C.accent, { shadow: 5, tex: 0.28 }));
+        paper(g, PORTAL.sun, C.accent, { shadow: 9, rim: ['#dc7c52', 4] });
+      } else if (lv === 1) {                           // lua em meio-tom
+        g.save(); g.translate(CX, CY); g.clip(MOON_ANN); drawHalftone(g, W1.moon, '#ece5d4'); g.restore();
+      } else if (lv === 2) {                           // mostrador do relógio (acento) com marcas
+        paper(g, PORTAL.clock, C.accent, { shadow: 9, rim: ['#dc7c52', 4] });
+        g.save(); g.strokeStyle = C.ink; g.lineCap = 'butt';
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * TAU, r1 = RP * 1.03, r2 = RP * (i % 3 ? 1.1 : 1.15);
+          g.lineWidth = i % 3 ? 5 : 9; g.beginPath(); g.moveTo(CX + Math.cos(a) * r1, CY + Math.sin(a) * r1); g.lineTo(CX + Math.cos(a) * r2, CY + Math.sin(a) * r2); g.stroke();
+        }
+        g.restore();
+      }
+    });
+  }
+  // anel do portal: coroa entre 0,985·RP (cobre a emenda do clip) e o raio externo
+  function ringPoly(r0, r1) { return [circlePoly(CX, CY, r1, 96), circlePoly(CX, CY, r0, 96).reverse()]; }
+  function tornRing(r0, r1, seed) {
+    const o = torn(circlePoly(CX, CY, r1, 96), seed, 1.6), i = torn(circlePoly(CX, CY, r0, 96).reverse(), seed + 1, 0.8);
+    const path = new Path2D(); path.addPath(o.path); path.addPath(i.path);
+    return { path, box: o.box, seed };
+  }
+  const PORTAL = { sun: tornRing(RP * 0.985, RP * 1.13, 610), clock: tornRing(RP * 0.985, RP * 1.19, 620) };
+  const MOON_ANN = (() => { const p = new Path2D(); p.arc(0, 0, RP * 1.2 + 16, 0, TAU); p.arc(0, 0, RP * 0.985, 0, TAU, true); return p; })();
+  // raios do sol: duas poses pré-cortadas (on twos)
+  const RAYS = [0, 1].map(ph => Array.from({ length: 18 }, (_, i) => {
+    const a = i / 18 * TAU + (ph ? 0.01 : -0.01), r1 = RP * 1.1, r2 = RP * (1.36 + 0.1 * rand(i * 3 + 1)), w = 0.08;
+    return torn([[CX + Math.cos(a - w) * r1, CY + Math.sin(a - w) * r1], [CX + Math.cos(a) * r2, CY + Math.sin(a) * r2], [CX + Math.cos(a + w) * r1, CY + Math.sin(a + w) * r1]], 600 + i, 1.0);
+  }));
+  const SKYPC = (() => { const p = new Path2D(); p.rect(-4000, -4000, 9920, 9080); return { path: p, box: [-700, -700, 3320, 2480], seed: 1 }; })();
+
+  function drawFront(lv, t, s) {
+    const g = ctx;
+    layer(g, s, 1.22, () => {
+      if (lv === 0) paper(g, W0.front, C.w0_front, { shadow: 12, rim: ['#77624e', 3] });
+      else if (lv === 1) { paper(g, W1.rockL, C.w1_rock, { shadow: 12, rim: ['#6a6d6d', 3] }); paper(g, W1.rockR, C.w1_rock, { shadow: 12, rim: ['#6a6d6d', 3] }); }
+      else if (lv === 2) paper(g, W2.front, C.w2_front, { shadow: 12, rim: ['#57504a', 3] });
+      else drawHalftone(g, W3.earth, '#c9cfd0');
+    });
+  }
+
+  // recursão: base → [clip] mundo interno [/clip] → anel do portal (cobre a emenda) → frente
+  function drawLevel(lv, t, Z, lt) {
+    const s = Z / Math.pow(R, lv);
+    drawBase(lv, t, s, lt);
+    if (lv < NLEV - 1) {
+      ctx.save();
+      ctx.beginPath(); ctx.arc(CX, CY, RP * s, 0, TAU); ctx.clip();
+      if (Z / Math.pow(R, lv + 1) > 0.0008) drawLevel(lv + 1, t, Z, lt);   // sempre os 4 níveis: o mais fundo nasce subpixel (sem pop)
+      else { ctx.fillStyle = [C.w1_sky, C.w2_sky, C.w3_sky][lv]; ctx.fillRect(0, 0, 1920, 1080); }
+      ctx.restore();
+      drawPortal(lv, t, s, lt);
+    }
+    drawFront(lv, t, s);
+  }
+
+  // legenda final: etiqueta de papel medida depois das fontes
+  let capFont = 72, capW = 0, capPc = null;
+  function layoutCaption() {
+    ctx.font = `800 ${capFont}px "Inter"`;
+    const sp_ = capFont * 0.06;
+    const w = ctx.measureText(C.caption).width + sp_ * (C.caption.length - 1);
+    if (w + 110 > 1500) capFont = Math.max(40, Math.floor(capFont * 1390 / w));
+    ctx.font = `800 ${capFont}px "Inter"`;
+    capW = ctx.measureText(C.caption).width + capFont * 0.06 * (C.caption.length - 1) + 110;
+    const h = capFont + 58;
+    capPc = torn([[-capW / 2, -h / 2], [capW / 2, -h / 2 - 4], [capW / 2 + 5, h / 2], [-capW / 2 + 2, h / 2 + 3]], 701, 1.8);
+  }
+  function drawCaption(t) {
+    if (t < C.caption_t) return;
+    // mola assenta de VERDADE (resíduo < 0,01 px cortado aos 0,7 s): sem cintilação de antialias no hold final
+    const g = ctx, u = t - C.caption_t >= 0.7 ? 1 : clamp(sp(t, C.caption_t, P.MORPH)), op = clamp(inv(C.caption_t, C.caption_t + 0.16, t));
+    g.save(); g.globalAlpha = op;
+    g.translate(CX, CY + (1 - u) * 50); g.rotate(lerp(-5, -1.6, u) * Math.PI / 180);
+    const prev = S_EFF; S_EFF = 1;
+    paper(g, capPc, '#f1e6cc', { shadow: 12, tex: 0.34 });
+    S_EFF = prev;
+    g.fillStyle = C.ink; g.font = `800 ${capFont}px "Inter"`; g.textBaseline = 'middle';
+    let x = -capW / 2 + 55; const spc = capFont * 0.06;
+    for (const ch of C.caption) { g.fillText(ch, x, 3); x += g.measureText(ch).width + spc; }
+    g.restore();
+  }
+
+  window.seek = function (t) {
+    const g = ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, 1920, 1080);
+    const k = camK(t), Z = Math.pow(R, k), lt = localT(t);
+    const first = Math.max(0, Math.min(NLEV - 1, Math.floor(k - 0.02)));
+    drawLevel(first, t, Z, lt);
+    drawCaption(t);
+    const vg = g.createRadialGradient(CX, CY, 520, CX, CY, 1260);
+    vg.addColorStop(0, 'rgba(50,38,24,0)'); vg.addColorStop(1, 'rgba(50,38,24,0.18)');
+    g.fillStyle = vg; g.fillRect(0, 0, 1920, 1080);
+  };
+
+  document.fonts.load('800 72px "Inter"')
+    .then(() => document.fonts.ready)
+    .then(() => { layoutCaption(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

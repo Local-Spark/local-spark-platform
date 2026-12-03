@@ -56,18 +56,25 @@ async def lab_feedback(
 
 
 @creation_lab_router.get("/runs/{run_id}/results/{version_id}/download")
-async def lab_result_download(request: Request, actor: Actor, run_id: UUID, version_id: UUID) -> Response:
+async def lab_result_download(
+    request: Request,
+    actor: Actor,
+    run_id: UUID,
+    version_id: UUID,
+    page: Annotated[int | None, Query(ge=1, le=5)] = None,
+) -> Response:
     mime, data = await CreationLabResults(request.app.state.settings, request.app.state.database).download(
-        actor, run_id, version_id
+        actor, run_id, version_id, page
     )
     suffix = {"video/mp4": "mp4", "image/png": "png", "image/jpeg": "jpg"}[mime]
+    filename = f"{version_id}-p{page}" if page is not None else str(version_id)
     return Response(
         data,
         media_type=mime,
         headers={
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": f'attachment; filename="{version_id}.{suffix}"',
+            "Content-Disposition": f'attachment; filename="{filename}.{suffix}"',
         },
     )
 
@@ -288,6 +295,28 @@ async def resume_lab_storyboard(
     )
 
 
+@creation_lab_router.post("/runs/{run_id}/resume/plan/{source_effect_id}", status_code=202)
+async def resume_interrupted_lab_plan(
+    request: Request,
+    response: Response,
+    actor: Actor,
+    run_id: UUID,
+    source_effect_id: UUID,
+) -> dict[str, Any]:
+    from uuid import uuid5
+
+    from app.services.creation_lab_motion_resume import request_resume
+
+    response.headers["Cache-Control"] = "no-store"
+    return await request_resume(
+        LabMotionRequests(request.app.state.settings, request.app.state.database, run_id),
+        actor,
+        source=source_effect_id,
+        operation=uuid5(source_effect_id, "authorized-plan-retry"),
+        retry_interrupted_plan=True,
+    )
+
+
 @creation_lab_router.get("/runs/{run_id}/checkpoints")
 async def lab_checkpoints(request: Request, response: Response, actor: Actor, run_id: UUID) -> list[dict[str, Any]]:
     response.headers["Cache-Control"] = "no-store"
@@ -342,7 +371,7 @@ async def execution_requests(request: Request, actor: UUID, run_id: UUID) -> Lab
     from app.services.creation_lab_images import LabImageRequests
 
     row = await drafts(request).get(actor, run_id)
-    adapter = LabMotionRequests if row["format"] == "reel" else LabImageRequests
+    adapter = LabMotionRequests if row["format"] in LabMotionRequests.formats else LabImageRequests
     return adapter(request.app.state.settings, request.app.state.database, run_id)
 
 

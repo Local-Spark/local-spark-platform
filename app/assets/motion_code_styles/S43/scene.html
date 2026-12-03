@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S43 · timeline-drag-editor — editor de vídeo em miniatura (FACTS S43, lote E) · rodada 2.
+  Layout de editor de verdade: bandeja GERADOS (esq.), monitor de PROGRAMA (dir.) e a
+  timeline embaixo com trilhas V2 B-ROLL / V1 CÂMERA (miniaturas nítidas do apresentador,
+  desenhadas em vetor, determinísticas — nunca borrão) / A1 VOZ. Toda mudança tem causa
+  visível: o cursor pega o bloco laranja "✦ Motion graphic" na bandeja, ARRASTA (o bloco
+  segue com lag de mola, sombra só enquanto levantado), o slot acende ANTES do encaixe e
+  o snap magnético puxa com mola rápida; a bandeja recebe a próxima peça gerada (barra de
+  progresso); o cursor aperta ▶ e o playhead corre LINEAR (é máquina): o monitor mostra o
+  que está sob o playhead (b-roll → câmera → o motion graphic entrando → câmera) e o bloco
+  pulsa enquanto toca. Pausa com novo clique. Tudo função de t em window.seek(t).
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #headline { position: absolute; left: 100px; top: 80px; width: 1000px; font: 700 62px/1.08 "Archivo", sans-serif;
+              font-stretch: 102%; letter-spacing: -0.015em; }
+  #sub { position: absolute; left: 102px; top: 164px; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .14em; }
+  .box { position: absolute; border-radius: 18px; box-sizing: border-box; }
+  .lab { position: absolute; font: 600 26px/1 "JetBrains Mono", monospace; letter-spacing: .14em; white-space: nowrap; }
+  .chip { position: absolute; width: 360px; height: 92px; border-radius: 10px; box-sizing: border-box;
+          font: 650 29px/92px "Archivo", sans-serif; text-align: center; white-space: nowrap; overflow: hidden; }
+  .tlabel { position: absolute; left: 30px; width: 260px; white-space: nowrap;
+            font: 600 26px/1 "JetBrains Mono", monospace; letter-spacing: .06em; }
+  .tick { position: absolute; top: 0; font: 400 22px/1 "JetBrains Mono", monospace; }
+  #playhead { position: absolute; top: 72px; width: 2px; }
+  #phcap { position: absolute; top: -14px; left: -7px; width: 0; height: 0;
+           border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 12px solid; }
+  #cursor { position: absolute; left: 0; top: 0; width: 46px; height: 46px; z-index: 50; }
+  #tc { position: absolute; font: 600 30px/1 "JetBrains Mono", monospace; letter-spacing: .06em;
+        font-variant-numeric: tabular-nums; }
+  #play { position: absolute; width: 58px; height: 42px; border-radius: 8px; box-sizing: border-box; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="headline"></div>
+  <div id="sub"></div>
+  <div class="box" id="bin"><div class="lab" id="binlab"></div></div>
+  <div class="box" id="viewer"><canvas id="vcv" width="640" height="360"></canvas>
+    <div class="lab" id="vlab"></div><div id="tc"></div><div id="play"><canvas id="pcv" width="58" height="42"></canvas></div></div>
+  <div class="box" id="panel"><div id="ruler"></div><div id="playhead"><div id="phcap"></div></div></div>
+  <div class="chip" id="gen2"><span id="gen2t"></span><div id="gen2bar"></div></div>
+  <div class="chip" id="mblock"></div>
+  <svg id="cursor" viewBox="0 0 32 32">
+    <path d="M8 3 L8 26 L14 20.5 L18 29 L21.5 27.4 L17.5 19 L25 18.5 Z"
+          fill="#F2F0EA" stroke="#12161C" stroke-width="1.6" stroke-linejoin="round"/>
+  </svg>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, spring, easeInOut, easeOut, rand } = window.CM;
+  const D = {
+    duration: 6.2,
+    bg0: "#181D24", bg1: "#10141A", panel: "#1C222B", edge: "rgba(232,228,220,.08)",
+    ink: "#E8E4DC", dim: "#8A93A3", cellBg: "#2E3642", cellInk: "#C7D0DC",
+    accent: "#F2762E", accentInk: "#241305",
+    headline: "O motion entra na sua timeline",
+    sub: "EDITOR · LINHA DO TEMPO",
+    binLabel: "GERADOS",
+    viewerLabel: "PROGRAMA",
+    blockLabel: "✦ Motion graphic",
+    nextLabel: "✦ Lower third",
+    tracks: { v2: "V2 · B-ROLL", v1: "V1 · CÂMERA", a1: "A1 · VOZ" },
+    clipsV1: [ { x: 300, w: 420, name: "A037_C001.braw" }, { x: 740, w: 560, name: "A037_C002.braw" },
+               { x: 1320, w: 380, name: "A037_C003.braw" } ],
+    clipV2: { x: 300, w: 320, name: "b-roll_01.mov" },
+    slot: { x: 660, w: 360 },
+    ticks: ["00:00", "00:04", "00:08", "00:12", "00:16", "00:20"],
+    park: 608, playTo: 960,                     // playhead (px do painel): estacionado -> pausa DENTRO do motion
+    t: { gen: 0.32, press: 0.4, dragEnd: 1.85, next: 2.66, nextDone: 3.24, toPlay: 2.72, playClick: 3.82, play: 3.86,
+         stop: 5.45, stopClick: 5.5 },
+    seed: 11
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  for (const k of ['tracks', 'clipV2', 'slot', 't']) C[k] = Object.assign({}, D[k], CFG[k] || {});
+  C.clipsV1 = CFG.clipsV1 || D.clipsV1;
+  C.ticks = CFG.ticks || D.ticks;
+  window.DURATION = C.duration;
+
+  const $ = (id) => document.getElementById(id);
+  $('stage').style.background = `radial-gradient(ellipse at 50% 30%, ${C.bg0} 0%, ${C.bg1} 100%)`;
+  $('headline').textContent = C.headline; $('headline').style.color = C.ink;
+  $('sub').textContent = C.sub; $('sub').style.color = C.dim;
+
+  // ---------- geometria ----------
+  const BIN = { x: 90, y: 236, w: 1010, h: 196 };
+  const VW = { x: 1190, y: 60, w: 640, h: 360 };             // monitor 16:9
+  const PX = 90, PY = 496, PW = 1740, PH = 440;              // painel da timeline
+  const ROWS = { v2: 92, v1: 206, a1: 330 }, RH = { v2: 92, v1: 104, a1: 70 };
+  const TX = 300, PXS = 280 / 4;                              // x da trilha no painel; px por segundo de timeline
+  const slotPos = { x: PX + C.slot.x, y: PY + ROWS.v2 };
+  const shelfPos = { x: BIN.x + 34, y: BIN.y + 74 };
+  const gen2Pos = { x: BIN.x + 34 + 390, y: BIN.y + 74 };
+
+  const bin = $('bin');
+  Object.assign(bin.style, { left: BIN.x + 'px', top: BIN.y + 'px', width: BIN.w + 'px', height: BIN.h + 'px',
+    background: 'rgba(46,54,66,.34)', border: `1.5px solid ${C.edge}` });
+  const binlab = $('binlab'); binlab.textContent = C.binLabel; binlab.style.color = C.dim;
+  Object.assign(binlab.style, { left: '34px', top: '26px' });
+  // vaga tracejada da 2ª peça (vazia até a geração)
+  const vaga = document.createElement('div');
+  Object.assign(vaga.style, { position: 'absolute', left: '422.5px', top: '72.5px', width: '360px', height: '92px',
+    border: '2px dashed rgba(138,147,163,.28)', borderRadius: '10px', boxSizing: 'border-box' });
+  bin.appendChild(vaga);
+  const viewer = $('viewer');
+  Object.assign(viewer.style, { left: VW.x + 'px', top: VW.y + 'px', width: VW.w + 'px', height: (VW.h + 58) + 'px',
+    background: '#0C0F13', border: `1.5px solid ${C.edge}`, overflow: 'hidden' });
+  const vcv = $('vcv'), vx = vcv.getContext('2d');
+  Object.assign(vcv.style, { position: 'absolute', left: '0', top: '0', width: VW.w + 'px', height: VW.h + 'px' });
+  const vlab = $('vlab'); vlab.textContent = C.viewerLabel; vlab.style.color = C.dim;
+  Object.assign(vlab.style, { left: '20px', top: (VW.h + 17) + 'px', fontSize: '24px' });
+  const tc = $('tc'); tc.style.color = C.ink; Object.assign(tc.style, { right: '96px', top: (VW.h + 14) + 'px' });
+  const play = $('play'); Object.assign(play.style, { right: '14px', top: (VW.h + 8) + 'px' });
+  const pcx = $('pcv').getContext('2d');
+
+  const panel = $('panel');
+  Object.assign(panel.style, { left: PX + 'px', top: PY + 'px', width: PW + 'px', height: PH + 'px',
+    background: C.panel, border: `1.5px solid ${C.edge}`, boxShadow: '0 30px 80px rgba(5,8,12,.5)' });
+  const ruler = $('ruler');
+  Object.assign(ruler.style, { position: 'absolute', left: TX + 'px', top: '34px', right: '40px', height: '30px' });
+  C.ticks.forEach((txt, i) => {
+    const el = document.createElement('div'); el.className = 'tick';
+    el.style.left = (i * 280) + 'px'; el.style.color = C.dim; el.textContent = txt; ruler.appendChild(el);
+    const ln = document.createElement('div');
+    Object.assign(ln.style, { position: 'absolute', left: (i * 280) + 'px', top: '28px', width: '1px', height: '8px',
+      background: 'rgba(138,147,163,.4)' });
+    ruler.appendChild(ln);
+  });
+  for (const [k, y] of Object.entries(ROWS)) {
+    const lb = document.createElement('div'); lb.className = 'tlabel';
+    lb.style.top = (y + RH[k] / 2 - 13) + 'px'; lb.style.color = C.dim; lb.textContent = C.tracks[k];
+    panel.appendChild(lb);
+    const lane = document.createElement('div');
+    Object.assign(lane.style, { position: 'absolute', left: TX + 'px', right: '40px', top: y + 'px', height: RH[k] + 'px',
+      background: 'rgba(10,14,19,.45)', borderRadius: '10px' });
+    panel.appendChild(lane);
+  }
+
+  // ---------- quadros abstratos determinísticos (vetor nítido) ----------
+  // apresentador em estúdio: parede, janela, estante, figura de ombros+cabeça
+  function presenter(c, x, y, w, h, v, tt) {
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    const z = [1, 1.12, 0.92, 1.05][v % 4], hx = [0.52, 0.46, 0.58, 0.5][v % 4];
+    c.fillStyle = '#2B333E'; c.fillRect(x, y, w, h);
+    c.fillStyle = '#394554'; c.fillRect(x + w * 0.08, y + h * 0.14, w * 0.26, h * 0.5);     // janela
+    c.fillStyle = '#2B333E'; c.fillRect(x + w * 0.205, y + h * 0.14, Math.max(1, w * 0.012), h * 0.5);
+    c.fillStyle = '#343D49'; c.fillRect(x + w * 0.66, y + h * 0.3, w * 0.3, Math.max(1, h * 0.03));   // estante
+    const books = ['#5B6573', '#8A6A55', '#4A5563', '#6D7582'];
+    for (let b = 0; b < 5; b++) { c.fillStyle = books[b % 4]; c.fillRect(x + w * (0.68 + b * 0.05), y + h * (0.18 + (b % 2) * 0.03), w * 0.035, h * 0.12); }
+    const bob = tt === undefined ? 0 : Math.sin(tt * 7.3) * 0.006 + Math.sin(tt * 3.1) * 0.004;
+    const cx = x + w * hx, s = h * z;
+    c.fillStyle = '#4B5563';                                               // tronco
+    c.beginPath(); c.ellipse(cx, y + h * 1.02, s * 0.46, s * 0.34, 0, Math.PI, 0); c.fill();
+    c.fillStyle = '#3A4350'; c.fillRect(cx - s * 0.05, y + h * 0.68, s * 0.1, s * 0.08);   // pescoço (sombra)
+    c.fillStyle = '#B8977F';                                               // rosto
+    c.beginPath(); c.ellipse(cx, y + h * (0.5 + bob), s * 0.13, s * 0.165, 0, 0, 6.283); c.fill();
+    c.fillStyle = '#2A2522';                                               // cabelo
+    c.beginPath(); c.ellipse(cx, y + h * (0.43 + bob), s * 0.14, s * 0.1, 0, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+    c.fillRect(cx - s * 0.14, y + h * (0.42 + bob), s * 0.28, s * 0.03);
+    c.restore();
+  }
+  function broll(c, x, y, w, h) {                                          // horizonte ao entardecer
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    c.fillStyle = '#3A4656'; c.fillRect(x, y, w, h);
+    c.fillStyle = '#4A5668'; c.fillRect(x, y + h * 0.55, w, h * 0.45);
+    for (let i = 0; i < 9; i++) {
+      const bw = w * (0.08 + rand(i * 3.1 + 1) * 0.06), bh = h * (0.25 + rand(i * 5.7 + 2) * 0.45);
+      const bx = x + w * (i / 9) + w * 0.01;
+      c.fillStyle = i % 2 ? '#232B35' : '#28313C'; c.fillRect(bx, y + h - bh, bw, bh);
+      c.fillStyle = '#D9955F';
+      for (let r = 0; r < 4; r++) if (rand(i * 11 + r) > 0.55) c.fillRect(bx + bw * 0.3, y + h - bh + h * (0.06 + r * 0.08), Math.max(1, bw * 0.18), Math.max(1, h * 0.03));
+    }
+    c.restore();
+  }
+  function motionGfx(c, x, y, w, h, u) {                                  // o motion graphic tocando no programa
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    presenter(c, x, y, w, h, 0, u * 3);
+    const fl = 1 - Math.pow(1 - clamp(u / 0.12), 2);                      // inundação laranja: a tela inteira
+    c.fillStyle = C.accent; c.fillRect(x, y, w * fl, h);
+    const pa = clamp((u - 0.1) / 0.15);                                   // cartão papel sobe
+    if (pa > 0) {
+      const py0 = y + h * 0.12 + (1 - (1 - Math.pow(1 - pa, 3))) * h * 0.9;
+      c.fillStyle = '#F3ECDF'; c.fillRect(x + w * 0.08, py0, w * 0.84, h * 0.76);
+      const base = py0 + h * 0.66, bw = w * 0.14;
+      [0.34, 0.52, 0.8].forEach((v, i) => {                                // três barras crescem em sequência
+        const g = clamp((u - 0.22 - i * 0.1) / 0.16), gh = h * 0.42 * v * (1 - Math.pow(1 - g, 3));
+        c.fillStyle = i === 2 ? C.accent : '#3A2A20';
+        c.fillRect(x + w * (0.44 + i * 0.16), base - gh, bw, gh);
+      });
+      c.fillStyle = '#3A2A20'; c.fillRect(x + w * 0.42, base, w * 0.46, Math.max(2, h * 0.008));
+      const la = clamp((u - 0.5) / 0.12);                                  // rótulo entra por máscara
+      if (la > 0) {
+        c.save(); c.beginPath(); c.rect(x + w * 0.12, py0 + h * 0.08, w * 0.3, h * 0.2); c.clip();
+        c.fillStyle = C.accentInk; c.font = `800 ${Math.round(h * 0.085)}px Archivo`;
+        c.fillText('✦ MOTION', x + w * 0.13, py0 + h * 0.2 + (1 - la) * h * 0.12); c.restore();
+        c.fillStyle = C.accent; c.fillRect(x + w * 0.13, py0 + h * 0.26, w * 0.22 * la, Math.max(3, h * 0.012));
+      }
+      const du = clamp((u - 0.55) / 0.25);                                  // curva por cima das barras
+      if (du > 0) {
+        c.strokeStyle = C.accentInk; c.lineWidth = Math.max(3, w * 0.008); c.lineCap = 'round';
+        c.beginPath();
+        for (let i = 0; i <= 40 * du; i++) {
+          const s = i / 40, px = x + w * (0.44 + s * 0.44), py = base - h * (0.12 + 0.3 * s * s);
+          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  // ---------- clipes com miniaturas ----------
+  function mkClip(x, y, w, h, name, kind) {
+    const el = document.createElement('div');
+    Object.assign(el.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px',
+      background: C.cellBg, border: '1.5px solid rgba(199,208,220,.16)', borderRadius: '10px', boxSizing: 'border-box',
+      overflow: 'hidden' });
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    Object.assign(cv.style, { position: 'absolute', left: '0', top: '0' });
+    el.appendChild(cv);
+    const c = cv.getContext('2d');
+    const th = h - 34, tw = Math.round(th * 16 / 9);
+    for (let i = 0, xx = 4; xx < w; i++, xx += tw + 3) {                 // tira de miniaturas nítidas
+      if (kind === 'cam') presenter(c, xx, 30, tw, th - 2, (i + name.length) % 4);
+      else broll(c, xx, 30, tw, th - 2);
+    }
+    const lab = document.createElement('span');
+    Object.assign(lab.style, { position: 'absolute', left: '14px', top: '5px', font: '500 22px/1 "JetBrains Mono", monospace',
+      color: C.cellInk });
+    lab.textContent = name; el.appendChild(lab);
+    panel.appendChild(el);
+    return el;
+  }
+  C.clipsV1.forEach(cl => mkClip(cl.x, ROWS.v1, cl.w, RH.v1, cl.name, 'cam'));
+  mkClip(C.clipV2.x, ROWS.v2, C.clipV2.w, RH.v2, C.clipV2.name, 'broll');
+  const slot = document.createElement('div');
+  Object.assign(slot.style, { position: 'absolute', left: C.slot.x + 'px', top: ROWS.v2 + 'px', width: C.slot.w + 'px',
+    height: RH.v2 + 'px', borderRadius: '10px', boxSizing: 'border-box', border: '2px dashed rgba(138,147,163,.4)' });
+  panel.appendChild(slot);
+  const wave = document.createElement('canvas'); wave.width = 1400; wave.height = 70;
+  Object.assign(wave.style, { position: 'absolute', left: TX + 'px', top: ROWS.a1 + 'px' });
+  panel.appendChild(wave);
+  (function () {
+    const w = wave.getContext('2d'); w.fillStyle = 'rgba(122,150,178,.5)';
+    for (let i = 0; i < 175; i++) { const hh = 6 + rand(C.seed * 3 + i) * 46; w.fillRect(i * 8 + 2, 35 - hh / 2, 4, hh); }
+  })();
+  const playhead = $('playhead'), phcap = $('phcap');
+  playhead.style.background = C.ink; phcap.style.borderTopColor = C.ink;
+  playhead.style.height = (PH - 100) + 'px';
+
+  const mblock = $('mblock');
+  mblock.style.background = C.accent; mblock.style.color = C.accentInk; mblock.textContent = C.blockLabel;
+  const gen2 = $('gen2'), gen2t = $('gen2t'), gen2bar = $('gen2bar');
+  gen2t.textContent = C.nextLabel;
+  Object.assign(gen2bar.style, { position: 'absolute', left: '0', bottom: '0', height: '6px', background: C.accent });
+  const cursor = $('cursor');
+
+  // ---------- cursor: posição por trechos (quíntica + arco) ----------
+  const grab = { x: 180, y: 46 };
+  const pGrab = [shelfPos.x + grab.x, shelfPos.y + grab.y], pDrop = [slotPos.x + grab.x, slotPos.y + grab.y];
+  const pRest = [pDrop[0] + 150, pDrop[1] + 150];
+  const pPlay = [VW.x + VW.w - 43, VW.y + VW.h + 30];
+  const smooth = (u) => u * u * (3 - 2 * u);                 // cúbica: sem os platôs longos da quíntica
+  function cursorPos(t) {
+    const T = C.t;
+    const pIn = [1500, 250];
+    if (t <= T.press - 0.05) {                                  // já em movimento no quadro 0
+      const u = 1 - Math.pow(1 - clamp(t / (T.press - 0.05)), 2);
+      return [lerp(pIn[0], pGrab[0], u), lerp(pIn[1], pGrab[1], u)];
+    }
+    if (t <= T.press + 0.05) return pGrab;
+    if (t <= T.dragEnd) {
+      const u = smooth(clamp(inv(T.press + 0.05, T.dragEnd, t)));
+      const dx = pDrop[0] - pGrab[0], dy = pDrop[1] - pGrab[1], len = Math.hypot(dx, dy);
+      const arc = Math.sin(Math.PI * u) * len * 0.07, nx = -dy / len, ny = dx / len;
+      return [lerp(pGrab[0], pDrop[0], u) + nx * arc, lerp(pGrab[1], pDrop[1], u) + ny * arc];
+    }
+    if (t <= T.toPlay) {
+      const u = smooth(clamp(inv(T.dragEnd + 0.05, T.dragEnd + 0.28, t)));
+      return [lerp(pDrop[0], pRest[0], u), lerp(pDrop[1], pRest[1], u)];
+    }
+    const u = smooth(clamp(inv(T.toPlay, T.playClick - 0.05, t)));
+    return [lerp(pRest[0], pPlay[0], u), lerp(pRest[1], pPlay[1], u)];
+  }
+  const phAt = (t) => lerp(C.park, C.playTo, clamp(inv(C.t.play, C.t.stop, t)));   // LINEAR: é máquina
+  const playing = (t) => t >= C.t.play && t < C.t.stop;
+
+  function drawPlayBtn(isPlaying, press) {
+    pcx.clearRect(0, 0, 58, 42);
+    pcx.fillStyle = press > 0.02 ? 'rgba(242,118,46,.9)' : 'rgba(232,228,220,.12)';
+    pcx.beginPath(); pcx.roundRect(1, 1, 56, 40, 8); pcx.fill();
+    pcx.fillStyle = press > 0.02 ? C.accentInk : C.ink;
+    if (isPlaying) { pcx.fillRect(21, 12, 5, 18); pcx.fillRect(32, 12, 5, 18); }
+    else { pcx.beginPath(); pcx.moveTo(23, 11); pcx.lineTo(37, 21); pcx.lineTo(23, 31); pcx.closePath(); pcx.fill(); }
+  }
+
+  window.seek = function (t) {
+    const T = C.t;
+    // cursor + clique (mola 45 pressiona / 22 solta)
+    const [cx, cy] = cursorPos(t);
+    const pr = (a, b) => clamp(spring(t - a, 45, 0.72)) - clamp(spring(t - b, 22, 0.72));
+    const press = Math.max(pr(T.press, T.dragEnd), pr(T.playClick, T.playClick + 0.18), pr(T.stopClick, T.stopClick + 0.18));
+    cursor.style.transform = `translate(${(cx - 11).toFixed(2)}px, ${(cy - 4).toFixed(2)}px) scale(${(1 - 0.13 * press).toFixed(4)})`;
+
+    // bloco: bandeja -> segue o cursor com lag -> snap magnético no slot
+    let bx, by, lifted = 0;
+    if (t <= T.press) { bx = shelfPos.x; by = shelfPos.y; }
+    else if (t <= T.dragEnd) {
+      const [lx, ly] = cursorPos(Math.max(T.press, t - 0.05));
+      bx = lx - grab.x; by = ly - grab.y; lifted = clamp(spring(t - T.press, 18, 1));
+    } else {
+      const [lx, ly] = cursorPos(T.dragEnd - 0.05);
+      const u = clamp(sp(t, T.dragEnd, P.FAST));
+      bx = lerp(lx - grab.x, slotPos.x, u); by = lerp(ly - grab.y, slotPos.y, u);
+      lifted = 1 - clamp(sp(t, T.dragEnd + 0.04, P.SLOW));
+    }
+    const hover = t > T.press - 0.2 && t < T.press ? clamp((t - (T.press - 0.2)) / 0.12) : 0;
+    const phX = phAt(t);
+    const inBlock = playing(t) && phX >= C.slot.x && phX <= C.slot.x + C.slot.w;
+    const pulse = inBlock ? 0.5 + 0.5 * Math.sin((phX - C.slot.x) / C.slot.w * Math.PI * 4 - Math.PI / 2) : 0;
+    mblock.style.transform = `translate(${bx.toFixed(2)}px, ${by.toFixed(2)}px) scale(${(1 + 0.05 * lifted).toFixed(4)})`;
+    mblock.style.boxShadow = lifted > 0.02
+      ? `0 ${(18 * lifted).toFixed(1)}px ${(36 * lifted).toFixed(1)}px rgba(5,8,12,${(0.5 * lifted).toFixed(3)})`
+      : (hover > 0 ? `0 0 0 ${(3 * hover).toFixed(2)}px rgba(232,228,220,.55)` : 'none');
+    mblock.style.filter = `brightness(${(1 + 0.12 * pulse).toFixed(3)})`;
+    // o chip termina de ser GERADO no começo (o próprio fundo enche como barra de progresso) e,
+    // tocando, ganha a linha do clipe ativo — camadas de fundo combinadas numa só propriedade
+    const gu = clamp(lerp(0.52, 1, t / T.gen));
+    const layers = [];
+    if (inBlock) {
+      const q = ((phX - C.slot.x) / C.slot.w * 100);
+      layers.push(`linear-gradient(90deg, transparent ${(q - 0.4).toFixed(2)}%, rgba(243,236,223,.9) ${(q - 0.4).toFixed(2)}%, rgba(243,236,223,.9) ${(q + 0.4).toFixed(2)}%, transparent ${(q + 0.4).toFixed(2)}%)`);
+    }
+    if (gu < 1) layers.push(`linear-gradient(90deg, ${C.accent} ${(gu * 100).toFixed(2)}%, transparent ${(gu * 100).toFixed(2)}%)`);
+    mblock.style.backgroundColor = gu < 1 ? '#4A3426' : C.accent;
+    mblock.style.backgroundImage = layers.length ? layers.join(', ') : 'none';
+
+    // slot acende quando o bloco se aproxima (antes do encaixe) e some depois
+    const near = Math.hypot(bx - slotPos.x, by - slotPos.y) < 170 && t < T.dragEnd + 0.3;
+    slot.style.borderColor = near ? C.accent : 'rgba(138,147,163,.4)';
+    slot.style.background = near ? 'rgba(242,118,46,.14)' : 'transparent';
+    slot.style.opacity = t > T.dragEnd + 0.3 ? '0' : '1';
+
+    // bandeja recebe a próxima peça gerada
+    const ug = clamp(sp(t, T.next, P.MORPH));
+    gen2.style.opacity = clamp((t - T.next) / 0.12).toFixed(3);
+    vaga.style.opacity = t >= T.next + 0.25 ? '0' : '1';
+    gen2.style.transform = `translate(${gen2Pos.x}px, ${(gen2Pos.y + lerp(-40, 0, ug)).toFixed(2)}px)`;
+    const pg = clamp(inv(T.next + 0.12, T.nextDone, t));
+    const done = t >= T.nextDone;
+    gen2.style.background = done ? C.accent : 'rgba(46,54,66,.9)';
+    gen2.style.border = done ? 'none' : `2px solid ${C.accent}`;
+    gen2.style.color = done ? C.accentInk : C.ink;
+    gen2bar.style.width = (done ? 0 : pg * 100).toFixed(2) + '%';
+
+    // playhead (linear) e timecode
+    playhead.style.left = phX + 'px';                               // px do painel (mesma base dos clipes)
+    const sTl = (phX - TX) / PXS;                                   // -> segundos de timeline
+    const fr = Math.floor(sTl * 25 + 1e-6), ss = Math.floor(fr / 25), ff = fr % 25;
+    tc.textContent = `00:00:${String(ss).padStart(2, '0')}:${String(ff).padStart(2, '0')}`;
+    drawPlayBtn(playing(t), Math.max(pr(T.playClick, T.playClick + 0.18), pr(T.stopClick, T.stopClick + 0.18)));
+
+    // monitor de programa: o que está sob o playhead (V2 sobre V1)
+    vx.clearRect(0, 0, 640, 360);
+    const trackX = phX;                                            // x em px do painel
+    const inV2broll = trackX >= C.clipV2.x && trackX < C.clipV2.x + C.clipV2.w;
+    const inMG = t > T.dragEnd && trackX >= C.slot.x && trackX < C.slot.x + C.slot.w;
+    if (inMG) motionGfx(vx, 0, 0, 640, 360, (trackX - C.slot.x) / C.slot.w);
+    else if (inV2broll) broll(vx, 0, 0, 640, 360);
+    else {
+      let v = 0; C.clipsV1.forEach((cl, i) => { if (trackX >= cl.x) v = i; });
+      presenter(vx, 0, 0, 640, 360, v, playing(t) ? t : undefined);
+    }
+  };
+
+  await Promise.all([
+    document.fonts.load('700 62px "Archivo"'), document.fonts.load('650 29px "Archivo"'), document.fonts.load('700 27px "Archivo"'),
+    document.fonts.load('500 28px "JetBrains Mono"'), document.fonts.load('600 26px "JetBrains Mono"'),
+    document.fonts.load('500 22px "JetBrains Mono"'), document.fonts.load('400 22px "JetBrains Mono"'),
+    document.fonts.load('600 30px "JetBrains Mono"')
+  ]);
+  await document.fonts.ready;
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

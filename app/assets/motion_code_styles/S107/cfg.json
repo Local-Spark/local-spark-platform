@@ -1,0 +1,178 @@
+{
+  "duration": 8.0,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#0b0807",
+    "ink": "#f6e7d2",
+    "accent": "#ffb560",
+    "accent2": "#d9665a"
+  },
+  "fonts": {
+    "display": "ISerifI",
+    "body": "Archivo"
+  },
+  "texts": {
+    "kicker": "SUA MARCA",
+    "caption": "Cena 3D feita só com código",
+    "content_title": "Sua Marca",
+    "content_lines": [
+      "Linha 1"
+    ]
+  },
+  "images": {},
+  "preset": "gato_piano",
+  "overrides": {},
+  "presets": {
+    "gato_piano": {
+      "actor": "cat",
+      "stage": "piano",
+      "action": "walk",
+      "reaction": [
+        "companion"
+      ],
+      "stage_color": "#3b5a78",
+      "actor_color": "#141214",
+      "actor_eyes": "#e8c34a",
+      "t_act_start": 0.4,
+      "t_act_end": 6.0,
+      "t_react": 6.4,
+      "palette": {
+        "accent2": "#d9665a"
+      },
+      "texts": {
+        "caption": "Cena 3D feita só com código",
+        "kicker": "SUA MARCA"
+      }
+    },
+    "robo_teclado": {
+      "actor": "robot",
+      "stage": "keyboard",
+      "action": "tap",
+      "reaction": [
+        "glow",
+        "sparkles"
+      ],
+      "stage_color": "#6b4a32",
+      "actor_color": "#c9cfd6",
+      "actor_eyes": "#5fd0ff",
+      "tap_rate": 3.2,
+      "t_act_start": 0.5,
+      "t_act_end": 5.8,
+      "t_react": 6.1,
+      "palette": {
+        "accent": "#ffb560"
+      },
+      "texts": {
+        "caption": "O agente trabalha enquanto você dorme",
+        "kicker": "AGENTES DE IA",
+        "content_title": "agente.py — Claude Code",
+        "content_lines": [
+          "> criar agente de vendas",
+          "lendo planilha de leads...",
+          "escrevendo respostas...",
+          "agendando follow-ups"
+        ]
+      }
+    },
+    "mao_livro": {
+      "actor": "hand",
+      "stage": "book",
+      "action": "flip",
+      "reaction": [
+        "glow"
+      ],
+      "stage_color": "#5a3b28",
+      "actor_color": "#d9a07c",
+      "flips": 5,
+      "t_act_start": 0.6,
+      "t_act_end": 6.2,
+      "t_react": 6.5,
+      "palette": {
+        "accent": "#7a2e2a"
+      },
+      "texts": {
+        "caption": "Estude uma vez, aplique para sempre",
+        "kicker": "SUA MARCA",
+        "content_title": "Manual do Prompt"
+      }
+    },
+    "boneco_maquina": {
+      "actor": "puppet",
+      "stage": "typewriter",
+      "action": "tap",
+      "reaction": [
+        "companion"
+      ],
+      "stage_color": "#2f4a3a",
+      "actor_color": "#c89a64",
+      "tap_rate": 2.6,
+      "t_act_start": 0.5,
+      "t_act_end": 5.9,
+      "t_react": 6.2,
+      "palette": {
+        "accent": "#ffb560",
+        "accent2": "#d9665a"
+      },
+      "texts": {
+        "caption": "Do rascunho ao roteiro em minutos",
+        "kicker": "SUA MARCA",
+        "content_title": "ROTEIRO — EP. 12",
+        "content_lines": [
+          "CENA 1. A IA escreve.",
+          "O humano decide.",
+          "Fim do retrabalho."
+        ]
+      }
+    },
+    "mao_teclado": {
+      "actor": "hand",
+      "stage": "keyboard",
+      "action": "type",
+      "reaction": [
+        "sparkles"
+      ],
+      "stage_color": "#4b3426",
+      "actor_color": "#d9a07c",
+      "tap_rate": 3.5,
+      "t_act_start": 0.5,
+      "t_act_end": 6.0,
+      "t_react": 6.3,
+      "palette": {
+        "accent": "#7fd1a8"
+      },
+      "texts": {
+        "caption": "Um bom prompt muda tudo",
+        "kicker": "PROMPTS",
+        "content_title": "prompt.txt",
+        "content_lines": [
+          "Você é um analista sênior.",
+          "Resuma o relatório em 3 pontos.",
+          "Cite as fontes."
+        ]
+      }
+    },
+    "gato_papeis": {
+      "actor": "cat",
+      "stage": "papers",
+      "action": "flip",
+      "reaction": [
+        "companion"
+      ],
+      "stage_color": "#5a3b28",
+      "actor_color": "#e0e0e0",
+      "actor_eyes": "#7fc4ff",
+      "flips": 4,
+      "t_act_start": 0.4,
+      "t_act_end": 5.6,
+      "t_react": 6.0,
+      "palette": {
+        "accent2": "#d9665a"
+      },
+      "texts": {
+        "caption": "Papelada? A IA resolve",
+        "kicker": "AUTOMAÇÃO",
+        "content_title": "Relatório Q3"
+      }
+    }
+  }
+}

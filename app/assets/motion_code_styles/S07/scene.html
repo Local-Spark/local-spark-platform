@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S07 · manchete-marcada — evidência-notícia (FACTS LOTE A; E01 do protocolo).
+  Print REAL 2× de manchete (g1, 25/09/2026) com margem de papel; entra desfocado e fica
+  nítido em ~1 s; push sutil (≤ 1,10, em espaço log, por degraus que PARAM nos holds);
+  DEPOIS que o texto assenta, o marca-texto cresce da esquerda para a direita ATRÁS das
+  letras (multiply), na ordem de leitura. Veículo + data sempre legíveis no canto.
+  Manchete em PT-BR — dispensa legenda de tradução (regra da casa).
+  Posição das palavras medida por OCR (engine/ocr_find.py, tesseract TSV).
+  Função pura de t via window.seek(t); árvore de layout recriada a cada seek (sem herança do
+  quadro anterior); sem will-change. Grão determinístico alfa <= 9/255.
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #260c10; }
+  #stage { position: absolute; inset: 0; overflow: hidden;
+           background: radial-gradient(ellipse at 50% 42%, #5a2229 0%, #3a1419 58%, #260c10 100%); }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #sheet { position: absolute; background: #fdfcf9; padding: 26px 30px; border-radius: 3px;
+           transform-origin: 50% 50%;
+           box-shadow: 0 2px 3px rgba(0,0,0,.35), 0 20px 46px rgba(0,0,0,.30); }
+  #sheet img { display: block; }
+  .mark { position: absolute; transform-origin: 0 50%; background: #ffd23f;
+          mix-blend-mode: multiply; border-radius: 2px; }
+  #source { position: absolute; left: 64px; bottom: 56px; font: 650 30px/1 "Inter", sans-serif;
+            color: #f3ece0; letter-spacing: .01em; padding: 12px 18px 13px;
+            background: rgba(20,6,8,.55); border-radius: 4px; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.28) 100%); }
+</style></head>
+<body>
+<div id="stage">
+  <div id="world"><div id="sheet"></div></div>
+  <canvas id="grain" width="960" height="540"></canvas>
+  <div id="vig"></div>
+  <div id="source"></div>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, easeInOut, easeOut, logLerp } = window.CM;
+  const D = {
+    duration: 7.0,
+    img: "assets/g1_0925_head.png",
+    sheet_w: 1100,                       // largura CSS do print (2x: nunca amplia além da captura)
+    sheet_x: 960, sheet_y: 470,
+    rot: -1.4, tilt: 2.6,                // rotação final somada <= 8°
+    t_in: 0.25,
+    marks: [                             // caixas do OCR em pixels da imagem original
+      { x: 1054, y: 193, w: 227, h: 62, t: 2.3,  dur: 0.45 },
+      { x: 84,  y: 289, w: 700, h: 80, t: 2.75, dur: 0.8 }
+    ],
+    mark_pad: 8,
+    source: "g1 · 25/09/2026",
+    // push por degraus: PARA de verdade nos holds (imobilidade total)
+    camera: [
+      { t: 0.0,  s: 1.0,   x: 960, y: 470 },
+      { t: 1.45, s: 1.045, x: 960, y: 470 },
+      { t: 2.3,  s: 1.045, x: 960, y: 470 },
+      { t: 3.55, s: 1.075, x: 940, y: 480 },
+      { t: 4.8,  s: 1.075, x: 940, y: 480 },
+      { t: 5.6,  s: 1.09,  x: 935, y: 485 },
+      { t: 7.0,  s: 1.09,  x: 935, y: 485 }
+    ]
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+
+  const world = document.getElementById('world');
+  const sheet = document.getElementById('sheet');
+  const im = new Image();
+  im.src = C.img.startsWith('/') ? 'file://' + C.img : C.img;
+  await im.decode();
+  const k = C.sheet_w / im.naturalWidth;
+  im.style.width = C.sheet_w + 'px';
+  sheet.appendChild(im);
+  const marks = (C.marks || []).map(m => {
+    const d = document.createElement('div'); d.className = 'mark';
+    Object.assign(d.style, {
+      left: (30 + m.x * k - C.mark_pad) + 'px', top: (26 + m.y * k - C.mark_pad / 2) + 'px',
+      width: (m.w * k + 2 * C.mark_pad) + 'px', height: (m.h * k + C.mark_pad) + 'px'
+    });
+    sheet.appendChild(d); return { el: d, m };
+  });
+  // a imagem precisa ficar ACIMA do marca-texto para o multiply ler "atrás das letras"?
+  // não: multiply escurece o que está por baixo — o marca-texto fica por cima com multiply,
+  // e o texto preto continua legível através dele (mesma técnica do E01 da casa).
+  const W = C.sheet_w + 60, H = im.naturalHeight * k + 52;
+  Object.assign(sheet.style, { left: (C.sheet_x - W / 2) + 'px', top: (C.sheet_y - H / 2) + 'px' });
+
+  document.getElementById('source').textContent = C.source;
+  const src = document.getElementById('source');
+
+  // grão FIXO (alfa <= 9/255): re-sortear 12x/s zerava a imobilidade total dos degraus de
+  // câmera (qa: 0 holds >= 15 q) — a textura fica, o fervor sai
+  const g = document.getElementById('grain'), gx = g.getContext('2d'), gid = gx.createImageData(960, 540);
+  {                                            // pintado UMA vez: estático, nada depende de t
+    let s = (7 * 9301 + 49297) % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) {
+      s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 9;
+    }
+    gx.putImageData(gid, 0, 0);
+  }
+
+  const cams = C.camera;
+  function cam(t) {
+    if (t <= cams[0].t) return cams[0];
+    for (let i = 0; i < cams.length - 1; i++) {
+      const a = cams[i], b = cams[i + 1];
+      if (t <= b.t) {
+        const u = easeInOut(inv(a.t, b.t, t));
+        return { s: logLerp(a.s, b.s, u), x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) };
+      }
+    }
+    return cams[cams.length - 1];
+  }
+
+  // reset da árvore de layout a cada seek: descarta raster e camadas do quadro pintado antes
+  // (o pixel de seek(t) não pode depender de qual quadro foi desenhado antes — raster parcial)
+  function freshTree() { const r = document.body; r.style.display = 'none'; void r.offsetHeight; r.style.display = ''; void r.offsetHeight; }
+  window.seek = function (t) {
+    freshTree();
+    const c = cam(t);
+    world.style.transform = `translate(960px,540px) scale(${c.s.toFixed(5)}) translate(${-c.x}px,${-c.y}px)`;
+    // folha: entra desfocada e assenta por mola; fica nítida em ~1 s
+    const u = clamp(sp(t, C.t_in, P.SLOW));
+    const blur = (1 - clamp(inv(C.t_in, C.t_in + 1.0, t))) * 14;
+    const op = clamp(inv(C.t_in, C.t_in + 0.25, t));
+    const rot = lerp((C.rot || 0) - 4, C.rot || 0, u);
+    const tilt = lerp(10, C.tilt || 0, u);
+    sheet.style.transform = `perspective(2200px) translateY(${lerp(70, 0, u).toFixed(2)}px) rotateX(${tilt.toFixed(3)}deg) rotateZ(${rot.toFixed(3)}deg) scale(${lerp(0.96, 1, u).toFixed(4)})`;
+    sheet.style.filter = `blur(${blur.toFixed(2)}px)`;
+    sheet.style.opacity = op.toFixed(3);
+    // marca-texto: só DEPOIS do assentamento, esquerda → direita
+    marks.forEach(({ el, m }) => {
+      const p = clamp(easeOut(inv(m.t, m.t + (m.dur || 0.7), t)));
+      el.style.transform = `scaleX(${p.toFixed(4)})`;
+      el.style.opacity = p > 0 ? '1' : '0';
+    });
+    // etiqueta veículo·data: estática desde o quadro 0 (fonte sempre na tela)
+    src.style.opacity = '1';
+  };
+
+  await document.fonts.load('650 30px "Inter"');
+  await document.fonts.ready;
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

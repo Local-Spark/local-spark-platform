@@ -1,0 +1,50 @@
+{
+  "duration": 9.0,
+  "bg0": "#221E19",
+  "bg1": "#161310",
+  "img": "page_top.png",
+  "imgCssW": 1440,
+  "cardX": 370,
+  "cardY": 64,
+  "cardW": 1180,
+  "cardH": 900,
+  "url": "github.com/anthropics/claude-code/releases",
+  "target": {
+    "x": 414.3,
+    "y": 701.5,
+    "w": 846,
+    "h": 48
+  },
+  "pad": {
+    "l": 26,
+    "r": 8,
+    "t": 3,
+    "b": 3
+  },
+  "anchorX": 0.13,
+  "scrollTo": 470,
+  "zoom": 2.0,
+  "push": 1.03,
+  "pushEnd": 1.04,
+  "dim": 0.8,
+  "callout": "a linha exata, no changelog oficial",
+  "source": "github.com · capturado em 28/09/2026",
+  "caption": {
+    "lab": "TRADUÇÃO RESUMIDA · CHANGELOG",
+    "txt": "Novo comando audita prompts escritos para modelos antigos"
+  },
+  "t": {
+    "scrollEnd": 2.2,
+    "spot": 2.72,
+    "spotEnd": 3.22,
+    "zoom": 3.3,
+    "zoomEnd": 4.3,
+    "caption": 4.8,
+    "callout": 5.3,
+    "cursor": 6.0,
+    "click": 6.8,
+    "pushA": 5.8,
+    "pushB": 8.32
+  },
+  "accent": "#F5C518"
+}

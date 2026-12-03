@@ -1,0 +1,20 @@
+{
+  "duration": 6.12,
+  "paper": "#ece2cc",
+  "ink": "#262015",
+  "accent": "#c2571f",
+  "bbg": "#171c23",
+  "btext": "#d9e0e7",
+  "baccent": "#e8a33d",
+  "kicker": "TRANSIÇÃO · PORTAL",
+  "word": "CÓDIGO",
+  "sub": "todo b-roll desta série nasce de um seek(t)",
+  "b": {
+    "kick2": "DO OUTRO LADO",
+    "code": "window.seek(t)",
+    "caption": "cada quadro é uma função pura do tempo",
+    "footer": "SUA MARCA · MOTION EM CÓDIGO"
+  },
+  "t_dive": 1.4,
+  "t_arrive": 3.5
+}

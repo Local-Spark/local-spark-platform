@@ -1,0 +1,97 @@
+{
+  "duration": 9.0,
+  "paper": "#f4f0e6",
+  "ink": "#262019",
+  "neutral": "#c8bda6",
+  "accent": "#d94f1e",
+  "title": "O que dominou o noticiário de IA",
+  "subtitle": "índice de menções por assunto (0–100)",
+  "foot": "DADOS ILUSTRATIVOS",
+  "year": "2026",
+  "months": [
+    "JAN",
+    "FEV",
+    "MAR",
+    "ABR",
+    "MAI",
+    "JUN"
+  ],
+  "series": [
+    {
+      "name": "AGENTES",
+      "v": [
+        32,
+        45,
+        58,
+        74,
+        86,
+        97
+      ]
+    },
+    {
+      "name": "VÍDEO IA",
+      "v": [
+        55,
+        61,
+        66,
+        70,
+        73,
+        78
+      ]
+    },
+    {
+      "name": "CHIPS",
+      "v": [
+        40,
+        44,
+        52,
+        60,
+        71,
+        84
+      ]
+    },
+    {
+      "name": "REGULAÇÃO",
+      "v": [
+        28,
+        35,
+        42,
+        47,
+        50,
+        55
+      ]
+    },
+    {
+      "name": "ROBÔS",
+      "v": [
+        22,
+        26,
+        33,
+        41,
+        48,
+        58
+      ]
+    },
+    {
+      "name": "VOZ IA",
+      "v": [
+        18,
+        21,
+        24,
+        28,
+        31,
+        36
+      ]
+    }
+  ],
+  "t_start": 0.9,
+  "d_move": 0.55,
+  "d_dwell": 0.65,
+  "top": 264,
+  "pitch": 118,
+  "bar_x": 430,
+  "bar_w": 1240,
+  "conclusion": "{lider} na liderança desde {mes}",
+  "t_concl": 7.0,
+  "d_concl": 0.5
+}

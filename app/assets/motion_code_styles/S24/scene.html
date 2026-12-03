@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S24 · whip-pan-stations — cinematográfico-câmera (FACTS S24, lote C).
+  Travelling lateral por estações a uma tela de distância: a câmera CHICOTEIA no beat
+  (molas somadas, criticamente próximas: micro-overshoot <= 8 px) e SEGURA em cada estação.
+  Blur direcional só no trajeto (feGaussianBlur horizontal ∝ |v|). Camada de fundo com o
+  numeral da estação em parallax 0,6 (profundidade no chicote). Pictogramas de traço único
+  desenham na chegada. Última parada = FECHO: recapitula as estações numa lista.
+  Holds reais: posições inteiras (câmera e parallax), nada se mexe entre chegada e chicote.
+  Textos com ajuste por estação (corpo e quebra medidos) e estação com overflow travado.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #world { position: absolute; left: 0; top: 0; height: 1080px; }
+  .station { position: absolute; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  .num { position: absolute; top: 170px; font: 900 760px/0.8 "Archivo", sans-serif; letter-spacing: -0.04em; }
+  .pic { position: absolute; left: 250px; top: 360px; }
+  .txt { position: absolute; left: 740px; width: 1000px; }
+  .idx { font: 560 40px/1 "JetBrains Mono", monospace; letter-spacing: .2em; margin-bottom: 30px; }
+  .slab { font: 800 150px/0.96 "Archivo", sans-serif; letter-spacing: -0.02em; text-transform: uppercase;
+          white-space: nowrap; text-wrap: balance; }
+  .ssub { font: 460 46px/1.28 "Inter", sans-serif; margin-top: 30px; text-wrap: balance; width: 900px; }
+  .next { position: absolute; right: 150px; bottom: 150px; font: 560 40px/1 "JetBrains Mono", monospace; letter-spacing: .1em; white-space: nowrap; }
+  .ctitle { position: absolute; left: 200px; width: 840px; font: 800 170px/0.92 "Archivo", sans-serif; letter-spacing: -0.02em;
+            text-transform: uppercase; text-wrap: balance; overflow-wrap: normal; }
+  .csub { position: absolute; left: 204px; width: 836px; font: 460 50px/1.2 "Inter", sans-serif; text-wrap: balance; }
+  .crow { position: absolute; left: 1120px; width: 680px; display: flex; align-items: center; gap: 36px; }
+  .crow canvas { flex: none; }
+  .crow .cl { font: 800 60px/1.02 "Archivo", sans-serif;
+              letter-spacing: -0.01em; text-transform: uppercase; white-space: nowrap; }
+  #kicker { position: absolute; left: 120px; top: 96px; font: 560 30px/1 "JetBrains Mono", monospace; letter-spacing: .24em; }
+  #krule { position: absolute; left: 120px; top: 146px; width: 340px; height: 3px; }
+  #dots { position: absolute; left: 960px; bottom: 78px; }
+  .dot { position: absolute; top: 0; width: 14px; height: 14px; border-radius: 50%; }
+</style></head>
+<body>
+<div id="world"></div>
+<div id="kicker"></div><div id="krule"></div>
+<div id="dots"></div>
+<svg width="0" height="0" style="position:absolute"><defs>
+  <filter id="hblur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur id="hb" stdDeviation="0 0"/></filter>
+</defs></svg>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.035*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 9.0,
+    paper: "#232830", ink: "#e9e4d8", accent: "#e0622a",
+    kicker: "ESSA SEMANA EM IA",
+    next_label: "e não para aí",
+    stations: [
+      { label: "MODELOS",   sub: "versões novas no ar",    icon: "layers" },
+      { label: "AGENTES",   sub: "já agem sozinhos",       icon: "cycle" },
+      { label: "REGULAÇÃO", sub: "regras começam a valer", icon: "scale" }
+    ],
+    close_title: "",            // vazio -> "<N> FRENTES"
+    close_sub: "numa semana só",
+    t_first: 2.0, every: 2.2,   // chicotes em t_first + k*every (ou "whips": [...])
+    w_spring: [13, 0.88],
+    parallax: 0.6,
+    draw_dur: 0.55
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const U = window.CFG || {};
+  const { clamp, inv, spring, easeInOut, easeOut } = window.CM;
+  // ---- cores: TODA cor secundária derivada de paper/ink/accent pelo _kit (contraste WCAG medido
+  // nos textos; fantasma/fios sem garantia por não serem texto)
+  const KIT = window.KIT;
+  const TH = KIT.theme({ paper: C.paper, ink: C.ink, accent: C.accent });
+  const accText = KIT.ensureContrast(C.accent, C.paper, 4.5);     // acento usado COMO texto
+  const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); };
+  const INK = rgb(C.ink), inkA = al => "rgba(" + INK.join(",") + "," + al + ")";
+  const K = { soft: U.ink_soft || TH.soft, line: TH.rule, num: inkA(0.045), past: inkA(0.62), fut: inkA(0.22) };
+  document.body.style.background = C.paper;
+  const $ = id => document.getElementById(id);
+  const N = C.stations.length, P = N + 1, W = 1920;           // P posições: N estações + fecho
+  const whips = C.whips || Array.from({ length: P - 1 }, (_, k) => C.t_first + k * C.every);
+  $("kicker").textContent = C.kicker; $("kicker").style.color = K.soft;
+  $("krule").style.background = K.line;
+
+  // pictogramas em traço único: subcaminhos (sintaxe SVG "d", viewBox 200) desenhados em CANVAS a cada seek;
+  // o traço progressivo é um setLineDash — nada de SVG repintado parcialmente (dependia do histórico)
+  const rectD = (x, y, w, h, r) => "M " + (x + r) + " " + y + " H " + (x + w - r) + " A " + r + " " + r + " 0 0 1 " + (x + w) + " " + (y + r) +
+    " V " + (y + h - r) + " A " + r + " " + r + " 0 0 1 " + (x + w - r) + " " + (y + h) + " H " + (x + r) +
+    " A " + r + " " + r + " 0 0 1 " + x + " " + (y + h - r) + " V " + (y + r) + " A " + r + " " + r + " 0 0 1 " + (x + r) + " " + y + " Z";
+  const circD = (cx, cy, r) => "M " + (cx + r) + " " + cy + " A " + r + " " + r + " 0 1 1 " + (cx - r) + " " + cy +
+    " A " + r + " " + r + " 0 1 1 " + (cx + r) + " " + cy + " Z";
+  const lineD = (x1, y1, x2, y2) => "M " + x1 + " " + y1 + " L " + x2 + " " + y2;
+  const ICONS = {
+    layers: [rectD(30, 30, 140, 140, 18), rectD(58, 58, 84, 84, 12), rectD(86, 86, 28, 28, 6)],
+    cycle: ["M 166 100 A 66 66 0 1 1 146 52", "M 124 40 L 150 48 L 144 74", circD(100, 100, 14)],
+    chip: [rectD(46, 46, 108, 108, 14), rectD(78, 78, 44, 44, 6)].concat([62, 100, 138].flatMap(v =>
+      [lineD(v, 14, v, 44), lineD(v, 156, v, 186), lineD(14, v, 44, v), lineD(156, v, 186, v)])),
+    scale: [lineD(100, 30, 100, 150), lineD(40, 52, 160, 52), "M 18 96 A 24 24 0 0 0 62 96", "M 40 54 L 18 96", "M 40 54 L 62 96",
+            "M 138 96 A 24 24 0 0 0 182 96", "M 160 54 L 138 96", "M 160 54 L 182 96", lineD(64, 150, 136, 150)]
+  };
+  const NS = "http://www.w3.org/2000/svg", measSvg = document.createElementNS(NS, "svg");   // só para medir comprimentos
+  measSvg.setAttribute("width", "0"); measSvg.setAttribute("height", "0"); measSvg.style.position = "absolute";
+  document.body.appendChild(measSvg);
+  const pathLen = d => { const q = document.createElementNS(NS, "path"); q.setAttribute("d", d); measSvg.appendChild(q);
+    const L = q.getTotalLength(); measSvg.removeChild(q); return L; };
+  const IP = {};
+  for (const k in ICONS) IP[k] = ICONS[k].map(d => ({ p: new Path2D(d), L: pathLen(d) }));
+  const pad2 = n => String(n).padStart(2, "0");
+
+  const world = $("world");
+  world.style.width = (P * W) + "px";
+  const nums = [];                        // numeral de fundo por estação (parallax por deriva relativa)
+  const draws = [];                       // { cx, icon, size, sw, t0 } — desenho de traço na chegada
+  const reveals = [];                     // { el, t0, d } — máscara na direção da escrita
+  const arrive = [0].concat(whips.map(w => w + 0.26));
+
+  function addPaths(cv, icon, sw, t0) { draws.push({ cx: cv.getContext("2d"), icon: IP[icon] ? icon : "layers", size: cv.width, sw, t0 }); }
+
+  // ---- estações de conteúdo
+  C.stations.forEach((st, i) => {
+    const d = document.createElement("div"); d.className = "station"; d.style.left = (i * W) + "px";
+    const idx = st.idx || (pad2(i + 1) + "/" + pad2(N));
+    d.innerHTML =
+      '<canvas class="pic" width="360" height="360"></canvas>' +
+      '<div class="txt"><div class="idx" style="color:' + K.soft + '">' + idx + '</div>' +
+      '<div class="slab" style="color:' + TH.label + '"></div>' +
+      '<div class="ssub" style="color:' + K.soft + '"></div></div>' +
+      '<div class="next" style="color:' + accText + '">' + C.next_label + ' →</div>';
+    d.querySelector(".slab").textContent = st.label;
+    d.querySelector(".ssub").textContent = st.sub || "";
+    world.appendChild(d);
+    // numeral de fundo: dentro da estação, antes do conteúdo; deriva = (1 - parallax) x deslocamento da câmera
+    const n = document.createElement("div"); n.className = "num"; n.textContent = pad2(i + 1);
+    n.style.color = K.num; n.style.left = "90px";
+    d.insertBefore(n, d.firstChild); nums.push({ el: n, i });
+    st._el = d;
+  });
+  // ---- fecho: título + lista-resumo das estações
+  const fin = document.createElement("div"); fin.className = "station"; fin.style.left = (N * W) + "px";
+  const title = C.close_title || (N + " FRENTES");
+  fin.innerHTML = '<div class="ctitle" style="color:' + TH.label + '"></div><div class="csub" style="color:' + K.soft + '"></div>';
+  const tEl = fin.querySelector(".ctitle"), sEl = fin.querySelector(".csub");
+  const m = title.match(/^(\d+)(.*)$/);   // número em acento, resto em tinta
+  if (m) { tEl.innerHTML = '<span style="color:' + accText + '">' + m[1] + '</span>' + m[2].replace(/^\s/, "<br>"); }
+  else tEl.textContent = title;
+  sEl.textContent = C.close_sub;
+  const rows = C.stations.map((st, i) => {
+    const r = document.createElement("div"); r.className = "crow";
+    r.innerHTML = '<canvas width="96" height="96"></canvas>' +
+      '<div class="cl" style="color:' + TH.label + '"></div>';
+    r.querySelector(".cl").textContent = st.label;
+    fin.appendChild(r); return r;
+  });
+  world.appendChild(fin);
+
+  // ---- dots de progresso (estações de conteúdo)
+  const dots = [];
+  for (let i = 0; i < N; i++) {
+    const d = document.createElement("div"); d.className = "dot";
+    d.style.left = Math.round((i - N / 2) * 34 + 10) + "px"; $("dots").appendChild(d); dots.push(d);
+  }
+
+  // ---- ajuste de texto por estação (depois das fontes)
+  function fit() {
+    C.stations.forEach((st, i) => {
+      const box = st._el.querySelector(".txt"), lab = st._el.querySelector(".slab"), sub = st._el.querySelector(".ssub");
+      const maxW = 1000;
+      let fs = 150;
+      lab.style.whiteSpace = "nowrap"; lab.style.width = "auto"; lab.style.fontSize = fs + "px";
+      while (lab.scrollWidth > maxW && fs > 120) { fs -= 2; lab.style.fontSize = fs + "px"; }
+      if (lab.scrollWidth > maxW) {                           // não coube em 1 linha -> 2 linhas equilibradas
+        fs = 150; lab.style.whiteSpace = "normal"; lab.style.width = maxW + "px"; lab.style.fontSize = fs + "px";
+        const tooBig = () => lab.scrollHeight > fs * 0.96 * 2 + 4 || lab.scrollWidth > maxW;
+        while (tooBig() && fs > 76) { fs -= 2; lab.style.fontSize = fs + "px"; }
+      }
+      let fsub = 46; sub.style.fontSize = fsub + "px";
+      while (sub.scrollHeight > fsub * 1.28 * 2 + 4 && fsub > 40) { fsub -= 1; sub.style.fontSize = fsub + "px"; }  // >2 linhas só em 40 px
+      const h = box.getBoundingClientRect().height;
+      box.style.top = Math.round(540 - h / 2) + "px";
+    });
+    // fecho em duas colunas que nunca se cruzam: título/sub em x 200–1040, lista em x 1120–1800
+    let fs = 170; tEl.style.fontSize = fs + "px";
+    const lines = el => Math.round(el.getBoundingClientRect().height / (parseFloat(el.style.fontSize) * 0.92));
+    // reduz até nenhuma palavra estourar a coluna e o título caber em 3 linhas (número + 2)
+    while ((tEl.scrollWidth > 840 || lines(tEl) > 3) && fs > 84) { fs -= 2; tEl.style.fontSize = fs + "px"; }
+    let fsub = 50; sEl.style.fontSize = fsub + "px";
+    while (sEl.getBoundingClientRect().height > fsub * 1.2 * 2 + 2 && fsub > 40) { fsub -= 1; sEl.style.fontSize = fsub + "px"; }
+    const th = tEl.getBoundingClientRect().height, sh = sEl.getBoundingClientRect().height;
+    const top = Math.round(540 - (th + 34 + sh) / 2);
+    tEl.style.top = top + "px"; sEl.style.top = (top + th + 34) + "px";
+    // lista-resumo: rótulo em 1 linha até 40 px; se não couber, 2 linhas equilibradas (≥ 40 px)
+    const labW = 680 - 96 - 36;
+    const fitRow = (lab, fmax) => {                  // corpo máximo que serve para esta linha (1 ou 2 linhas)
+      let f = fmax; lab.style.whiteSpace = "nowrap"; lab.style.width = "auto"; lab.style.fontSize = f + "px";
+      while (lab.scrollWidth > labW && f > 40) { f -= 2; lab.style.fontSize = f + "px"; }
+      if (lab.scrollWidth <= labW) return f;
+      f = Math.min(fmax, 56); lab.style.whiteSpace = "normal"; lab.style.width = labW + "px"; lab.style.textWrap = "balance";
+      lab.style.fontSize = f + "px";
+      while ((lab.scrollWidth > labW || lab.getBoundingClientRect().height > f * 1.02 * 2 + 2) && f > 40) { f -= 2; lab.style.fontSize = f + "px"; }
+      return f;
+    };
+    // corpo ÚNICO para a lista inteira (o menor que serve para todas) — lista com hierarquia uniforme
+    const F = Math.min(...rows.map(r => fitRow(r.querySelector(".cl"), 60)));
+    rows.forEach(r => fitRow(r.querySelector(".cl"), F));
+    const hs = rows.map(r => r.getBoundingClientRect().height), gap = 34;
+    let y = Math.round(540 - (hs.reduce((a, b) => a + b, 0) + gap * (rows.length - 1)) / 2);
+    rows.forEach((r, i) => { r.style.top = y + "px"; y += Math.round(hs[i] + gap); });
+  }
+
+  function registerAnims() {
+    nums.forEach(nm => { nm.w = nm.el.offsetWidth; });     // largura real do numeral (fonte carregada)
+    C.stations.forEach((st, i) => {
+      const a = arrive[i] + (i === 0 ? 0.10 : 0);
+      addPaths(st._el.querySelector(".pic"), st.icon || "layers", 7, a);
+      const nx = st._el.querySelector(".next");
+      if (i < whips.length) reveals.push({ el: nx, t0: a + 0.20, d: 0.40, w: nx.offsetWidth }); else nx.style.display = "none";
+    });
+    const a = arrive[N];
+    rows.forEach((r, i) => {
+      addPaths(r.querySelector("canvas"), C.stations[i].icon || "layers", 11, a + 0.10 + i * 0.09);
+      const cl = r.querySelector(".cl");
+      reveals.push({ el: cl, t0: a + 0.16 + i * 0.09, d: 0.36, w: cl.offsetWidth });
+    });
+  }
+
+  const camX = t => whips.reduce((acc, w) => acc + W * spring(t - w, C.w_spring[0], C.w_spring[1]), 0);
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    const x = camX(t);
+    const xi = Math.round(x);
+    world.style.transform = "translateX(" + (-xi) + "px)";
+    for (const nm of nums) {                 // em repouso na própria estação: deriva 0 (posição inteira)
+      const drift = Math.round((xi - nm.i * W) * (1 - C.parallax));
+      nm.el.style.transform = "translateX(" + drift + "px)";
+      // o numeral só existe quando ALGUM pixel dele pode aparecer: a parte fora do clip da
+      // estação nunca é visível, e um bbox atravessando a borda sem pixel visível confunde a medição
+      const sL = nm.i * W + 90 + drift - xi, sR = sL + (nm.w || 900);
+      const vL = Math.max(sL, nm.i * W - xi), vR = Math.min(sR, (nm.i + 1) * W - xi);
+      nm.el.style.visibility = (vR <= 0.5 || vL >= 1919.5) ? "hidden" : "visible";
+    }
+    // blur direcional só no trajeto (∝ velocidade de cada camada)
+    const dt = 0.008, v = Math.abs(camX(t + dt) - camX(t - dt)) / (2 * dt);
+    const s1 = Math.round(clamp(v * 0.0045, 0, 46) * 2) / 2;
+    world.style.filter = s1 >= 1 ? "url(#hblur)" : "none";
+    $("hb").setAttribute("stdDeviation", s1 + " 0");
+    // traço dos pictogramas: repintura completa de cada canvas, sempre (mesmo parado)
+    for (const dr of draws) {
+      const u = easeOut(clamp(inv(dr.t0, dr.t0 + C.draw_dur, t))), g = dr.cx, k = dr.size / 200;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, dr.size, dr.size);
+      if (u <= 0.004) continue;                                    // nada de ponto sólido antes do traço
+      g.setTransform(k, 0, 0, k, 0, 0); g.lineWidth = dr.sw; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = TH.label;
+      for (const q of IP[dr.icon]) { g.setLineDash(u >= 1 ? [] : [q.L * u, q.L + 20]); g.stroke(q.p); }
+    }
+    // máscaras na direção da escrita
+    for (const rv of reveals) {
+      const u = easeInOut(clamp(inv(rv.t0, rv.t0 + rv.d, t)));
+      rv.el.style.visibility = u <= 0 ? "hidden" : "visible";
+      const w = rv.w;                                               // largura medida uma vez no registro
+      rv.el.style.clipPath = u >= 1 ? "none" : "inset(-30px " + Math.round((1 - u) * (w + 8)) + "px -30px -8px)";
+    }
+    const act = clamp(Math.round(x / W), 0, P - 1);
+    dots.forEach((d, i) => {
+      d.style.background = i === act ? C.accent : (i < act ? K.past : K.fut);
+    });
+  };
+
+  Promise.all([
+    document.fonts.load('800 150px "Archivo"'), document.fonts.load('900 760px "Archivo"'), document.fonts.load('460 46px "Inter"'),
+    document.fonts.load('560 40px "JetBrains Mono"'), document.fonts.load('560 30px "JetBrains Mono"')
+  ]).then(() => document.fonts.ready).then(() => {
+    fit(); registerAnims(); window.seek(0); window.READY = true;
+  });
+})();
+</script>
+</body></html>

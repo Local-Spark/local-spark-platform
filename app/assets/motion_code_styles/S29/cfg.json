@@ -1,0 +1,43 @@
+{
+  "duration": 7.8,
+  "paper": "#1b1e24",
+  "ink": "#ece7db",
+  "accent": "#e2531f",
+  "kicker": "COBERTURA — ANTHROPIC × PENTÁGONO",
+  "title": "cinco páginas, sete meses de briga",
+  "cards": [
+    {
+      "img": "assets/card_g1_0226.png",
+      "lab": "g1 · 26/02/2026"
+    },
+    {
+      "img": "assets/card_cnn0309.png",
+      "lab": "CNN Brasil (Reuters) · 09/03/2026"
+    },
+    {
+      "img": "assets/card_infomoney.png",
+      "lab": "InfoMoney · 27/03/2026"
+    },
+    {
+      "img": "assets/card_forbesbr_0828.png",
+      "lab": "Forbes Brasil · 28/08/2026"
+    },
+    {
+      "img": "assets/card_cnn0925.png",
+      "lab": "CNN Brasil · 25/09/2026"
+    }
+  ],
+  "stops": [
+    0.8,
+    2.55,
+    4.3,
+    6.05
+  ],
+  "spin_dur": 0.8,
+  "step": 36,
+  "radius": 1700,
+  "setback": 420,
+  "blur_max": 6,
+  "dim": 0.5,
+  "persp": 1750
+}

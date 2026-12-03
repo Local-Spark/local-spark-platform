@@ -1,0 +1,68 @@
+{
+  "duration": 8.0,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#05060f",
+    "bg_glow": "#14163a",
+    "ink": "#f1ece0",
+    "accent": "#3d4cff",
+    "accent2": "#969eff",
+    "muted": "#aab0ff",
+    "glow": "#5a64ff",
+    "ring": "#96a0ff",
+    "text_glow": "#a0aaff",
+    "rim": "#7882ff",
+    "cloud_lo": "#2837ff",
+    "cloud_hi": "#e1e6ff"
+  },
+  "fonts": {
+    "display": "Archivo",
+    "body": "Instrument Serif"
+  },
+  "texts": {
+    "lines": [
+      {
+        "words": [
+          "Ela",
+          "nunca",
+          "dorme"
+        ],
+        "accent": 1
+      },
+      {
+        "words": [
+          "responde",
+          "antes"
+        ],
+        "accent": 0
+      },
+      {
+        "words": [
+          "de",
+          "eu",
+          "perguntar"
+        ],
+        "accent": 2
+      }
+    ],
+    "poster_title": "Planejou minha semana",
+    "notes": [
+      "e se?",
+      "agora",
+      "cansado",
+      "chega",
+      "depois"
+    ]
+  },
+  "images": {},
+  "d_line": 2.6,
+  "orbit_speed": 0.55,
+  "orbit_tilt": 0.22,
+  "orbit_radius": 1.18,
+  "sphere_x": 0.4,
+  "sphere_y": 0.42,
+  "sphere_r": 0.2,
+  "show_figure": true,
+  "show_room": true,
+  "seed": 5
+}

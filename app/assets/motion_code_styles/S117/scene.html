@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>S117 · apps-disconnected-wordmark</title>
+<!-- S117 · ícones de apps flutuam soltos (profundidade com desfoque) -> organizam-se em rede, linhas pontilhadas
+     se traçam entre pares e um "×" estala no meio ("não conversam") -> tudo colapsa num wordmark que conecta.
+     Ícones são genéricos desenhados em código (sem marcas de terceiros). Canvas 2D, seek(t) puro. -->
+<style>
+@font-face{font-family:"Inter";src:url("fonts/Inter.ttf") format("truetype");font-weight:100 900}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fbfbfc}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="cv"></canvas>
+<script src="player.js"></script>
+<script>
+(async function () {
+const DEF = {
+  duration: 7.5,
+  bg: "#fbfbfc", ink: "#121212", accent: "#e8590c", line: "#9a9a9a",
+  title: "Seus apps", title2: "não conversam entre si.",
+  brand: "suamarca", tagline: "conecta tudo.",
+  icons: [
+    { kind: "drive", p1: [0.20, 0.62], p2: [0.08, 0.45], depth: 0.1, t_in: 0.10 },
+    { kind: "sheet", p1: [0.45, 0.50], p2: [0.38, 0.42], depth: 0.0, t_in: 0.25 },
+    { kind: "mail", p1: [0.64, 0.21], p2: [0.52, 0.08], depth: 0.2, t_in: 0.40 },
+    { kind: "calendar", p1: [0.86, 0.28], p2: [0.88, 0.16], depth: 0.3, t_in: 0.55 },
+    { kind: "crm", p1: [0.75, 0.58], p2: [0.60, 0.50], depth: 1.0, t_in: 0.70 },
+    { kind: "notes", p1: [1.08, 0.70], p2: [0.94, 0.66], depth: 0.4, t_in: 2.55 },
+    { kind: "chat", p1: [0.25, 1.10], p2: [0.26, 0.90], depth: 0.4, t_in: 2.65 },
+    { kind: "board", p1: [0.70, 1.10], p2: [0.62, 0.94], depth: 0.4, t_in: 2.75 }
+  ],
+  pairs: [[0, 1], [2, 4], [3, 5], [6, 7], [1, 4]],
+  t_title: 0.2, t_net: 2.5, t_lines: 3.1, line_gap: 0.22, t_title2: 2.9, t_brand: 5.2
+};
+let C;
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
+const inv = (a, b, x) => clamp((x - a) / (b - a)), eo = u => 1 - Math.pow(1 - u, 3), eio = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+function spring(t, w = 13, z = .72) { if (t <= 0) return 0; const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); }
+let W, H, U, PORT;
+function size() { W = innerWidth; H = innerHeight; cv.width = W; cv.height = H; U = Math.min(W, H) / 1080; PORT = H > W; }
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+// ---------- glifos genéricos (s = lado do tile)
+function glyph(kind, s) {
+  const q = s / 100; g.lineJoin = 'round'; g.lineCap = 'round';
+  switch (kind) {
+    case 'mail': g.fillStyle = '#e9eef6'; rr(-30 * q, -22 * q, 60 * q, 44 * q, 6 * q); g.fill();
+      g.strokeStyle = '#d93a30'; g.lineWidth = 9 * q; g.beginPath(); g.moveTo(-26 * q, -16 * q); g.lineTo(0, 4 * q); g.lineTo(26 * q, -16 * q); g.stroke();
+      g.strokeStyle = '#2f6fe0'; g.beginPath(); g.moveTo(-26 * q, -12 * q); g.lineTo(-26 * q, 18 * q); g.stroke();
+      g.strokeStyle = '#1f9d55'; g.beginPath(); g.moveTo(26 * q, -12 * q); g.lineTo(26 * q, 18 * q); g.stroke(); break;
+    case 'calendar': g.fillStyle = '#fff'; g.strokeStyle = '#2f6fe0'; g.lineWidth = 6 * q; rr(-28 * q, -28 * q, 56 * q, 56 * q, 8 * q); g.fill(); g.stroke();
+      g.fillStyle = '#2f6fe0'; g.fillRect(-28 * q, -28 * q, 56 * q, 12 * q); g.fillStyle = '#f2b51d'; g.fillRect(22 * q, -16 * q, 6 * q, 44 * q);
+      g.fillStyle = '#2f6fe0'; g.font = `800 ${26 * q}px ${FD}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('31', -2 * q, 8 * q); break;
+    case 'sheet': g.fillStyle = '#1f9d55'; g.beginPath(); g.moveTo(-22 * q, -32 * q); g.lineTo(12 * q, -32 * q); g.lineTo(24 * q, -20 * q); g.lineTo(24 * q, 32 * q); g.lineTo(-22 * q, 32 * q); g.closePath(); g.fill();
+      g.fillStyle = '#fff'; rr(-13 * q, -4 * q, 28 * q, 24 * q, 2 * q); g.fill(); g.fillStyle = '#1f9d55'; g.fillRect(-1.5 * q, -4 * q, 3 * q, 24 * q); g.fillRect(-13 * q, 6.5 * q, 28 * q, 3 * q); break;
+    case 'drive': { const pts = [[0, -26], [26, 18], [-26, 18]], cols = ['#1f9d55', '#f2b51d', '#2f6fe0'];
+      for (let k = 0; k < 3; k++) { const a = pts[k], b = pts[(k + 1) % 3]; g.strokeStyle = cols[k]; g.lineWidth = 13 * q; g.beginPath(); g.moveTo(a[0] * q, a[1] * q); g.lineTo(b[0] * q, b[1] * q); g.stroke(); } break; }
+    case 'crm': g.strokeStyle = '#ef6a2c'; g.fillStyle = '#ef6a2c'; g.lineWidth = 7 * q;
+      g.beginPath(); g.arc(6 * q, 6 * q, 12 * q, 0, 7); g.stroke();
+      [[-20, -20], [-22, 22], [6, -26]].forEach(([x, y]) => { g.beginPath(); g.moveTo(6 * q, 6 * q); g.lineTo(x * q, y * q); g.stroke(); g.beginPath(); g.arc(x * q, y * q, 6 * q, 0, 7); g.fill(); }); break;
+    case 'notes': g.fillStyle = '#fff'; g.strokeStyle = '#121212'; g.lineWidth = 5 * q; rr(-24 * q, -28 * q, 48 * q, 56 * q, 6 * q); g.fill(); g.stroke();
+      g.lineWidth = 5 * q; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(-14 * q, (-14 + k * 10) * q); g.lineTo((k === 3 ? 2 : 14) * q, (-14 + k * 10) * q); g.stroke(); } break;
+    case 'chat': { const cols = ['#36c5f0', '#2eb67d', '#ecb22e', '#e01e5a'];
+      for (let k = 0; k < 4; k++) { g.save(); g.rotate(k * Math.PI / 2); g.fillStyle = cols[k]; rr(-6 * q, -30 * q, 12 * q, 26 * q, 6 * q); g.fill(); g.beginPath(); g.arc(-14 * q, -10 * q, 6 * q, 0, 7); g.fill(); g.restore(); } break; }
+    case 'board': g.fillStyle = '#2f6fe0'; rr(-28 * q, -28 * q, 56 * q, 56 * q, 9 * q); g.fill(); g.fillStyle = '#fff';
+      rr(-19 * q, -19 * q, 15 * q, 32 * q, 3 * q); g.fill(); rr(4 * q, -19 * q, 15 * q, 20 * q, 3 * q); g.fill(); break;
+  }
+}
+function tile(x, y, s, kind, blur, a) {
+  g.save(); g.globalAlpha = a; if (blur > .3) g.filter = `blur(${blur.toFixed(2)}px)`;
+  g.translate(x, y); g.shadowColor = 'rgba(0,0,0,.10)'; g.shadowBlur = s * .22; g.shadowOffsetY = s * .08;
+  g.fillStyle = '#fff'; rr(-s / 2, -s / 2, s, s, s * .24); g.fill(); g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(0,0,0,.06)'; g.lineWidth = 1; rr(-s / 2, -s / 2, s, s, s * .24); g.stroke();
+  glyph(kind, s * .9); g.restore();
+}
+function netBox() { return PORT ? [W * .08, H * .32, W * .84, H * .5] : [W * .42, H * .16, W * .5, H * .68]; }
+function seek(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  const brandK = eio(inv(C.t_brand, C.t_brand + .7, t)), netK = eio(inv(C.t_net, C.t_net + 1.0, t));
+  const [bx, by, bw, bh] = netBox(), s0 = (PORT ? 150 : 128) * U;
+  const P = C.icons.map((ic, i) => {
+    const drift = 1 - netK * .8, ph = i * 1.7;
+    const dx = Math.sin(t * .9 + ph) * 14 * U * drift, dy = Math.cos(t * .7 + ph * 1.3) * 12 * U * drift;
+    const p1 = PORT ? [W * (.12 + ic.p1[0] * .76), H * (.25 + ic.p1[1] * .55)] : [W * ic.p1[0], H * ic.p1[1]];
+    const p2 = [bx + ic.p2[0] * bw, by + ic.p2[1] * bh];
+    let x = lerp(p1[0], p2[0], netK) + dx, y = lerp(p1[1], p2[1], netK) + dy;
+    const conv = eio(inv(C.t_brand - .15, C.t_brand + .5, t)); x = lerp(x, W / 2, conv); y = lerp(y, H / 2, conv);
+    const k = clamp(spring(t - ic.t_in, 11, .78), 0, 1.15);
+    const sc = lerp(1 - ic.depth * .25, PORT ? .85 : .78, netK) * lerp(1, .3, conv);
+    const blur = ic.depth * 10 * U * (1 - netK);
+    return { x, y, s: s0 * sc * (.6 + .4 * k), a: clamp(k * 1.5) * (1 - brandK), blur };
+  });
+  // linhas pontilhadas + "×"
+  C.pairs.forEach(([a, b], i) => {
+    const t0 = C.t_lines + i * C.line_gap, u = eo(inv(t0, t0 + .5, t)); if (u <= 0 || !P[a] || !P[b]) return;
+    const A = P[a], B = P[b], ang = Math.atan2(B.y - A.y, B.x - A.x), ra = A.s * .62, rb = B.s * .62;
+    const x0 = A.x + Math.cos(ang) * ra, y0 = A.y + Math.sin(ang) * ra, x1 = B.x - Math.cos(ang) * rb, y1 = B.y - Math.sin(ang) * rb;
+    const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, gap = 16 * U;
+    g.save(); g.globalAlpha = 1 - brandK; g.strokeStyle = C.line; g.lineWidth = 2.4 * U; g.setLineDash([2 * U, 7 * U]); g.lineCap = 'round';
+    const L = Math.hypot(x1 - x0, y1 - y0), d = u * L, half = L / 2 - gap;
+    g.beginPath(); g.moveTo(x0, y0); const d1 = Math.min(d, half); g.lineTo(x0 + Math.cos(ang) * d1, y0 + Math.sin(ang) * d1);
+    if (d > L / 2 + gap) { g.moveTo(mx + Math.cos(ang) * gap, my + Math.sin(ang) * gap); g.lineTo(x0 + Math.cos(ang) * d, y0 + Math.sin(ang) * d); } g.stroke();
+    const xk = clamp(spring(t - t0 - .3, 18, .5), 0, 1.4);
+    if (xk > 0) { g.setLineDash([]); g.strokeStyle = C.ink; g.lineWidth = 3 * U; const r = 8 * U * xk; g.translate(mx, my);
+      g.beginPath(); g.moveTo(-r, -r); g.lineTo(r, r); g.moveTo(r, -r); g.lineTo(-r, r); g.stroke(); }
+    g.restore();
+  });
+  // ícones (os desfocados primeiro)
+  P.map((p, i) => [p, C.icons[i]]).sort((a, b) => b[1].depth - a[1].depth).forEach(([p, ic]) => { if (p.a > 0) tile(p.x, p.y, p.s, ic.kind, p.blur, p.a); });
+  // títulos
+  const fs = (PORT ? 96 : 92) * U, tx = PORT ? W * .08 : W * .06, ty = PORT ? H * .14 : H * .17;
+  g.font = `700 ${fs}px ${FD}`; g.letterSpacing = (-.035 * fs) + 'px'; g.textBaseline = 'alphabetic';
+  const k1 = clamp(spring(t - C.t_title, 11, .85), 0, 1.1);
+  g.globalAlpha = clamp(k1) * (1 - brandK); g.fillStyle = C.ink; g.fillText(C.title, tx, ty + (1 - k1) * 30 * U);
+  const k2 = clamp(spring(t - C.t_title2, 11, .85), 0, 1.1); const fs2 = fs * .62;
+  g.font = `700 ${fs2}px ${FD}`; let sc2 = 1; const w2 = g.measureText(C.title2).width; const room = PORT ? W * .84 : W * .34;
+  if (w2 > room) sc2 = room / w2;
+  g.save(); g.globalAlpha = clamp(k2) * (1 - brandK); g.fillStyle = C.accent; g.translate(tx, ty + fs * .85 + (1 - k2) * 24 * U); g.scale(sc2, sc2); g.fillText(C.title2, 0, 0); g.restore();
+  // wordmark
+  if (brandK > 0) {
+    const bf = (PORT ? 110 : 120) * U; g.font = `800 ${bf}px ${FD}`; g.letterSpacing = (-.04 * bf) + 'px';
+    const bW = g.measureText(C.brand).width; g.font = `600 ${bf}px ${FD}`; const tW = g.measureText(' ' + C.tagline).width;
+    const bar = bf * .42; let total = bar + bf * .06 + bW + tW, sc = Math.min(1, W * .9 / total);
+    const kb = clamp(spring(t - C.t_brand, 10, .8), 0, 1.1), kt = clamp(spring(t - C.t_brand - .3, 10, .8), 0, 1.1);
+    g.save(); g.translate(W / 2, H / 2); g.scale(sc, sc); g.translate(-total / 2, bf * .35);
+    g.globalAlpha = clamp(kb); g.fillStyle = C.accent; g.fillRect(0, -bf * .02, bar * eo(clamp(kb)), bf * .12);
+    g.fillStyle = C.ink; g.font = `800 ${bf}px ${FD}`; g.fillText(C.brand, bar + bf * .06 + (1 - kb) * -20 * U, 0);
+    g.globalAlpha = clamp(kt); g.fillStyle = C.accent; g.font = `600 ${bf}px ${FD}`; g.fillText(' ' + C.tagline, bar + bf * .06 + bW + (1 - kt) * 30 * U, 0);
+    g.restore();
+  }
+  g.letterSpacing = '0px'; g.globalAlpha = 1;
+}
+let FD = 'Inter';
+function flat(cfg) { // núcleo CFG-CORE → chaves internas
+  const c = Object.assign({}, cfg || {}), p = c.palette || {}, tx = c.texts || {};
+  if (p.bg) c.bg = p.bg; if (p.ink) c.ink = p.ink; if (p.accent) c.accent = p.accent; if (p.muted) c.line = p.muted;
+  for (const k of ['title', 'title2', 'brand', 'tagline']) if (tx[k] != null) c[k] = tx[k];
+  return c;
+}
+function apply(cfg) { C = Object.assign({}, DEF, flat(cfg)); FD = (C.fonts && C.fonts.display) || 'Inter'; window.DURATION = C.duration; size(); }
+apply(window.CFG || {});
+await document.fonts.load(`700 90px ${FD}`); await document.fonts.load(`800 30px ${FD}`); await document.fonts.ready;
+window.seek = seek; seek(0); window.READY = true;
+window.PLAYER_BOOT(C, apply);
+})();
+</script></body></html>

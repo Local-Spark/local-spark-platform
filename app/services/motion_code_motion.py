@@ -7,7 +7,7 @@ from app.services.auth import AuthError
 
 CODE_MOTION_CONTRACT = {
     "version": "motion-code-motion-v1",
-    "source_library": "maestros-selected-v1",
+    "source_library": "maestros-catalog-v2",
     "rules": (
         "Cenas HTML seek(t) determinísticas. Selecione padrões executáveis do catálogo por significado "
         "narrativo; adapte ao kit. "

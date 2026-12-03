@@ -1,0 +1,54 @@
+{
+ "duration": 6.0,
+ "aspect": "auto",
+ "palette": {
+  "bg": "#f1ede4",
+  "ink": "#2b2826",
+  "accent": "#ef4a24",
+  "accent2": "#8fc8ff",
+  "muted": "rgba(60,55,50,0.14)",
+  "R": "#e8472a",
+  "Y": "#f5b52e",
+  "B": "#4450d8",
+  "K": "#2b2826",
+  "W": "#f7f3ea",
+  "G": "#9a958c",
+  "O": "#ef4a24",
+  "P": "#ee8fa0"
+ },
+ "fonts": {
+  "display": "Archivo",
+  "body": "JetBrains Mono"
+ },
+ "texts": {
+  "word": "COMPUTADOR",
+  "hud_left": "SUA MARCA / MOTION REEL '26",
+  "hud_chapter": "02 — O COMPUTADOR",
+  "hud_right_prefix": "TC",
+  "hud_note": "g=-9.8"
+ },
+ "images": {
+  "object": null
+ },
+ "preset": "computador",
+ "overrides": {},
+ "seed": 5,
+ "voxel_size": 0.5,
+ "gap": 0.06,
+ "t_drop": 0.15,
+ "build_span": 2.6,
+ "jitter": 0.35,
+ "fall_height": 1.6,
+ "gravity": 30,
+ "bounce": 0.22,
+ "glow": true,
+ "glow_intensity": 0.9,
+ "spin_after": 40,
+ "cam_azimuth": -28,
+ "cam_elevation": 24,
+ "cam_orbit": 12,
+ "cam_dist": 1.0,
+ "frame_margin": 1.18,
+ "axis_lines": true,
+ "hud": true
+}

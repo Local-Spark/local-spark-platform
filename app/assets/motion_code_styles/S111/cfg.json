@@ -1,0 +1,61 @@
+{
+  "duration": 10,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#ebe2cc",
+    "ink": "#2b2620",
+    "accent": "#c8402a",
+    "accent2": "#8f8a80",
+    "muted": "#b9ad93",
+    "grid": "#ddd2b8"
+  },
+  "fonts": {
+    "display": "DMSerif",
+    "body": "Inter",
+    "mono": "JBM"
+  },
+  "texts": {
+    "header_serif": "Torre",
+    "header_latin": "TORRES DE AGENTES",
+    "sheet": "FOLHA A-02",
+    "title_serif": "Fachada",
+    "title_latin": "ELEVAÇÃO SUL",
+    "big_letters": [
+      "I",
+      "A"
+    ],
+    "data_title": "TORRE DE AGENTES · IA",
+    "data_sub": "Sua Marca · arquitetura de produção 2026",
+    "data_rows": [
+      "5 CAMADAS · 12 AGENTES",
+      "ORQUESTRADOR NO TOPO",
+      "1 HUMANO NO COMANDO"
+    ],
+    "scale_label": "ESCALA",
+    "scale_ticks": [
+      "0",
+      "5",
+      "10 tarefas"
+    ],
+    "stamp": "M",
+    "tier_labels": [
+      "Pesquisa",
+      "Roteiro",
+      "Narração",
+      "Edição",
+      "Orquestrador"
+    ]
+  },
+  "images": {},
+  "n_tiers": 5,
+  "t_grid": 0,
+  "t_frame": 0.3,
+  "t_header": 0.8,
+  "t_guides": 1.2,
+  "t_draw0": 1.7,
+  "t_draw1": 6.6,
+  "t_wash": 6.4,
+  "t_labels": 6.9,
+  "t_data": 7.4,
+  "t_stamp": 8.6
+}

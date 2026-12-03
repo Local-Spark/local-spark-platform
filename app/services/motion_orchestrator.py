@@ -36,6 +36,7 @@ from app.services.motion_music import MotionMusic
 from app.services.motion_person_mask_execution import MotionPersonMask
 from app.services.motion_plan import validate_motion_plan
 from app.services.motion_protocols import MotionModelProvider, MotionModelRequest, MotionRenderer
+from app.services.motion_render_profile import render_profile
 from app.services.motion_requests import MotionRequestService
 from app.services.motion_review import validate_review
 from app.services.motion_speech_recognition import MotionSpeechRecognition, SpeechRecognizer
@@ -265,6 +266,7 @@ class MotionOrchestrator:
             review_request = MotionModelRequest(
                 operation_id=uuid5(operation, f"review:{number}"),
                 kind="review",
+                single_response=True,
                 context={
                     **prepared.context,
                     **editorial_context,
@@ -436,7 +438,7 @@ class MotionOrchestrator:
         samples = inspection_times(composition, prepared.context, sample_times(composition, prepared.context))
         operation = row.get("render_namespace", row["operation_id"])
         render_operation = uuid5(operation, f"render:{number}")
-        profile = {"width": 720, "height": 1280, "fps": 30, "duration_ms": prepared.duration_ms}
+        profile = render_profile(prepared.context, prepared.duration_ms)
         await self.effects.claim(
             row,
             token,
@@ -464,10 +466,7 @@ class MotionOrchestrator:
                 scene_init=scene_init,
                 assets=prepared.assets,
                 audio=output_audio,
-                width=720,
-                height=1280,
-                fps=30,
-                duration_ms=prepared.duration_ms,
+                **profile,
                 movement_runtime_sha256=runtime_hash,
                 element_runtime_sha256=element_hash,
                 sample_times_ms=samples,

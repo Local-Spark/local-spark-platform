@@ -1,0 +1,2332 @@
+{
+  "version": "maestros-catalog-v2",
+  "styles": [
+    {
+      "id": "S01",
+      "slug": "word-carrier-reveal",
+      "what": "Frase revelada palavra a palavra com impulso decrescente: a palavra-âncora desliza longe, a cauda decai, a palavra-chave ganha clímax de cor e sublinhado, e um push-in lento fecha.",
+      "family": "tipografia cinética",
+      "script_beats": [
+        "frase de impacto",
+        "título de capítulo",
+        "citação"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — rótulo pequeno acima da frase",
+        "words — palavras da frase, uma por item",
+        "accent_word — índice (0-based) da palavra que ganha o acento",
+        "accent — cor do clímax (palavra-acento e sublinhado)",
+        "ink — cor do texto",
+        "t_anchor — instante (s) da 1ª palavra",
+        "gap_anchor — intervalo (s) até a 2ª palavra",
+        "gap_tail — intervalo (s) entre as palavras da cauda",
+        "slides — deslize de entrada por palavra (px), decrescente",
+        "t_accent — instante do clímax na palavra-acento",
+        "rule_t — instante do sublinhado do acento",
+        "t_dim — instante em que o resto recua para dim_ink",
+        "dim_ink — cor do texto recuado",
+        "t_push — início do push-in final",
+        "push — escala final do push-in"
+      ],
+      "files": {
+        "scene.html": "9c25f4f23f997732564853e0b8ad6fae113ee430e458aff14c3095a98cf297eb",
+        "cfg.json": "df69a345488515b7a0df6df1c0d06d951007f3b104aa6f5c129f1275f1feb130"
+      }
+    },
+    {
+      "id": "S02",
+      "slug": "morph-chart-barline",
+      "what": "Gráfico de barras que se transforma em linha e volta sem trocar de cena — eixos e rótulos parados, só a geometria dos dados muda, com clímax no dado escolhido e selo de dados ilustrativos.",
+      "family": "dados-infográfico",
+      "script_beats": [
+        "dado/tendência"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s); seek(0) = seek(fim) (loop)",
+        "title — título fixo",
+        "subtitle — subtítulo",
+        "chip — texto do selo (ex.: DADOS ILUSTRATIVOS — obrigatório sem fonte)",
+        "cats — rótulos de categoria (eixo X)",
+        "values — valores da série",
+        "ymax — teto do eixo Y",
+        "yticks — marcas do eixo Y",
+        "unit — sufixo/unidade dos valores",
+        "ink — cor do texto",
+        "bar — cor das barras",
+        "accent — cor de acento",
+        "grid — cor das linhas de grade",
+        "axis — cor do eixo",
+        "t_morph1 — início do morph barra→linha",
+        "t_morph2 — início do morph linha→barra",
+        "stagger — defasagem por elemento no morph (s)",
+        "seg — duração do morph por elemento (s)",
+        "t_grow — início do crescimento das barras",
+        "grow_stagger — defasagem entre barras (s)",
+        "grow_dur — duração do crescimento de cada barra (s)",
+        "t_shrink — início da descida final das barras",
+        "climax — cor do clímax (ponto + halo)",
+        "climax_index — índice do dado do clímax",
+        "t_climax — instante do clímax",
+        "push — escala do push de câmera no clímax",
+        "t_push_back — instante da volta do push",
+        "paper — cor do fundo",
+        "muted — cor do texto secundário"
+      ],
+      "files": {
+        "scene.html": "5dd7492ff525c53d6546282bd8318705202953aff31388ff95dc0ca15416789e",
+        "cfg.json": "cdfb743fd7e38f0402c1d6289591ecdb46409ee6c4892b4ff83539461a244d30"
+      }
+    },
+    {
+      "id": "S03",
+      "slug": "pill-chip-morph",
+      "what": "One shape, never cut: a pílula com o nome do assunto recebe um chip de acento com estalo de mola e a MESMA forma estica e vira um cartão com um gráfico desenhando dentro.",
+      "family": "UI-produto",
+      "script_beats": [
+        "demonstração de UI",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — cabeçalho do cartão (ex.: DEMO — dados ilustrativos)",
+        "pill_text — texto da pílula",
+        "chip_text — texto do chip",
+        "card_head_b — parte em negrito do título do cartão",
+        "card_head — resto do título do cartão",
+        "ink — cor de tinta (pílula)",
+        "paper — cor do fundo",
+        "card — cor do cartão",
+        "accent — cor do chip, ✦ e gráfico",
+        "chart — valores do minigráfico ilustrativo",
+        "t_pill — assentamento da pílula",
+        "t_chip — chegada do chip",
+        "t_morph — início do morph pílula→cartão",
+        "t_content — entrada do conteúdo do cartão",
+        "t_draw — início do desenho do gráfico",
+        "draw_dur — duração do desenho (s)",
+        "t_dot — instante do ponto final do gráfico",
+        "t_push — início do push-in final",
+        "push — escala do push-in",
+        "zoomA — zoom do estado pílula",
+        "zoomB — zoom do estado cartão"
+      ],
+      "files": {
+        "scene.html": "a660b06ca6c516f7fe03bf74a81cae35a10f232c25e400afe12bced179f1ec01",
+        "cfg.json": "749cb13ed1061dcfa0c650ff521e95872bcc9bb6b62c493d8a6a46a1634e6da5"
+      }
+    },
+    {
+      "id": "S04",
+      "slug": "infinite-collage-zoom",
+      "what": "Zoom infinito em colagem vintage de papel: a câmera mergulha por portais (sol, lua, relógio) e cada mundo contém o próximo, com recortes em meio-tom animados on twos.",
+      "family": "cinematográfico-câmera",
+      "script_beats": [
+        "cronologia",
+        "metáfora/conceito",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "caption — legenda final",
+        "caption_t — instante da legenda",
+        "holds — janelas [t0,t1] de imobilidade",
+        "R — razão de escala entre níveis do zoom",
+        "portal_r — raio do portal (px)",
+        "cx — x do ponto fixo do zoom",
+        "cy — y do ponto fixo do zoom",
+        "ink — cor de tinta",
+        "accent — cor de acento",
+        "climax — cor do clímax",
+        "white — margem branca dos recortes",
+        "photo — tom dos recortes em meio-tom",
+        "w0_sky — mundo 0 (serra): céu",
+        "w0_kraft — mundo 0: cartolina 1",
+        "w0_kraft2 — mundo 0: cartolina 2",
+        "w0_front — mundo 0: camada frontal",
+        "w1_sky — mundo 1 (mar): céu",
+        "w1_sea — mundo 1: tons do mar (lista)",
+        "w1_rock — mundo 1: rochas",
+        "w2_sky — mundo 2 (cidade): céu",
+        "w2_tower — mundo 2: torre",
+        "w2_roof — mundo 2: telhados",
+        "w2_front — mundo 2: camada frontal",
+        "w3_sky — mundo 3 (cosmos): céu",
+        "w3_star — mundo 3: estrelas"
+      ],
+      "files": {
+        "scene.html": "949828ac83ce9ab5698e3b468b8619656c666f6c8b220bca53acf03287790c22",
+        "cfg.json": "c292940b67a9ad9933affa9e7581e9b261ab37eafae12db3d2ed3ea8f3d40d86"
+      }
+    },
+    {
+      "id": "S05",
+      "slug": "swiss-grid-motion",
+      "what": "Pôster suíço em movimento: grid modular de 12 colunas, barras e tipo em tinta, um vermelho de sinalização, tudo entrando em beats de 120 BPM sem quicar.",
+      "family": "geométrico-abstrato",
+      "script_beats": [
+        "sequência de passos",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — null = calculada pelos beats (6,36 s com 3 itens)",
+        "beat — duração do beat (s; 0,5 = 120 BPM)",
+        "kicker — rótulo do topo",
+        "pagenum — número de página no canto",
+        "lines — linhas do título",
+        "red_line — índice da linha em vermelho",
+        "items — itens do painel [número, rótulo]",
+        "footer — rodapé",
+        "paper — papel (fundo chapado)",
+        "ink — tinta",
+        "gray — cinza do painel",
+        "red — vermelho de sinalização (elemento-mensagem)",
+        "guide — cor das guias do grid",
+        "muted — texto secundário"
+      ],
+      "files": {
+        "scene.html": "4c6c3e2ba69ff7178077f7215171585d91c967491db14b43f96de42cf6c6e000",
+        "cfg.json": "0e97895ad730b5ac547618c8f9a8f9edfa7b7ddfe6ec2e564fbb434b517b25a8"
+      }
+    },
+    {
+      "id": "S06",
+      "slug": "flowchart-draw-on",
+      "what": "Fluxograma que se desenha em sequência narrada com a câmera seguindo a etapa ativa: nó entra, conector se traça com feixe na cabeça, um só elemento aceso por quadro.",
+      "family": "explicativo-diagrama",
+      "script_beats": [
+        "como funciona por dentro",
+        "sequência de passos"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — null = calculada pelo nº de nós (8,05 s com 4)",
+        "title — título",
+        "sub — legenda sob o título",
+        "nodes — nós {lb: rótulo, cap: legenda}",
+        "ink — tinta",
+        "paper — papel",
+        "accent — acento do elemento ativo",
+        "t_first — entrada do 1º nó",
+        "t_step1 — início da 1ª etapa",
+        "step — duração de cada etapa (s)",
+        "zoom_focus — zoom sobre o par de nós ativo",
+        "gap — espaço entre nós (px)"
+      ],
+      "files": {
+        "scene.html": "07833df3e3bd899ecac3e598c73ffa5648ba67598c6b8d439c0b6017b9ac1a4f",
+        "cfg.json": "aeea1e25616ca0d901ccb16c30ce95d33d89019d84c88bec6cb23e552ea72f28"
+      }
+    },
+    {
+      "id": "S07",
+      "slug": "manchete-marcada",
+      "what": "Print real 2× de manchete que entra desfocado, assenta com push por degraus e recebe marca-texto crescendo atrás das letras, com veículo e data sempre legíveis.",
+      "family": "evidência-notícia",
+      "script_beats": [
+        "evidência/manchete"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "img — print 2× da manchete (arquivo local)",
+        "sheet_w — largura da folha no palco",
+        "sheet_x — x da folha",
+        "sheet_y — y da folha",
+        "rot — rotação 3D (graus; rot+tilt ≤ 8°)",
+        "tilt — inclinação 3D (graus)",
+        "t_in — instante em que o print fica nítido",
+        "marks — caixas OCR do marca-texto {x,y,w,h,t,dur} (engine/ocr_find.py)",
+        "mark_pad — folga do marca-texto (px)",
+        "source — veículo + data exibidos",
+        "camera — keyframes do push por degraus (anda nos beats, para nos holds)"
+      ],
+      "files": {
+        "scene.html": "71d0655255a1c3e927398f3e7c0a82f40753a463e3681eb1447b4e5c5f58ab3d",
+        "cfg.json": "b734620565c94c18c00f0805071a46fcf76a5fdf5bd42dce949cc15f5befc69a"
+      }
+    },
+    {
+      "id": "S11",
+      "slug": "variable-weight-wave",
+      "what": "Palavra-conceito em fonte variável cujo peso ondula da esquerda para a direita — respira sem sair do lugar; a 2ª passada deixa rastro de ênfase e a régua cresce junto.",
+      "family": "tipografia cinética",
+      "script_beats": [
+        "frase de impacto"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — rótulo do verbete",
+        "word — a palavra-conceito",
+        "syllables — sílabas exibidas (ex.: a·gen·te)",
+        "definition — definição (até 2 linhas, ≥ 40 px)",
+        "w_base — peso wght base",
+        "w_peak — peso na crista",
+        "w_settle — peso assentado (rastro)",
+        "sigma — largura da crista em glifos (~1,5 p/ 8–12 letras)",
+        "pass1 — início da 1ª passada",
+        "pass1_dur — duração da 1ª passada (≥ 1,2 s)",
+        "def_in — entrada da definição",
+        "pass2 — início da 2ª passada (ancorar na palavra do transcript)",
+        "pass2_dur — duração da 2ª passada",
+        "max_px — teto do corpo da palavra",
+        "paper — papel",
+        "ink — tinta",
+        "accent — acento (régua)",
+        "accent_ink — texto sobre o acento",
+        "muted — texto secundário"
+      ],
+      "files": {
+        "scene.html": "9b44dd55ce4eb25464df474272c9cca9c6b353aed8eb8ae8922eab06db06de31",
+        "cfg.json": "d1b905523c427a9f690091c12405ae10a6b7ba0a6c4afc8ef087b00685591361"
+      }
+    },
+    {
+      "id": "S12",
+      "slug": "stat-hero-countup",
+      "what": "Um número-herói conta de 0 até o valor real por rolos mecânicos com vai-um e SEGURA; barra de proporção fecha em sincronia e o rótulo só entra depois do assentamento.",
+      "family": "dados-infográfico",
+      "script_beats": [
+        "número de impacto"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — rótulo do topo",
+        "value — valor REAL do número-herói (formato da fonte, sem arredondar)",
+        "decimals — casas decimais",
+        "thousands — separador de milhar",
+        "decimal — separador decimal",
+        "prefix — prefixo ($, R$…)",
+        "suffix — sufixo (%, ×…)",
+        "label_bold — rótulo: parte em negrito",
+        "label_rest — rótulo: resto",
+        "bar_of — denominador da barra de proporção (0 = sem barra)",
+        "bar_label — rótulo da barra",
+        "source — fonte do dado na tela (sem fonte → 'dados ilustrativos')",
+        "count_in — início da contagem",
+        "count_dur — duração da contagem (1,2–1,6 s)",
+        "label_in — entrada do rótulo (após o assentamento)",
+        "source_in — entrada da fonte",
+        "push_in — início do push-in",
+        "push_dur — duração do push-in",
+        "push_scale — escala do push-in",
+        "hero_px — corpo do número (encolhe sozinho se não couber)",
+        "paper — papel",
+        "ink — tinta",
+        "accent — acento",
+        "accent_ink — texto sobre o acento",
+        "muted — texto secundário"
+      ],
+      "files": {
+        "scene.html": "a8aeedaa56e1214c658a7478b7f11fc979398da3cb4187ca1b7ac1d063d20594",
+        "cfg.json": "e4f28a96a66889d3d7a9d1b13da0638e777cabf847666591f9080d35d8037370"
+      }
+    },
+    {
+      "id": "S13",
+      "slug": "liquid-indicator-tabs",
+      "what": "Controle segmentado com indicador líquido: a pílula escura estica na direção do movimento (mola rápida na frente, lenta atrás) e o painel responde a cada clique do cursor.",
+      "family": "UI-produto",
+      "script_beats": [
+        "comparação/antes×depois",
+        "demonstração de UI"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "title — título do cartão",
+        "sub — subtítulo",
+        "options — opções do controle",
+        "descs — descrição por opção (até 2 linhas)",
+        "meter_label — rótulo do medidor",
+        "start — opção inicial",
+        "clicks — trocas {t, to} do cursor",
+        "seal — selo INTERFACE RECRIADA (visível em todos os quadros)",
+        "bg — fundo",
+        "card — cartão",
+        "ink — tinta",
+        "muted — texto secundário",
+        "accent — acento",
+        "accent_ink — texto sobre o acento",
+        "depart — saída do cursor após o clique (s)",
+        "travel — viagem do cursor até o próximo alvo (s)"
+      ],
+      "files": {
+        "scene.html": "8e34fcfdf5d696f09d05ea6cb5b62a29d5b9c22bd75d78309f27c56c8481b1a8",
+        "cfg.json": "76a546af420594b58ed380b507aa1ad28e6624cf03092b40f5b8a3aab2a9d523"
+      }
+    },
+    {
+      "id": "S14",
+      "slug": "desktop-continuous-camera",
+      "what": "Câmera única e contínua passeia por um desktop de Mac recriado — push-in, pan até o terminal e pull-back exato — com código e terminal reais do próprio repo.",
+      "family": "cinematográfico-câmera",
+      "script_beats": [
+        "demonstração de UI"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "app — nome do app na menubar",
+        "clock — relógio da menubar",
+        "wall — cor do desktop",
+        "ed_title — título da janela do editor",
+        "files — arquivos da sidebar",
+        "code — linhas REAIS exibidas no editor",
+        "code_first_line — número da 1ª linha",
+        "wrap — coluna de quebra do editor",
+        "term_title — título da janela do terminal",
+        "term_cmd — linhas do comando",
+        "term_out — linha de saída (números de um render real)",
+        "out_at — instante da saída",
+        "preview_img — imagem da janela de prévia",
+        "preview_title — título da prévia",
+        "open_at — instante em que a prévia abre",
+        "push — {t0,t1,s,anchor} push-in ancorado",
+        "pan — {t0,t1,to} pan em escala constante",
+        "pull — {t0,t1} pull-back ao plano aberto"
+      ],
+      "files": {
+        "scene.html": "f9e009cb01cee4a3a5f3bd1ed46cf14a2467aa958f74b515cef96d2879dabbb5",
+        "cfg.json": "96c0247a2b303c9630e03410035310f47c3b45ac253be77cf572cd258c0c264a"
+      }
+    },
+    {
+      "id": "S15",
+      "slug": "tile-mosaic-build",
+      "what": "Painel mecânico de 1.150 ladrilhos que giram em ondas com origem legível formando palavras de uma fonte 5×7 própria, no grid de beats de 120 BPM.",
+      "family": "geométrico-abstrato",
+      "script_beats": [
+        "título de capítulo",
+        "virada de capítulo",
+        "número de impacto"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "comps — composições (textos) das ondas — A–Z, 0–9, pontuação e acentos",
+        "accent_chars — caracteres no acento, por composição",
+        "cols — colunas da grade",
+        "rows — linhas da grade",
+        "bpm — grid de beats",
+        "waves — ondas {t, span, origin} (origin tl|tr|bl|br|accent)",
+        "flip — duração do giro do ladrilho (s)",
+        "kicker — rótulo do topo",
+        "tag — etiqueta",
+        "frame — moldura",
+        "bed — argamassa",
+        "off — ladrilho apagado",
+        "lit — ladrilho de letra",
+        "accent — acento"
+      ],
+      "files": {
+        "scene.html": "08b1661d38d2164544db080c48567cb365ab0e13463b7f6632c5baebe1bd5173",
+        "cfg.json": "38d6e8f29a5e7861019893402bcce4f926bee7d642df9c0493e0869e5b888e19"
+      }
+    },
+    {
+      "id": "S16",
+      "slug": "iso-diorama-route",
+      "what": "Diorama isométrico onde um sujeito de acento percorre 4 estações em um take só, com cutaway no datacenter, dessaturação no pico e pull-back final para o infográfico.",
+      "family": "explicativo-diagrama",
+      "script_beats": [
+        "como funciona por dentro",
+        "sequência de passos"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "title — título do infográfico final",
+        "tag — selo (esquema ilustrativo)",
+        "subject_label — rótulo do sujeito",
+        "stations — estações {id, name, action, bx, by, kind: laptop|dc|model|phone} no tabuleiro 20×20",
+        "legs — trechos [partida, chegada] do sujeito",
+        "pull — [t0, t1] do pull-back",
+        "title_in — entrada do título",
+        "cam_s — escala da câmera que segue",
+        "wide_s — escala do plano aberto",
+        "paper — papel",
+        "ink — tinta",
+        "accent — acento (sujeito)",
+        "boardTop — face de topo do tabuleiro",
+        "boardL — face esquerda",
+        "boardR — face direita"
+      ],
+      "files": {
+        "scene.html": "5c0b21b17bf5c59b66856a06861dfd0697cfc4467749b906561820827a48d318",
+        "cfg.json": "2f34cae2c6c2ddfc63b98cb1a70674c1c283f35eed814926da6a42b16ab5e3b8"
+      }
+    },
+    {
+      "id": "S17",
+      "slug": "coro-de-manchetes",
+      "what": "Quatro manchetes reais do mesmo fato empilham como folhas físicas com etiqueta veículo+data; a última recebe push-in e marca-texto — consenso da imprensa sem narrar.",
+      "family": "evidência-notícia",
+      "script_beats": [
+        "evidência/manchete"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — kicker de 1 linha (medido, ≥ 28 px)",
+        "sheets — folhas {img, w, x, y, in, rot, tag, tag_pos, marks[]} — in < -1 = já na mesa; marks em px do print",
+        "push_in — início do push-in final",
+        "push_dur — duração do push-in",
+        "push_scale — escala (≤ 1,05)",
+        "wine — mesa",
+        "wine_dark — placas e sombras",
+        "cream — texto das etiquetas",
+        "sheet — papel das folhas",
+        "mark — cor do marca-texto"
+      ],
+      "files": {
+        "scene.html": "dd63d753e0dd8364c334f3c072dc7d2d1072ea7bbbc5e532a4bee37ddbaf4c9c",
+        "cfg.json": "179e9e9028cf4a5f8e8c92441dfc83cadb63e94985b032b6af657b2483301dbd"
+      }
+    },
+    {
+      "id": "S18",
+      "slug": "directional-brush-painting",
+      "what": "Pintura viva a óleo: centenas de pinceladas direcionais repintam um farol na falésia 12,5 vezes por segundo — a tinta muda, o objeto fica; o farol acende como único brilho.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "metáfora/conceito",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "boil_fps — relógio da tinta (12–15)",
+        "build — janela [t0,t1] da construção pincelada a pincelada",
+        "light_at — instante em que o farol acende",
+        "light_dur — duração do acender",
+        "push1 — [t0, t1, escala] do 1º push-in",
+        "push2 — [t0, t1, escala] do 2º push-in",
+        "ink — tinta ardósia (RGB)",
+        "paper — papel ocre (RGB)",
+        "accent — faixas vermelhas da torre (RGB)",
+        "glow — luz do farol (RGB)",
+        "ground — linha do chão",
+        "seed — semente do RNG das pinceladas",
+        "holds — poses seguradas [[t0,t1],…] (fervura e câmera param)"
+      ],
+      "files": {
+        "scene.html": "19e5a0d7cbf28ee9f51da3e54ca5c2cc8e9651a006da8e0b38ca0acda7022c79",
+        "cfg.json": "666582bef7bb5d86ece8f03d2615b8a610c49d05ccddcf0075ec2fa11de6c809"
+      }
+    },
+    {
+      "id": "S19",
+      "slug": "threejs-flythrough",
+      "what": "Sobrevoo three.js de um arquipélago japonês em miniatura low-poly — barco, torii, água facetada — com três paradas em que o tempo do mundo desacelera e a maquete posa.",
+      "family": "3D-CSS-WebGL",
+      "script_beats": [
+        "geografia"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "sky — céu",
+        "water — água",
+        "sand — areia",
+        "grass — capim",
+        "rock — rocha",
+        "pine — pinheiros",
+        "wall — paredes das casas",
+        "roof — telhados",
+        "accent — vermelho do torii e da vela",
+        "cam — keyframes {t, T, r, az, el} da câmera esférica (raio em log)",
+        "boat_speed — velocidade do barco",
+        "boat_s0 — posição inicial do barco",
+        "holds — imobilidades [[t0,t1],…]",
+        "ramp — rampa de desaceleração do mundo (s)",
+        "seed — semente do terreno"
+      ],
+      "files": {
+        "scene.html": "19011cfbba91ed123efe0e6aedfb79d6ff710da76a2cea8a9a29259b539f00ce",
+        "cfg.json": "4183fd808ffc2855bb5532c5c3de8e78a29c612c2e03335dd6cad1dbf28815a5"
+      }
+    },
+    {
+      "id": "S20",
+      "slug": "color-flood",
+      "what": "A cor da próxima seção inunda o quadro a partir de um ponto com significado (o clique, o trecho marcado) — máscara circular em mola com frente dura, nunca crossfade.",
+      "family": "transição",
+      "script_beats": [
+        "virada de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "ch1 — {kick, num, title, btn} capítulo 1",
+        "ch2 — {kick, num, title, line_pre, line_hl, line_pos} capítulo 2",
+        "ch3 — {kick, num, stamp, meta} capítulo 3",
+        "tag — selo (conteúdo de exemplo)",
+        "title1_in — entrada do título 1",
+        "click1 — instante do clique (origem da 1ª inundação)",
+        "mark_in — entrada do marca-texto (origem da 2ª)",
+        "flood2 — instante da 2ª inundação (≥ 2 s após a 1ª)",
+        "rule_in — entrada da régua",
+        "meta_in — entrada da linha de apoio",
+        "paper — papel",
+        "ink — tinta",
+        "wine — cor do capítulo 2",
+        "green — cor do capítulo 3",
+        "cream — texto sobre cores escuras",
+        "accent — acento"
+      ],
+      "files": {
+        "scene.html": "e578cb1098eb1c5afbff5c7a514be4ac3b5a0c101fd0b3f22290886f876f0d46",
+        "cfg.json": "668cffa6d662aaf6fd8d062a877835911764ce15514f52c984de4a8100579431"
+      }
+    },
+    {
+      "id": "S21",
+      "slug": "masked-type-reveal",
+      "what": "Título revelado por máscara na direção da escrita: o bloco fica fixo, a janela de borda suave avança no ritmo da leitura, com barra de acento e micro-assentamento de câmera.",
+      "family": "tipografia cinética",
+      "script_beats": [
+        "título de capítulo",
+        "frase de impacto"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel",
+        "ink — tinta",
+        "accent — acento (barra)",
+        "ink_soft — subtítulo",
+        "kicker — kicker mono (visível no quadro 0)",
+        "line1 — linha 1 do título",
+        "line2 — linha 2 do título",
+        "sub — subtítulo",
+        "t1 — início da máscara da linha 1",
+        "t2 — início da linha 2",
+        "t_sub — início do subtítulo",
+        "t_bar — início da barra",
+        "d_line — duração da máscara por linha",
+        "d_sub — duração da máscara do subtítulo",
+        "slide — deslize interno em contra-parallax (px)",
+        "t_settle — [início, fim] do micro-assentamento",
+        "settle — escala final (≤ 1,02)",
+        "feather — borda suave da máscara (px)"
+      ],
+      "files": {
+        "scene.html": "2b11b208652ebc87fb1a3afe0597a57f1c3f01c6c64b283dedf5d3b0d9a07bab",
+        "cfg.json": "ea53a16e762a9d1aa2b1b9b9a8e746f0e5b976dc288dcea17cc7c04abdef7603"
+      }
+    },
+    {
+      "id": "S22",
+      "slug": "bar-chart-race",
+      "what": "Ranking animado de 6 barras que trocam de posição por mola entre snapshots mensais, com relógio de período, acento só na líder e conclusão calculada das próprias séries.",
+      "family": "dados-infográfico",
+      "script_beats": [
+        "dado/tendência"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel",
+        "ink — tinta",
+        "neutral — cor das barras não-líderes (opcional; derivada se ausente)",
+        "accent — acento (só a líder)",
+        "title — título",
+        "subtitle — subtítulo",
+        "foot — rótulo DADOS ILUSTRATIVOS",
+        "year — rótulo pequeno do relógio",
+        "months — rótulos de período",
+        "series — séries {name, v[]} (6–10)",
+        "t_start — início da corrida",
+        "d_move — duração da troca por mês",
+        "d_dwell — parada por mês (líder segura ≥ 0,8 s)",
+        "top — y do topo das barras",
+        "pitch — passo vertical (o real deriva de N)",
+        "bar_x — x das barras",
+        "bar_w — largura útil",
+        "conclusion — modelo com {lider}/{mes} ('' desliga; calculada, nunca escrita à mão)",
+        "t_concl — entrada da conclusão",
+        "d_concl — duração da máscara da conclusão"
+      ],
+      "files": {
+        "scene.html": "c2cd49db438969cc1b53ef97a5c3648a4e1444cb321e560af6b5b923de0ee129",
+        "cfg.json": "0da28bfd766c4e9c000a5e31ebfbdafe407ca10fbc28e60598bfc0cfc54f2a66"
+      }
+    },
+    {
+      "id": "S23",
+      "slug": "cursor-director",
+      "what": "Um cursor dirige a cena: clica o toggle (selo entra como consequência), arrasta o slider com o valor respondendo ao vivo e solta — toda mudança tem causa visível.",
+      "family": "UI-produto",
+      "script_beats": [
+        "demonstração de UI",
+        "sequência de passos"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel",
+        "card — cartão (opcional; derivado do papel)",
+        "ink — tinta",
+        "accent — acento",
+        "ptitle — título do painel",
+        "psub — subtítulo",
+        "lab_toggle — rótulo do toggle",
+        "lab_slider — rótulo do slider",
+        "chip — selo AGENTE ATIVO",
+        "bigcap — legenda grande",
+        "tag — selo INTERFACE RECRIADA — DEMONSTRAÇÃO",
+        "target_pct — alvo do slider (≤ 100)",
+        "drag_over — quanto o arrasto passa do encaixe",
+        "t_move1 — início da viagem ao toggle",
+        "t_click — clique",
+        "t_move2 — viagem ao slider",
+        "t_press — pressiona o knob",
+        "t_drag_end — solta o knob",
+        "t_park — volta ao ponto de partida",
+        "d_park — duração da volta"
+      ],
+      "files": {
+        "scene.html": "a52edc190679a9777d2e5a0c5a38fae45a38722a23b20074382687e0af67b222",
+        "cfg.json": "02f0aec262715915bcd9fbf17bf4de5747e0296dd1f8c9071307bfe4e20672a9"
+      }
+    },
+    {
+      "id": "S24",
+      "slug": "whip-pan-stations",
+      "what": "Travelling lateral que chicoteia entre estações no beat com blur direcional só no trajeto, pictogramas que se desenham na chegada e fecho-resumo em duas colunas.",
+      "family": "cinematográfico-câmera",
+      "script_beats": [
+        "recap acelerado",
+        "comparação/antes×depois"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s; ≈ t_first + N·every + 0,6 s)",
+        "paper — papel",
+        "ink — tinta",
+        "accent — acento",
+        "kicker — kicker fixo",
+        "next_label — texto 'e não para aí →'",
+        "stations — estações {label, sub, icon, idx?} (icons: layers|cycle|chip|scale)",
+        "close_title — título do fecho ('' = 'N FRENTES')",
+        "close_sub — linha de apoio do fecho",
+        "t_first — instante do 1º chicote",
+        "every — intervalo entre chicotes (s)",
+        "w_spring — [ω, ζ] da mola do chicote",
+        "parallax — parallax do numeral de fundo (0,6)",
+        "draw_dur — duração do desenho do pictograma (s)"
+      ],
+      "files": {
+        "scene.html": "451907d01c083674ad74fea0305fdcf6fafbda0276d1fc889d84a46e0dcdbfe1",
+        "cfg.json": "94a2a3b6e7075209bf82402bc8f1b6d2296413db203b66fc5dd78020075bd04b"
+      }
+    },
+    {
+      "id": "S25",
+      "slug": "halftone-field",
+      "what": "Prova de impressão em duas tintas: retícula de meio-tom 100% fixa onde o tamanho dos pontos imprime a palavra gigante, com dois rolos, misregistro fixo e dissolve por limiar.",
+      "family": "geométrico-abstrato",
+      "script_beats": [
+        "título de capítulo",
+        "citação"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel",
+        "ink — tinta escura (rolo 1, retícula 45°)",
+        "ink2 — tinta vinho (rolo 2, retícula 15°)",
+        "word — palavra gigante (corpo ajustado a word_w)",
+        "kicker — rótulo do topo",
+        "edge — marca de borda",
+        "caption — legenda (\\n quebra; corpo reduz sozinho)",
+        "word_x — x da palavra",
+        "word_base — baseline da palavra",
+        "word_w — largura-alvo da palavra",
+        "cell — passo da retícula (px)",
+        "tone_top — tom do sombreado no topo",
+        "tone_bot — tom na base",
+        "tint — tinte de fundo",
+        "shadow — [dx, dy] da sombra da palavra",
+        "shadow_tone — tom da sombra",
+        "misreg — [dx, dy] do misregistro FIXO",
+        "t_roll1 — início do rolo 1",
+        "t_caption — entrada da legenda",
+        "t_roll2 — início do rolo 2",
+        "t_dissolve — início do dissolve por limiar"
+      ],
+      "files": {
+        "scene.html": "7e11edd31c4c2201e9f2537208c08c83c49618190567aa79da22188c4fcca2fa",
+        "cfg.json": "9b04e8c833693f6b45542355b25b7b766f8965ccf3582c96ebfc6c97d89ccb8f"
+      }
+    },
+    {
+      "id": "S26",
+      "slug": "step-rail-recipe",
+      "what": "Explicador com trilho persistente de 4 etapas: conector se traça antes do nó ativar e cada cartão traz um único elemento vivo (terminal, ligação, contador ou status).",
+      "family": "explicativo-diagrama",
+      "script_beats": [
+        "sequência de passos"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel",
+        "card — cartão (opcional; derivado)",
+        "ink — tinta",
+        "accent — acento",
+        "kicker — kicker",
+        "title — título do guia (até 3 linhas)",
+        "tag — rótulo EXEMPLO ILUSTRATIVO",
+        "steps — etapas {name, desc?, live: terminal|link|count|status, cmd/done_label, from/to, count_to/count_suffix, status_label}",
+        "t0 — início da 1ª etapa",
+        "step_dur — duração por etapa (s)",
+        "t_close — início do fecho (sinal percorre o trilho)",
+        "rail_y — y do trilho",
+        "rail_x0 — x inicial",
+        "rail_x1 — x final"
+      ],
+      "files": {
+        "scene.html": "46f33f9ca240101ac7da512fecebe86c2b0b33fe1483b171903aabd6ba2fb08a",
+        "cfg.json": "5c6d9a31fa81de0e32fd829079752476f20f1d5ae2bb53809e417add7e785dd7"
+      }
+    },
+    {
+      "id": "S27",
+      "slug": "timeline-de-datas",
+      "what": "Trilho horizontal se desenha com as datas reais do caso; em cada data o print daquele dia sobe do trilho, segura parado ≥ 2 s e volta — cronologia ancorada em evidência.",
+      "family": "evidência-notícia",
+      "script_beats": [
+        "cronologia",
+        "evidência/manchete"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "ink — tinta",
+        "accent — acento",
+        "kicker — kicker",
+        "title — título",
+        "marks — marcos {img, w, date, tag} (prints reais 2×)",
+        "gaps — intervalos exibidos ('+ 18 dias', tabular-nums)",
+        "rail_y — y do trilho",
+        "tick_xs — x de cada marco no mundo",
+        "world_w — largura do mundo",
+        "t_rail — desenho do trilho",
+        "t_up — subida por marco",
+        "t_down — descida por marco (hold = t_down − t_up − ~0,6 s)",
+        "t_cam — [[a, b]] pans da câmera",
+        "rise — [ω, ζ] da mola de subida (sem overshoot)",
+        "d_down — duração da descida"
+      ],
+      "files": {
+        "scene.html": "484990fc387bcd1948a73174a7a1e5eb62fec3322cce13f2e00debd24c4cc8fe",
+        "cfg.json": "dcc0ac94de389e2a5e2ba652065677fcdf03419729ea1a83a32c0ec20adb1ddd"
+      }
+    },
+    {
+      "id": "S29",
+      "slug": "carousel-3d-reflection",
+      "what": "Páginas de notícia reais num carrossel 3D em arco com reflexo no chão, giro com paradas de leitura e rótulo veículo·data por card — projetado coluna a coluna em canvas.",
+      "family": "3D-CSS-WebGL",
+      "script_beats": [
+        "evidência/manchete",
+        "demonstração de UI"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel (fundo e chão derivados)",
+        "ink — tinta",
+        "accent — acento",
+        "kicker — kicker",
+        "title — título (50 → 40 px; 2 linhas se preciso)",
+        "cards — cards {img, lab, tr?} — páginas REAIS; tr = linha TRADUÇÃO",
+        "stops — instantes dos giros",
+        "spin_dur — duração do giro (perfil smoothstep)",
+        "step — graus por slot (36°)",
+        "radius — raio do anel",
+        "setback — recuo dos vizinhos",
+        "blur_max — desfoque máximo (∝ ângulo²)",
+        "dim — escurecimento lateral (brilho 50%)",
+        "persp — perspectiva (px)"
+      ],
+      "files": {
+        "scene.html": "489de11fc8a7e629d71ca4b5e6de680f3dd6118cebb9d406dbe2ddcedee53488",
+        "cfg.json": "71b12f3898d2b0f9a86dcf1abb0dc7304c0ef7ebbcf14e7ce3f7cbb0f25ad2c8"
+      }
+    },
+    {
+      "id": "S30",
+      "slug": "colorama-wipe",
+      "what": "O shiny wipe do After Effects recriado determinístico: uma única frente inclinada revela o título passando por 3 matizes da paleta e assenta em tipo limpo, com fio e micro push.",
+      "family": "transição",
+      "script_beats": [
+        "título de capítulo",
+        "frase de impacto"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel",
+        "ink — tinta",
+        "hues — [3] matizes do mapa de cor (nunca arco-íris)",
+        "kicker — kicker",
+        "title — título",
+        "sub — subtítulo",
+        "title_size — corpo do título",
+        "title_maxw — largura máxima (2 linhas se corpo < 150 px)",
+        "t_pass — [início, fim] da passada ÚNICA",
+        "tilt — inclinação da frente (graus da vertical)",
+        "band — largura da banda (fração da largura do título)",
+        "feather — suavidade da frente",
+        "blur — desfoque dentro da banda (px)",
+        "t_rule — entrada do fio",
+        "t_push — início do micro push-in",
+        "push — escala do push"
+      ],
+      "files": {
+        "scene.html": "7a15e408c1143001a13075aa92d9c8744bbd4413a08b3e820967e7b881109175",
+        "cfg.json": "ad2db40c17c40df9a174d30dafb6f857bb97464e93fc42da9509e54614a71195"
+      }
+    },
+    {
+      "id": "S31",
+      "slug": "split-flap-board",
+      "what": "Painel de aeroporto split-flap: plaquetas giram em passos discretos por um alfabeto fixo e as colunas param em cascata, com push medido só nas leituras e âmbar no fim.",
+      "family": "tipografia cinética",
+      "script_beats": [
+        "número de impacto",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "title — título",
+        "stamp — carimbo",
+        "foot — rodapé",
+        "cols — colunas do painel (≤ 12)",
+        "rows — linhas {label, from, to, start, accent}",
+        "push — escala do push nas leituras (1,068)",
+        "seed — semente do grão",
+        "ink — tinta",
+        "accent — âmbar do fim",
+        "bg — fundo",
+        "panel — faces das plaquetas"
+      ],
+      "files": {
+        "scene.html": "8646e6db79e2380e06c15395a6ac981ba0830b10d88b849c82a1f927f05c662b",
+        "cfg.json": "ccd5b205214e71d8aa659b38f7a3273941b065c69d34dd90611456ae614b1929"
+      }
+    },
+    {
+      "id": "S32",
+      "slug": "isotype-icon-count",
+      "what": "Quantidade como ícones idênticos repetidos (Isotype): 44 fotogramas migram do monte para as linhas com contagem em tabular-nums e legenda de escala sempre visível.",
+      "family": "dados-infográfico",
+      "script_beats": [
+        "número de impacto"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — kicker",
+        "title — título",
+        "legend — legenda de escala (sempre visível)",
+        "unit_per_icon — unidade por ícone",
+        "rows — linhas {label, value} (fração vira ícone parcial)",
+        "t_rows — início de cada linha",
+        "t_dim — fecho (as outras linhas recuam)",
+        "source_line — linha de fonte dos dados",
+        "ink — tinta",
+        "accent — acento",
+        "paper — papel",
+        "seed — forma do monte inicial"
+      ],
+      "files": {
+        "scene.html": "a6949b1bacc292a054e4a904c519132b925f3f9202c80b7350ecf6bb161a6b8d",
+        "cfg.json": "5404e6261f109b9e239aae187515b0e83d2d288841f43a9460edb8fe2375d8ba"
+      }
+    },
+    {
+      "id": "S33",
+      "slug": "subscribe-state-morph",
+      "what": "CTA em três estados de um objeto só: 'Inscrever-se' → o clique inunda a pílula → '✓ Inscrito' com sino → morpha para o cartão 'A seguir' herdando a posição.",
+      "family": "UI-produto",
+      "script_beats": [
+        "CTA/inscrição"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "channel — nome do canal",
+        "cta — texto do botão",
+        "cta_done — texto pós-clique",
+        "next_label — rótulo do cartão A seguir",
+        "next_title — título do próximo vídeo",
+        "t_click — instante do clique",
+        "t_card — morph para o cartão",
+        "paper — papel",
+        "ink — tinta (inundação)",
+        "accent — acento (seta)",
+        "pill — pílula clara"
+      ],
+      "files": {
+        "scene.html": "5d5922f9360b32ce9dd1f2cebc41d753f5e795f002cebfa1d0fd033fc88b3c67",
+        "cfg.json": "ba40b02f28cac6722cc5f2dfe1fb7df1cedcfc6f01efcbeea3c0bba1e0cf2b3b"
+      }
+    },
+    {
+      "id": "S34",
+      "slug": "rack-focus-planes",
+      "what": "Dois planos em profundidades diferentes — citação real à frente, título de contexto atrás — e o foco puxa de um para o outro em curvas opostas, sem mover a câmera.",
+      "family": "cinematográfico-câmera",
+      "script_beats": [
+        "citação",
+        "evidência/manchete"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "back — {kicker, title, tag} plano de trás (título ≤ 3 linhas)",
+        "front — {quote, tag} plano da frente (citação ≤ 3 linhas)",
+        "cap_back — legenda PT-BR do plano de trás",
+        "cap_front — legenda PT-BR da frente",
+        "t_in — 1ª puxada de foco",
+        "t_out — 2ª puxada",
+        "bg — fundo",
+        "accent — acento",
+        "mark — marca-texto",
+        "paper — cartão da frente",
+        "ink — tinta"
+      ],
+      "files": {
+        "scene.html": "eaf4a5482034a52913f119bdc97150ec27dd4caa8917a5284776bad65f05cbd8",
+        "cfg.json": "9c8af7807c8e1f9f85a87101f54ca704ab018905b3b7619b655612b24e4808e0"
+      }
+    },
+    {
+      "id": "S35",
+      "slug": "ascii-crt",
+      "what": "Um toro 3D renderizado como caracteres ASCII em fósforo verde sobre CRT com scanlines sutis; o texto essencial vai em overlay limpo e o log é o do motor real.",
+      "family": "geométrico-abstrato",
+      "script_beats": [
+        "código na tela",
+        "metáfora/conceito"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "phosphor — 'green' | 'amber' (toro E overlay)",
+        "bg — fundo",
+        "accent — acento do overlay",
+        "kicker — kicker",
+        "title — título (overlay limpo)",
+        "sub — subtítulo",
+        "log — linhas do log (comando real do render.py)",
+        "log_ok — linha final (null = calculada da duração)",
+        "grid — grade do CRT",
+        "segs — [t0, t1, giro] lances do toro",
+        "t_log — início do log"
+      ],
+      "files": {
+        "scene.html": "ca77c104ad1efd416ce6286a3224a5cdd71e1806d2305d8dca3410d478278876",
+        "cfg.json": "3724869696b4923eb1530a4db11f4d5ec7896b57139b7b7bffb124007d3496d8"
+      }
+    },
+    {
+      "id": "S36",
+      "slug": "map-zoom-highlight",
+      "what": "Mapa real embutido (Natural Earth, zero rede) com zoom log até Taiwan: a fronteira se desenha, o preenchimento acende e o callout ancora em coordenadas reais — overlays só no hold.",
+      "family": "explicativo-diagrama",
+      "script_beats": [
+        "geografia"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "kicker — kicker",
+        "title — título",
+        "label — rótulo do país (fora da forma)",
+        "callout — {place, stat, statbar, caption, note} do cartão ancorado",
+        "credit — crédito do basemap (obrigatório)",
+        "sea — mar",
+        "land — terra",
+        "lit — país aceso",
+        "paper — cartão",
+        "accent — acento",
+        "t_arrive — câmera para (fim do zoom)",
+        "t_border — desenho da fronteira",
+        "t_callout — entrada do callout"
+      ],
+      "files": {
+        "scene.html": "22c1092e500c0f41c09f68651544b62ba3a2e26f0bbaaed98766623aaa044722",
+        "cfg.json": "0f06e4b5bd48232817f3dc68e38c4f48e53fda2cc043d9d006640e27e4a73ab5"
+      }
+    },
+    {
+      "id": "S37",
+      "slug": "tweet-card-animado",
+      "what": "Post real do X como cartão animado: texto verbatim revelado por linhas, marca-texto na frase-chave, métricas contando até o valor capturado e tradução PT-BR.",
+      "family": "evidência-notícia",
+      "script_beats": [
+        "evidência/post",
+        "citação"
+      ],
+      "alpha_ok": true,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "bg — 'ivory' | 'none' — none = fundo transparente para --alpha sobre b-roll",
+        "paper — cartão",
+        "ink — tinta",
+        "marker — marca-texto",
+        "highlight — frase-chave marcada (fatia exata)",
+        "accent — acento",
+        "kicker — kicker",
+        "author — nome real da conta",
+        "handle — @ real",
+        "paragraphs — texto verbatim (fatia exata, byte a byte)",
+        "show_more — texto do 'Mostrar mais' da própria UI",
+        "date_line — data da UI do post",
+        "metrics — métricas CAPTURADAS (contar até elas, nunca 'atualizar')",
+        "translation — legenda PT-BR fiel (TRADUÇÃO)",
+        "source_line — fonte + data do post e da captura",
+        "t_metrics — início do count-up"
+      ],
+      "files": {
+        "scene.html": "1ce4358cf946ca19b912e57eb02b517a87d3998edf5d6b03979a1b37e9ea5972",
+        "cfg.json": "2297b95d94fbe103957a1edb5d3d14f4ad03256d6c01a98598cf56ab2455a3f5"
+      }
+    },
+    {
+      "id": "S39",
+      "slug": "css3d-device-stage",
+      "what": "Capturas reais do GitHub em molduras de laptop/phone/browser num palco 3D: leque, órbita de −4°, hold no device-herói e mergulho pela tela até a próxima cena.",
+      "family": "3D-CSS-WebGL",
+      "script_beats": [
+        "demonstração de UI"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "bg — fundo do palco",
+        "bbg — fundo da cena B (chegada)",
+        "paper — texto claro",
+        "accent — acento",
+        "kicker — kicker",
+        "title — título",
+        "next — {kicker, title, tagline, translation, stats, source} da cena B"
+      ],
+      "files": {
+        "scene.html": "a3acbad32bcbc6cdbdfb5927f820aa1b8a2400cc5394845f008c9731c3617d5e",
+        "cfg.json": "b4d6575f3b81150a589b3545a232dd2467a8f926d8928c6980a5e0eb481527e8"
+      }
+    },
+    {
+      "id": "S40",
+      "slug": "zoom-through-portal",
+      "what": "A câmera mergulha pelo miolo do último O da palavra e sai na cena seguinte — zoom exponencial em log com ponto de fuga fixo e emenda invisível dentro do portal.",
+      "family": "transição",
+      "script_beats": [
+        "virada de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "paper — papel da cena A",
+        "ink — tinta da cena A",
+        "accent — acento da cena A",
+        "bbg — fundo da cena B",
+        "btext — texto da cena B",
+        "baccent — acento da cena B",
+        "kicker — kicker da cena A",
+        "word — palavra com o O-portal",
+        "sub — subtítulo da cena A",
+        "b — {kick2, code, caption, footer} conteúdo da cena B",
+        "t_dive — início do mergulho",
+        "t_arrive — chegada na cena B"
+      ],
+      "files": {
+        "scene.html": "dfb282dbf12a979ed2742026de0a8ab6fdc9b8ad16f00c860d4c1a10f1835fef",
+        "cfg.json": "1767f0835d77ed37feac66a90f5523326fd30edd26fe2691aa18e459d9ab9e9f"
+      }
+    },
+    {
+      "id": "S41",
+      "slug": "spy-title-sequence",
+      "what": "Abertura de títulos anos 60 (gramática Saul Bass): silhuetas de papel chapadas se perseguem por cenários feitos das próprias palavras; o título é a última coisa a se montar.",
+      "family": "tipografia cinética",
+      "script_beats": [
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "bpm — grid de beats dos cortes",
+        "inks — {black, paper, red, mustard} — as 4 tintas opacas",
+        "credit1 — palavras-cenário do plano 1 (vagões)",
+        "credit2 — palavras-cenário do plano 2 (telhados)",
+        "title1 — peça 1 do título final",
+        "title2 — peça 2",
+        "title3 — peça 3",
+        "byline — linha de assinatura",
+        "cuts — [2] beats dos cortes de plano",
+        "stopTime — [quadro, duração] do stop-time do salto",
+        "t — {glyphs, keyIn, keyLand, byline, pushA, pushB, hardCut} tempos"
+      ],
+      "files": {
+        "scene.html": "da377e4aa5bb59d6211d7ac76d18ddc4ad7932bc568459f2236193c637ef7c01",
+        "cfg.json": "08e1ae6faba2ca03a028f1ff802ba3c9deb5553628c73be65095d3a6bc482dbe"
+      }
+    },
+    {
+      "id": "S42",
+      "slug": "trust-logo-wall",
+      "what": "Prova social em duas batidas: parede de wordmarks tipográficos entra em cascata, sai, e só então o trio de números conta com a fonte na tela — nunca no mesmo quadro.",
+      "family": "dados-infográfico",
+      "script_beats": [
+        "prova social",
+        "número de impacto"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "ink — tinta",
+        "paper0 — papel (batida 1)",
+        "paper1 — papel (batida 2)",
+        "accent — acento",
+        "kicker — kicker",
+        "headline — manchete da batida 1",
+        "logos — {name, style | img} — style: geo|wide|grot|cond|heavy|mono|serif|italic; em produção img = logo oficial fornecido (sem esticar/recolorir)",
+        "cols — colunas da parede",
+        "stats — trio {value, prefix, suffix, label}",
+        "source — fonte dos números (na tela junto deles)",
+        "t — {rules, wall, stagger, pushA, pushB, wallOut, count, countDur, labels, pushC, pushD} tempos"
+      ],
+      "files": {
+        "scene.html": "183da5da08bfc5726b42e284aee27d6eb6ca08eba9b375d6cfefe28fb485c4ef",
+        "cfg.json": "31f8e9b8431b63326aa7d4346201f7ca2758f289a0ad1aa37fdde8cab865b432"
+      }
+    },
+    {
+      "id": "S43",
+      "slug": "timeline-drag-editor",
+      "what": "Editor de vídeo em miniatura: o cursor arrasta o bloco 'Motion graphic' até a trilha B-roll com snap magnético (slot acende antes) e dá play com o monitor respondendo ao playhead.",
+      "family": "UI-produto",
+      "script_beats": [
+        "demonstração de UI",
+        "como funciona por dentro"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "bg0 — fundo (topo)",
+        "bg1 — fundo (base)",
+        "panel — painéis",
+        "ink — tinta",
+        "dim — texto apagado",
+        "cellBg — células da timeline",
+        "cellInk — texto das células",
+        "accent — acento (bloco)",
+        "accentInk — texto sobre o acento",
+        "headline — título",
+        "sub — subtítulo",
+        "binLabel — rótulo da bandeja GERADOS",
+        "viewerLabel — rótulo do monitor",
+        "blockLabel — texto do chip Motion graphic",
+        "nextLabel — próxima peça da bandeja",
+        "tracks — rótulos das trilhas (V2/V1/A1)",
+        "clipsV1 — clipes da trilha câmera",
+        "clipV2 — clipe de b-roll",
+        "slot — {x, w} slot de encaixe",
+        "ticks — marcas de tempo",
+        "park — px onde o playhead descansa",
+        "playTo — px final do play",
+        "t — {gen, press, dragEnd, next, nextDone, toPlay, playClick, play, stop, stopClick} tempos",
+        "seed — semente das miniaturas vetoriais"
+      ],
+      "files": {
+        "scene.html": "4b05f24fd73a82280df69e746ae1b8c03165336aa8fa653f20f74a4880c4a42c",
+        "cfg.json": "b088a4b251eccf0a9528e3e0465aacdd94b453b3833147bba32b7a6532a1e18d"
+      }
+    },
+    {
+      "id": "S44",
+      "slug": "dolly-zoom-depth",
+      "what": "Efeito Vertigo 2.5D: o print real fica fixo enquanto o arquivo de documentos cresce atrás em duas camadas de profundidade; depois do dolly, marca-texto por OCR na frase-chave.",
+      "family": "cinematográfico-câmera",
+      "script_beats": [
+        "evidência/manchete"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "direction — 'in' | 'out' (revelação ou alívio)",
+        "camMax — câmera final (1,25)",
+        "zBack — expoente de profundidade do fundo (1,2)",
+        "zMid — expoente do plano médio (0,8)",
+        "img — print REAL do herói (recorte sem editar pixel)",
+        "heroW — largura do herói",
+        "heroCY — centro Y do herói",
+        "marks — caixas OCR {x, y, w, h} do marca-texto (px do recorte)",
+        "source — veículo + data na tela o tempo todo",
+        "t — {enter, chip, dolly, dollyDur, ramp, mark, markDur} tempos"
+      ],
+      "files": {
+        "scene.html": "7e6253969659b003fb979901432ed907ee5feaa03f708c88c0b93211cc56fccf",
+        "cfg.json": "8458140378777bf1270bbbcd0fdbdd540cd6182d02574edabd0f5c331eb4c614"
+      }
+    },
+    {
+      "id": "S45",
+      "slug": "oscilloscope-trace",
+      "what": "Uma linha de fósforo que nunca para: varredura com gatilho, modo roll e assinatura em XY, com STOPs de instrumento e cursores âmbar medindo o próprio traço.",
+      "family": "geométrico-abstrato",
+      "script_beats": [
+        "sinal/áudio"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "fps — quantização do relógio do traço",
+        "bg — fundo quase-preto",
+        "grid — grade técnica (≤ 6%)",
+        "phosphor — [r, g, b] do fósforo",
+        "amber — cursores de medição",
+        "labels — [3] rótulos dos modos",
+        "ch1 — rótulo do canal",
+        "timebase — [3] time/div por modo",
+        "illustrative — selo 'sinal ilustrativo'",
+        "meas — [3] medições (aceita {pico} e {silabas}, calculadas do traço)",
+        "vdiv — volts/div",
+        "xy — {rate, tau, floor} do modo XY",
+        "push — push-in constante (7%)",
+        "stops — instantes dos STOPs",
+        "stopLen — quadros por STOP",
+        "seed — semente do sinal"
+      ],
+      "files": {
+        "scene.html": "276f1254ff6337ebfc587e620a1be3392f25e367ea88384bce8863d5c9732118",
+        "cfg.json": "2c073b8045c1c4ab3a4c563f0efcc93d92b3b6947a704b02621ac02a0f5f0307"
+      }
+    },
+    {
+      "id": "S46",
+      "slug": "pictogram-catalog-cards",
+      "what": "Filme-catálogo beat-locked a 150 BPM: um cartão por beat com um pictograma fazendo UM verbo, título gigante, grade viva de fundo e final que colapsa no emblema.",
+      "family": "explicativo-diagrama",
+      "script_beats": [
+        "recap acelerado"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "bpm — andamento (150)",
+        "ink — tinta",
+        "paper — papel",
+        "accent — acento (capítulo 1)",
+        "gold — ouro (capítulo 2)",
+        "meta — texto mono dos cantos (HUD)",
+        "brand — assinatura",
+        "finaleText — texto do emblema final",
+        "finaleSub — linha de apoio do final",
+        "chapters — capítulos {name, hue} (hue: accent|ink)",
+        "cards — cartões {title, secondary, fig, beats, ch} (fig: escreve|enxerga|fala|programa|desenha)",
+        "finaleBeats — beats do final",
+        "drift — velocidade das fileiras do fundo (px/s)"
+      ],
+      "files": {
+        "scene.html": "e075ce004cc21a4f23dc1fc586ecc7478a87ba3ed9ebbf785d08a7b8ec8aacdb",
+        "cfg.json": "277ed7b5ee3e16d931d4e6e411facb5d71aaa0bfd9905aeba8ea8c6ab522ea4e"
+      }
+    },
+    {
+      "id": "S47",
+      "slug": "webpage-scroll-spotlight",
+      "what": "Página real capturada em 2× e percorrida em scroll contínuo; o spotlight abraça só o item medido, zoom log na coordenada real, callout ancorado e clique com ripple — nunca pré-anotada.",
+      "family": "evidência-notícia",
+      "script_beats": [
+        "evidência/página oficial"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "bg0 — fundo do palco (topo)",
+        "bg1 — fundo (base)",
+        "img — captura 2× (page_top.png, recorte sem editar pixel)",
+        "imgCssW — largura CSS da captura",
+        "cardX — x da janela da página",
+        "cardY — y",
+        "cardW — largura",
+        "cardH — altura",
+        "url — URL exibida",
+        "target — {x, y, w, h} caixa MEDIDA do alvo (capture.py → capture.json)",
+        "pad — {l, r, t, b} folga do spotlight (menor que o vão até os vizinhos)",
+        "anchorX — x da linha de âncora do callout",
+        "scrollTo — posição final do scroll",
+        "zoom — zoom sobre o alvo",
+        "push — push do fecho",
+        "pushEnd — escala final",
+        "dim — escurecimento exterior (0,8)",
+        "callout — texto do callout",
+        "source — veículo + data",
+        "caption — {lab, txt} legenda marcada como tradução",
+        "accent — acento",
+        "t — {scrollEnd, spot, spotEnd, zoom, zoomEnd, caption, callout, cursor, click, pushA, pushB} tempos"
+      ],
+      "files": {
+        "scene.html": "9cd4d5e2d10ebac44c2e52689ae5478b3fe62a79ce381c06f09c7902607e470b",
+        "cfg.json": "065a9914734ce3a0778ce31a649bf0089aedc181293f98775f9e99a8946549a9"
+      }
+    },
+    {
+      "id": "S48",
+      "slug": "pixel-art-sprites",
+      "what": "Corrida em pixel art 320×180 escalada ×6 (HYPE × FATO): grade dura, movimento quantizado ao pixel, ultrapassagem congelada em FOTO e cartela editorial de fecho.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "metáfora/conceito",
+        "comparação/antes×depois"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "fps — relógio quantizado ao quadro",
+        "pal — paleta fechada (13 cores)",
+        "title — título da cartela",
+        "sub — subtítulo",
+        "carA — nome do carro A",
+        "carB — nome do carro B",
+        "rankA — rótulo de posição A",
+        "rankB — rótulo de posição B",
+        "foto1 — cartela da FOTO 1 (ultrapassagem)",
+        "foto2 — cartela da FOTO 2 (chegada)",
+        "cartela — cartela editorial final",
+        "f — {freeze1, freeze2, hold, cartela, rank} em QUADROS",
+        "brakeA — {cruise, brake} perfil do carro A",
+        "brakeB — {cruise, brake} perfil do carro B"
+      ],
+      "files": {
+        "scene.html": "dfc0428e89b171b3a5bb5845ae79e994d6cb72bca02a7fee7964cc10705b064b",
+        "cfg.json": "03fff3fa1f83d905d5cf163a956981203fdd0405dc69b0608d9b2b743839c180"
+      }
+    },
+    {
+      "id": "S49",
+      "slug": "code-3d-extrude",
+      "what": "Código real extrudado em 3D com CSS: linhas entram por grupo vindas do fundo, a linha-chave sai como gaveta e acende com rótulo PT-BR ancorado — nunca digitação.",
+      "family": "3D-CSS-WebGL",
+      "script_beats": [
+        "código na tela"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "bg0 — fundo (topo)",
+        "bg1 — fundo (base)",
+        "panel — placa da linha",
+        "panelDark — espessura escura das placas",
+        "ink — tinta do código",
+        "dim — linhas em repouso",
+        "accent — acento (linha-chave)",
+        "cream — rótulos claros",
+        "title — título (2–3 linhas empurram o bloco)",
+        "file — rótulo do arquivo",
+        "firstLine — número da 1ª linha",
+        "snippet — OPCIONAL (lido pelo código; ausente no cfg de fábrica): linhas REAIS do código — sem ele usa o snippet embutido de engine/lib.js",
+        "groups — índices de linha por grupo de entrada (assinatura · guardas · corpo)",
+        "groupT — instante de entrada por grupo",
+        "highlights — {line, t, out, label} linhas-chave com rótulo PT-BR",
+        "orbit — [[t, yaw, pitch(, 'lin')]] keyframes da órbita (total ≤ 15°)",
+        "spread — [[t, v]] abertura do leque de placas",
+        "zoom — [[t, v]] zoom da câmera",
+        "drawer — px em Z que a linha-chave avança (gaveta)"
+      ],
+      "files": {
+        "scene.html": "c4e9d3bc41ea3eca49641b29f3ac3fd20909d0cef082e1c0a042985acdc1e4a8",
+        "cfg.json": "39df35a78f9d8ca4278ee427781c6d22213617d1379f8307dd15873f9bd621ed"
+      }
+    },
+    {
+      "id": "S50",
+      "slug": "before-after-wipe",
+      "what": "Comparação por cortina com delta de conteúdo real: a linha divisória varre entre antes/depois perfeitamente alinhados, pausa em 50%, zoom no detalhe e volta para comparar de perto.",
+      "family": "transição",
+      "script_beats": [
+        "comparação/antes×depois",
+        "virada de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "ink — tinta",
+        "paper — papel",
+        "accent — acento",
+        "labels — {before, after} etiquetas dos cantos",
+        "note — selo SIMULAÇÃO (some quando usar imagens reais)",
+        "billboard — [2] linhas do outdoor da demo",
+        "shopSign — letreiro da loja da demo",
+        "lowW — largura da versão degradada (160)",
+        "beforeImg — PRODUÇÃO: imagem real do antes (substitui a demo)",
+        "afterImg — PRODUÇÃO: imagem real do depois (alinhada pixel a pixel)",
+        "focus — [x, y] ponto do zoom",
+        "zoomTo — escala do zoom",
+        "wipe — [[t, alvo]] keyframes da cortina (0–1)",
+        "wipeW — largura da linha divisória (px)",
+        "t — {zoomA, zoomB} janelas do zoom"
+      ],
+      "files": {
+        "scene.html": "847c867cc2542219e5f4331f68a30337598fe675789f0050bac5bb5cd0a082c4",
+        "cfg.json": "1d2997fb5af3b420bcd6b9ead3534af737751f2ddd445de7f1a22ba726b00bc8"
+      }
+    },
+    {
+      "id": "S101",
+      "slug": "paper-collage-stickers",
+      "what": "Colagem de papel: jornal rasgado sobre kraft, retrato com fita adesiva, legenda em tira de papel e adesivos recortados estalando.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "citação",
+        "frase de impacto",
+        "virada de capítulo",
+        "comparação/antes×depois"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 ou 9:16 pela janela)",
+        "palette.bg — fundo kraft",
+        "palette.ink — texto",
+        "palette.accent — fitas e sobretítulo",
+        "palette.muted — papel creme",
+        "fonts.display — legenda",
+        "fonts.body — sobretítulo",
+        "fonts.news — texto do jornal",
+        "texts.caption — frase da tira de papel",
+        "texts.kicker — sobretítulo",
+        "texts.newspaper_words — palavras do jornal",
+        "images.portrait — foto (null = ilustração)",
+        "t_papers — entrada das tiras",
+        "t_photo — queda do retrato",
+        "t_tape — fitas",
+        "t_caption — legenda",
+        "push — zoom final",
+        "seed — variação",
+        "stickers — adesivos 16:9 {type,x,y,size,rot,t}",
+        "stickers_v — adesivos 9:16"
+      ],
+      "files": {
+        "scene.html": "79a7b49413141b8096601262070385f56dba56a8549b5e8daf6c66fa491dc401",
+        "cfg.json": "9b1a749531b96562557280421bbdff180ad9304f502d1e9b252a44c1a1edc773"
+      }
+    },
+    {
+      "id": "S102",
+      "slug": "filmstrip-fill-timecode",
+      "what": "Tira de filme preta sobre papel kraft se preenche quadro a quadro com fotogramas, agulha corre, timecode avança e legenda 'cada segundo' sobe com fita adesiva.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "como funciona por dentro",
+        "demonstração de UI",
+        "cronologia"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração (s)",
+        "aspect — auto (16:9/9:16)",
+        "palette.bg — papel",
+        "palette.ink — legenda/timecode",
+        "palette.accent — fitas",
+        "palette.accent2 — agulha",
+        "palette.muted — bilhetes/furos",
+        "fonts.display/body — Instrument Serif / JetBrains Mono",
+        "texts.caption — palavras da legenda",
+        "images.frames — fotogramas reais (vazio = placeholder)",
+        "seed — semente",
+        "caption_tape_word — palavra com fita",
+        "t_caption — entrada da legenda",
+        "n_frames / n_frames_vertical — quadros 16:9 / 9:16",
+        "film — cor da película",
+        "placeholder_hue — matiz do placeholder",
+        "t_strip / t_fill / fill_step — timing da tira e quadros",
+        "tc_start / tc_fps / tc_speed — timecode",
+        "push — zoom final"
+      ],
+      "files": {
+        "scene.html": "0504fc2970440ba4d4b5fe701acc19eb58eb285bd58db67554068a5affea13a0",
+        "cfg.json": "05fc7098d9b7f0f3251f22e52397b327da53d7b64fda8875edcfa3c09fdc2088"
+      }
+    },
+    {
+      "id": "S103",
+      "slug": "paper-tags-grid",
+      "what": "Etiquetas de papel datilografadas caem da câmera em grade sobre papelão kraft emoldurado por jornal rasgado; um fio costura as etiquetas em ordem e uma pílula com gradiente fecha a cena.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "sequência de passos",
+        "recap acelerado",
+        "metáfora/conceito"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 ou 9:16 pela janela)",
+        "palette.bg — papelão kraft",
+        "palette.ink — tinta das etiquetas",
+        "palette.accent — fio",
+        "palette.muted — papel das etiquetas",
+        "fonts.display — fonte da pílula",
+        "fonts.body — fonte das etiquetas",
+        "texts.words — palavras das etiquetas",
+        "texts.pill — texto da pílula",
+        "pill_gradient — paradas do gradiente da pílula",
+        "n_cols_landscape — colunas em 16:9",
+        "n_cols_portrait — colunas em 9:16",
+        "t_first — início da 1ª queda (s)",
+        "d_stagger — intervalo entre etiquetas (s)",
+        "d_drop — duração da queda (s)",
+        "show_thread — liga/desliga o fio",
+        "t_thread — início do fio (s)",
+        "d_thread — duração do fio (s)",
+        "t_pill — entrada da pílula (s)",
+        "push — zoom lento da câmera",
+        "seed — semente do rasgado/fibras"
+      ],
+      "files": {
+        "scene.html": "6f9024bf10cbd0faaaa35b69804303212492431112f7a3bb5392485f485fb83f",
+        "cfg.json": "cb68188063b1916dfd57b96d9e64a5356e988d101d73cca896a5d712686415d4"
+      }
+    },
+    {
+      "id": "S104",
+      "slug": "paper-collage-timeline",
+      "what": "Intro em papel recortado: cartão-polaroid com fita cai com mola, três cartões de formato brotam e a régua de timeline se preenche de clipes sob um playhead vermelho.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "título de capítulo",
+        "sequência de passos",
+        "metáfora/conceito",
+        "virada de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração (s)",
+        "aspect — auto (16:9/9:16)",
+        "palette.bg/ink/accent/accent2/muted/green/card — cores",
+        "fonts.display/body — famílias",
+        "texts.tape/hero_label — fita e rodapé do cartão-foto",
+        "texts.cards/card_ratios — rótulos dos cartões",
+        "texts.clips — rótulos dos clipes",
+        "images.hero — imagem do cartão-foto (null = formas)",
+        "cards[] — color + art (circle/bars/play)",
+        "clips[] — color, from/to, row",
+        "ruler_seconds — escala da régua",
+        "t_strip/t_hero/t_cards/t_ruler — entradas",
+        "d_card_gap — intervalo dos cartões",
+        "t_playhead_from/t_playhead_to — varredura",
+        "seed — semente"
+      ],
+      "files": {
+        "scene.html": "c3aaac930eae01c274b5e290b8196b65e0299c271945512b20325f5bbc6d0e62",
+        "cfg.json": "69c83b327cffbcb0fe93c284def74bb7a7f18e4782f90f0db5c42cd9438efd24"
+      }
+    },
+    {
+      "id": "S105a",
+      "slug": "phone-apps-motion",
+      "what": "iPhone pseudo-3D sobe com mola e flutua enquanto passa uma sequência de telas por cfg: home com ícones, app que abre a partir do ícone, prints reais com rolagem, telas desenhadas e callouts traçados opcionais.",
+      "family": "UI-produto",
+      "script_beats": [
+        "demonstração de UI"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": true,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg/ink/accent/accent2/muted — fundo, texto externo, destaque, 2º destaque, halo",
+        "fonts.display/body — família (Inter)",
+        "texts.clock — hora da status bar",
+        "texts.app_labels — rótulos dos ícones",
+        "texts.screens — textos por tela (title, items, button, callouts…)",
+        "images.screens — print de cada tela image",
+        "images.app_icons — PNG de ícone real por app",
+        "screen_ink — texto dentro do celular",
+        "phone.* — entrada/saída, tamanho, giro, flutuação, cores do corpo",
+        "home.* — papel de parede, colunas, dock, ícones",
+        "callout_side/delay/gap/numbers/scale — callouts",
+        "screens[] — sequência (t, transition, kind home/image/ui)"
+      ],
+      "files": {
+        "scene.html": "820027ca083e803cc57b70d0c69665c23c77285065994a7a477a8a7e524fdaea",
+        "cfg.json": "604152f0c6e508b4f8ad4398175e291c3447021006da6c8cf8667b0f7805dd5b"
+      }
+    },
+    {
+      "id": "S105b",
+      "slug": "phone-ad-ending",
+      "what": "Celular pseudo-3D sobe com a UI do app, três callouts se traçam dele e fecha em card de marca/CTA com fundo em degradê.",
+      "family": "UI-produto",
+      "script_beats": [
+        "demonstração de UI",
+        "CTA/inscrição",
+        "virada de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — deduz pela janela; funciona em 1920×1080 e 1080×1920",
+        "palette.bg — fundo",
+        "palette.ink — texto, nome da marca, callouts",
+        "palette.accent — linhas/números dos callouts, destaque da UI",
+        "palette.accent2 — 2º tom do degradê do botão da UI",
+        "palette.halo — halo atrás do celular",
+        "fonts.display — nome da marca e tagline do final",
+        "fonts.body — UI, callouts, CTA (só Inter embutida; outra fonte precisa estar instalada/@font-face)",
+        "texts.clock — hora na barra de status",
+        "texts.brand_name — nome da marca no final e no splash",
+        "texts.tagline — frase final em degradê",
+        "texts.cta — texto da pílula ('' = sem CTA)",
+        "texts.cta_sub — sub-linha do CTA",
+        "images.brand_icon — imagem do ícone da marca (null = glifo vetorial)",
+        "images.screens — print real por tela (sobrepõe screens[i].src)",
+        "t_phone_in — entrada do celular",
+        "t_phone_out — saída do celular",
+        "t_ending — início do card de marca/CTA",
+        "d_callout_delay — atraso do 1º callout após a tela",
+        "d_callout_gap — intervalo entre callouts",
+        "show_ending — liga o card final",
+        "show_callout_numbers — bolinha numerada nos callouts",
+        "callout_side — lado dos callouts (16:9)",
+        "callout_scale — escala do texto dos callouts",
+        "phone.{height_land,height_port,x_land,scale,tilt_in,float,body,rim} — geometria e material do celular",
+        "home.{wallpaper,cols,dock,apps[]} — tela inicial e ícones (label, glyph, color, image)",
+        "phone.ui_ink — texto da UI dentro do celular (padrão = palette.ink)",
+        "screens[] — telas: kind ui/image, ui (editor/chat/list/stat…), t, app, title, subtitle, clips, button, callouts[{text,y}]; textos da UI moram aqui",
+        "ending.icon {glyph,color} — ícone da marca",
+        "ending.splash[2] — degradê do splash na tela",
+        "ending.tag_grad[2] — degradê da tagline e da pílula",
+        "ending.glow[3] — inundação do fundo no final",
+        "ending.name_scale — escala do nome"
+      ],
+      "files": {
+        "scene.html": "fca22db50951f5f10af566165ae1b173714f18eba8fad01773ec100029df327c",
+        "cfg.json": "76fbbd349187fa203d49e1b83dedb67c298334def61d0626e433f9249eea2fcf"
+      }
+    },
+    {
+      "id": "S106",
+      "slug": "ransom-note-title",
+      "what": "Título em recortes de jornal que batem um a um numa parede de papel, com sticker ilustrado, manuscrito com fita, linha escrita à mão, círculo vermelho desenhado e etiqueta datilografada.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "título de capítulo",
+        "frase de impacto",
+        "comparação/antes×depois"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — layout deduzido pela janela (16:9 e 9:16 têm composição própria)",
+        "palette.bg — parede de papel (fundo)",
+        "palette.ink — tinta das letras claras e da etiqueta datilografada",
+        "palette.accent — círculo desenhado, letras de destaque, papel vermelho",
+        "palette.accent2 — 2º papel de destaque (via token em papers)",
+        "palette.muted — papel kraft secundário (via token em papers)",
+        "fonts.display — 1ª fonte dos recortes (token \"display\" em cutout_fonts)",
+        "fonts.body — etiqueta datilografada",
+        "fonts.hand — linha manuscrita",
+        "texts.title — título em recortes (espaço = vão)",
+        "texts.handwritten — linha manuscrita",
+        "texts.circle_word — palavra circulada (tem de estar em handwritten)",
+        "texts.typed — etiqueta datilografada",
+        "images.figure — sticker à esquerda (null = gravura em código)",
+        "images.manuscript — manuscrito com fita (null = desenho em código)",
+        "seed — sorteio de papéis, fontes, rotações e bordas",
+        "papers — papéis dos recortes; aceita cores ou tokens da palette",
+        "hand_ink — cor da linha manuscrita (clareie em fundo escuro)",
+        "cutout_fonts — fontes sorteadas por letra; nome pode ser token de fonts",
+        "show_manuscript — liga/desliga o manuscrito",
+        "t_figure — entrada do sticker",
+        "t_manuscript — entrada do manuscrito",
+        "t_letters — 1ª letra bate na parede",
+        "letter_gap — intervalo entre letras",
+        "t_hand — início da escrita manuscrita",
+        "hand_dur — duração da escrita",
+        "t_circle — início do círculo",
+        "t_typed — início da datilografia",
+        "typed_cps — caracteres por segundo da datilografia",
+        "push — escala final do push lento"
+      ],
+      "files": {
+        "scene.html": "0c95044bcae74b20a973097ce226b63adca04f1dc001243751f8cbe73782f632",
+        "cfg.json": "f471dd962625587f173615d826d9d7cc016d7586ecba9e2f2c9030b97aa83cd4",
+        "lib.js": "65588f62596e65b4112fe7c2bf0761a1e78c38074fb25e3a1a18d85b86b01196"
+      }
+    },
+    {
+      "id": "S107",
+      "slug": "cozy-3d-vignette",
+      "what": "Diorama 3D Three.js à luz de vela: personagem (gato/robô/boneco/mão) age sobre um palco (piano/teclado/máquina de escrever/livro/papéis) e termina com reação fofa.",
+      "family": "3D-CSS-WebGL",
+      "script_beats": [
+        "metáfora/conceito",
+        "demonstração de UI",
+        "código na tela",
+        "virada de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg — fundo",
+        "palette.ink — legenda",
+        "palette.accent — destaques/faíscas/brilho",
+        "palette.accent2 — bloco companheiro",
+        "fonts.display — fonte da legenda",
+        "fonts.body — kicker e textos da cena",
+        "texts.kicker — rótulo",
+        "texts.caption — legenda",
+        "texts.content_title — título na tela/papel",
+        "texts.content_lines — linhas digitadas",
+        "preset — combinação pronta",
+        "overrides — ajustes por cima do preset",
+        "actor/stage/action/reaction — combinação",
+        "stage_color/actor_color/actor_eyes/wall/floor — cores materiais",
+        "candle_light/candle_intensity — vela",
+        "t_act_start/t_act_end/t_react — tempos (s)",
+        "tap_rate/flips — ritmo da ação",
+        "cam_from/cam_to — dolly",
+        "dust/seed — poeira e semente"
+      ],
+      "files": {
+        "scene.html": "c1ecc7ad929a4a468b865ed1887fb3d444679db18c64528a49564dd8fb89ce0a",
+        "cfg.json": "997886f61c1c4c7a0fe88189c785b80d820acf9b45b6b5ebad6e0b1ebcc13377"
+      }
+    },
+    {
+      "id": "S108",
+      "slug": "blocks-build-object",
+      "what": "Blocos 3D caem, quicam e se montam num objeto escolhido (computador, celular, chip, foguete, PNG…) sobre papel creme; o objeto acende e a câmera gira devagar, com HUD de reel.",
+      "family": "3D-CSS-WebGL",
+      "script_beats": [
+        "metáfora/conceito",
+        "como funciona por dentro",
+        "sequência de passos"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — deduz 16:9/9:16 pela janela",
+        "palette.bg — papel/fundo e chão",
+        "palette.ink — texto e traços do HUD",
+        "palette.accent — cursor da régua do HUD",
+        "palette.accent2 — cor da luz do brilho final",
+        "palette.muted — palavra deitada no chão",
+        "palette.R/Y/B/K/W/G/O/P — cores dos blocos (letras usadas por presets/grid)",
+        "fonts.display — palavra do chão",
+        "fonts.body — HUD",
+        "texts.word — palavra deitada no chão (\"\" desliga)",
+        "texts.hud_left — HUD superior esquerdo",
+        "texts.hud_chapter — HUD inferior esquerdo",
+        "texts.hud_right_prefix — prefixo do timecode",
+        "texts.hud_note — nota inferior direita",
+        "images.object — PNG da silhueta quando preset=image (rode embed_assets.py)",
+        "preset — computador, notebook, celular, servidor, chip, lampada, foguete, casa, robo, cifrao, cerebro, image, grid, parts",
+        "overrides — ajustes do objeto: glow_color/elev (presets), cols/depth/color/glow (image), rows/legend/build/depth/glow (grid), parts (parts)",
+        "seed — semente do jitter da ordem de queda",
+        "voxel_size — tamanho do bloco",
+        "gap — folga entre blocos",
+        "t_drop — início da queda",
+        "build_span — duração da montagem",
+        "jitter — aleatoriedade da ordem",
+        "fall_height — altura de queda (× altura do objeto)",
+        "gravity — gravidade",
+        "bounce — restituição do quique",
+        "glow — acender o objeto depois de montado",
+        "glow_intensity — força do brilho",
+        "spin_after — órbita extra após montar",
+        "cam_azimuth — azimute da câmera",
+        "cam_elevation — elevação",
+        "cam_orbit — órbita durante a montagem",
+        "cam_dist — multiplicador de distância",
+        "frame_margin — respiro do enquadramento",
+        "axis_lines — linhas laranja/azul no chão",
+        "hud — HUD de reel"
+      ],
+      "files": {
+        "scene.html": "f1e45a6c339351dc715721452a17ad44c4580141444431c250dc65ef39e927a5",
+        "cfg.json": "22e2b5bc45778df13711b8a9a889bcb5c6d2de8031efed6735def024cf40d4c0"
+      }
+    },
+    {
+      "id": "S109",
+      "slug": "time-vortex",
+      "what": "Palavra em pontos é sugada ao centro; anéis concêntricos se desenham em volta de um mostrador de 60 marcas e se rompem em traços que giram em vórtice, com ponteiro-holofote, dígitos gigantes em contorno e HUD de timecode.",
+      "family": "geométrico-abstrato",
+      "script_beats": [
+        "metáfora/conceito",
+        "número de impacto",
+        "virada de capítulo",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg — fundo",
+        "palette.ink — texto, marcas e HUD",
+        "palette.accent — ponto quente central e cabeça de leitura",
+        "palette.strokes — lista de cores dos traços do vórtice",
+        "fonts.display — palavra em pontos",
+        "fonts.body — HUD mono",
+        "fonts.numerals — dígitos gigantes",
+        "texts.word — palavra da abertura",
+        "texts.big_text — dígitos em contorno ao fundo",
+        "texts.hud_left — HUD topo-esquerdo",
+        "texts.label — rótulo do rodapé",
+        "t_tc_start — timecode inicial (s)",
+        "n_rings — número de anéis",
+        "n_particles_per_ring — traços por anel",
+        "t_word_out — saída da palavra",
+        "t_rings — início dos anéis",
+        "t_break — rompimento em vórtice",
+        "spin — multiplicador de rotação",
+        "seed — semente"
+      ],
+      "files": {
+        "scene.html": "151c0005092a5c9ed3d3025bd870a385c9993eab278933a4e2438b253989f3ab",
+        "cfg.json": "2aa1d11ab70d0170437d7f7dab434f484177141efae37f3f9cd0ea6e9068c695"
+      }
+    },
+    {
+      "id": "S110",
+      "slug": "axonometric-poster-sheet",
+      "what": "Pôster técnico: edifício isométrico em camadas traçado linha a linha e preenchido, chamadas em cotovelo nomeiam cada camada, ficha técnica no rodapé e carimbo final.",
+      "family": "explicativo-diagrama",
+      "script_beats": [
+        "como funciona por dentro",
+        "título de capítulo",
+        "metáfora/conceito"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg/ink/accent/accent2/muted — mesa, texto, destaque (cota/carimbo), traço, secundário",
+        "palette.paper/muted2/face_l/face_r/face_t — folha, rodapé, faces do edifício",
+        "fonts.display/body/mono — serifa, caixa-alta, mono",
+        "texts.header_serif/header/sheet_no/title_serif/title — cabeçalho",
+        "texts.callouts[] — {tag,label,sub} por camada",
+        "texts.base_callout — chamada da base",
+        "texts.dimension/scale_labels — cota e barra de escala",
+        "texts.footer_big/footer_title/footer_lines/stamp — ficha e carimbo",
+        "tiers[] — camadas {w,d,h,kind,rows}",
+        "callout_tiers — camada de cada chamada",
+        "t_frame/t_header/t_draw/t_fill/t_callouts/t_footer/t_stamp — cronologia (s)",
+        "d_draw/d_callout_gap — durações (s)",
+        "seed — grão/carimbo"
+      ],
+      "files": {
+        "scene.html": "f8e5786b1b787c99aca463592cd9ab355c2b7db08cf321b7026a265112045f63",
+        "cfg.json": "a7385a4ade664c199a14525c2b539f1997559ae65e36c7956ccd2588be216dfb"
+      }
+    },
+    {
+      "id": "S111",
+      "slug": "blueprint-elevation-sheet",
+      "what": "Torre de N camadas desenhada traço a traço em folha técnica, com aguada, rótulos numerados, ficha de dados e carimbo.",
+      "family": "explicativo-diagrama",
+      "script_beats": [
+        "como funciona por dentro",
+        "sequência de passos",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg/ink/accent/accent2/muted/grid — papel, traço, destaque, aguada, guias, grade",
+        "fonts.display/body/mono — famílias locais",
+        "texts.header_serif/header_latin/sheet — cabeçalho",
+        "texts.title_serif/title_latin — título",
+        "texts.big_letters/data_title/data_sub/data_rows — ficha",
+        "texts.scale_label/scale_ticks/stamp — escala e carimbo",
+        "texts.tier_labels — rótulos das camadas (de baixo p/ cima)",
+        "n_tiers — nº de camadas",
+        "t_grid/t_frame/t_header/t_guides/t_draw0/t_draw1/t_wash/t_labels/t_data/t_stamp — tempos das fases"
+      ],
+      "files": {
+        "scene.html": "640595865a36a2a3a600c5a2e709616ce26b41cf0d26acb2ab580847fffbdec8",
+        "cfg.json": "a1b15abb3ce56a17899f101cab21c80557c23a0d3c2b16d9c4263158b64ff159"
+      }
+    },
+    {
+      "id": "S114",
+      "slug": "watercolor-globe-impact",
+      "what": "Globo em aquarela gira, meteoro com cauda de fogo atinge um ponto lon/lat: estrela de explosão, rachaduras, estilhaços de papel, etiqueta com fita, bombas rolando e contador em letras recortadas.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "geografia",
+        "número de impacto",
+        "evidência/manchete"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg — fundo de papel",
+        "palette.ink — traço/etiqueta",
+        "palette.accent — camada externa da explosão",
+        "palette.accent2 — camada do meio da explosão",
+        "palette.muted — rocha do meteoro",
+        "fonts.display — fonte de destaque",
+        "fonts.body — fonte da etiqueta",
+        "texts.label — etiqueta com fita",
+        "texts.counter_prefix — prefixo do contador",
+        "seed — semente",
+        "ocean — 3 cores do oceano",
+        "land — 4 cores dos continentes",
+        "impact_lon, impact_lat — ponto do impacto (graus)",
+        "spin — rotação (graus/s)",
+        "t_line — início da linha",
+        "t_impact — instante do impacto",
+        "n_shards — nº de estilhaços",
+        "shard_colors — cores dos estilhaços",
+        "t_label — entrada da etiqueta",
+        "n_bombs — nº de bombas (0 desliga)",
+        "t_bombs — entrada das bombas",
+        "counter_to — valor final",
+        "counter_sep — separador de milhar",
+        "t_counter — início da contagem",
+        "counter_dur — duração da contagem",
+        "tile_colors — papéis das letras",
+        "tile_fonts — fontes das letras",
+        "push — zoom final"
+      ],
+      "files": {
+        "scene.html": "7bb12037dc7d61fcb4c821a839df981db78467ed42a3ed7889a3ac81e6a5f2fd",
+        "cfg.json": "c17cb6dedf3023e9b3998e9cfd950ba7910161ad9cb846c07337290ae34cc4f4"
+      }
+    },
+    {
+      "id": "S116",
+      "slug": "particle-ribbon-knot",
+      "what": "Nuvem de ~11k partículas vira um nó tórico de fibras luminosas girando numa esfera de arame com anéis, HUD de showreel e headline blur-to-focus.",
+      "family": "3D-CSS-WebGL",
+      "script_beats": [
+        "virada de capítulo",
+        "metáfora/conceito",
+        "título de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração (s)",
+        "aspect — auto",
+        "palette.bg/ink/accent/accent2/muted — fundo, headline, destaque, anéis, esfera",
+        "fonts.display/body — Inter / JetBrains Mono",
+        "texts.hud_top/hud_sub/chapter/headline/chapter_name — textos",
+        "ribbon_colors — gradiente das fibras",
+        "chapter_index/chapter_total — capítulo",
+        "knot_p/knot_q — forma do nó",
+        "n_particles — densidade",
+        "spread — espessura",
+        "streak — rastro",
+        "t_morph/d_morph — esfera→nó",
+        "t_text — entrada do texto",
+        "spin — giro",
+        "seed — semente"
+      ],
+      "files": {
+        "scene.html": "924fcc5143bc5cbd0f14efda706603203bacf9a0d04e43372a5bfc7b1913adcc",
+        "cfg.json": "76a3a0f140b4a245b5f345c8e1d3e8e62bcb06ddaceec2f437e1c364ff6d498f"
+      }
+    },
+    {
+      "id": "S117",
+      "slug": "apps-disconnected-wordmark",
+      "what": "Ícones de apps flutuam soltos em profundidade, viram uma rede com linhas pontilhadas e '×' entre pares e colapsam num wordmark que conecta tudo.",
+      "family": "UI-produto",
+      "script_beats": [
+        "comparação/antes×depois",
+        "metáfora/conceito",
+        "CTA/inscrição"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg — fundo",
+        "palette.ink — título/nome/×",
+        "palette.accent — 2ª linha, barra, tagline",
+        "palette.muted — linhas pontilhadas",
+        "fonts.display — fonte do texto",
+        "fonts.body — reservado",
+        "texts.title — 1ª linha",
+        "texts.title2 — 2ª linha (accent)",
+        "texts.brand — nome do wordmark",
+        "texts.tagline — tagline",
+        "images — vazio (ícones em código)",
+        "icons — [{kind,p1,p2,depth,t_in}] apps",
+        "pairs — pares ligados com ×",
+        "t_title — entrada do título",
+        "t_net — início da rede",
+        "t_lines — 1ª linha pontilhada",
+        "line_gap — intervalo entre linhas",
+        "t_title2 — entrada da 2ª linha",
+        "t_brand — colapso + wordmark"
+      ],
+      "files": {
+        "scene.html": "6decfe9c7ca3814e81d5ce6e6876811c90b2a1cf8d48436a18c3ac7aac17d31e",
+        "cfg.json": "0b307cd6b05320dc64e859ca68bd7580796eb1ab7775aeffc381a92ed786b72d"
+      }
+    },
+    {
+      "id": "S118",
+      "slug": "success-confetti-room",
+      "what": "Laptop num quarto ilustrado vira check verde de sucesso, explode confete com física e o mascote pixelado pula.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "frase de impacto",
+        "demonstração de UI",
+        "prova social"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "palette — bg/ink/accent(sucesso)/accent2(mascote)/muted(tela)",
+        "fonts — display/body",
+        "texts.title — título",
+        "texts.sub — subtítulo",
+        "images.frame — quadro na parede",
+        "wall_bottom, table, table_dark — cenário",
+        "confetti_colors, n_confetti, seed, gravity, drag — confete",
+        "t_type, t_success, t_burst — tempos",
+        "hops — pulos do mascote",
+        "n_code_lines — linhas de código",
+        "push — zoom"
+      ],
+      "files": {
+        "scene.html": "7165f556cfb07230937754d705852f695a6895304cd90ee9f120f49c8c8d2a66",
+        "cfg.json": "d6b5d5f6a898e794a3be2e577240eba9ab446dc8485a2d2bdbc5bda6e8bd29b8",
+        "lib.js": "65588f62596e65b4112fe7c2bf0761a1e78c38074fb25e3a1a18d85b86b01196"
+      }
+    },
+    {
+      "id": "S119",
+      "slug": "marker-notebook-page-turn",
+      "what": "Caderno aberto desenhado traço a traço em marcador acrílico; a página vira com dobra de papel e a dupla seguinte é desenhada do zero.",
+      "family": "textura-artesanal",
+      "script_beats": [
+        "virada de capítulo",
+        "comparação/antes×depois",
+        "metáfora/conceito",
+        "recap acelerado"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg — topo do gradiente",
+        "palette.ink — legenda",
+        "palette.accent — estrelas da faixa",
+        "palette.accent2 — pétalas",
+        "palette.muted — cabeçalho",
+        "fonts.display — fonte da legenda",
+        "fonts.body — fonte do cabeçalho",
+        "texts.header — texto acima do caderno",
+        "texts.captions — legenda por dupla",
+        "images.spreads — imagem que substitui a ilustração da dupla",
+        "scenes — ilustração procedural por dupla (blossom|meadow)",
+        "bg_bottom — base do gradiente",
+        "paper — cor do papel",
+        "t_draw — início do desenho de cada dupla",
+        "draw_dur — duração do desenho",
+        "t_turn — instantes das viradas",
+        "turn_dur — duração da virada",
+        "n_petals — pétalas",
+        "seed — variação"
+      ],
+      "files": {
+        "scene.html": "0ce124b4c05c1ce4426e01dc290741b9fac5ba14f76e9bd3f61200a533b216c8",
+        "cfg.json": "d0f05401e26b922e23a142dae0d5caa5b22f1f466f28f88fc91b5c5bafeec0c7"
+      }
+    },
+    {
+      "id": "S120",
+      "slug": "murmuration-any-shape",
+      "what": "Esfera de pontos floresce em girassol, vira revoada de pássaros, e os pássaros desenham qualquer texto ou imagem (palavra-chave, ícone, logo).",
+      "family": "geométrico-abstrato",
+      "script_beats": [
+        "metáfora/conceito",
+        "frase de impacto",
+        "título de capítulo",
+        "virada de capítulo"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s); sobra após as fases vira cauda",
+        "aspect — auto | 16:9 | 9:16",
+        "palette.bg/muted/accent — gradiente do céu (topo/meio/horizonte)",
+        "palette.ink — cor dos pássaros",
+        "palette.accent2 — pétalas do girassol",
+        "fonts.display — fonte da máscara de texto",
+        "fonts.body — fonte da legenda",
+        "texts.word — texto desenhado pelos pássaros",
+        "texts.caption — legenda opcional",
+        "images.icon — imagem-máscara (pixels escuros viram pássaros)",
+        "phases — sequência sphere/sunflower/flock/text/image com hold (s)",
+        "d_transition — duração de cada transição (s)",
+        "n_birds — número de pássaros",
+        "seed — semente",
+        "spread — escalonamento da decolagem",
+        "bird_size — tamanho do pássaro (fração vmin)",
+        "display_weight — peso da fonte da máscara",
+        "shape_box — tamanho máximo da forma [larg, alt]",
+        "dot_colors — cores materiais dos pontos",
+        "petal_colors — tons das pétalas",
+        "caption_color — cor da legenda"
+      ],
+      "files": {
+        "scene.html": "21c533921eed44697a28a89d8c98582f5730d9af4b1126cb8a2334c4e0f19e19",
+        "cfg.json": "b3731954016500cdaa1fcc6e1879fc8b0c51de111a8f48d55c8e18f7a46747c4"
+      }
+    },
+    {
+      "id": "S121",
+      "slug": "terminal-no-cards",
+      "what": "Prompt digitado num terminal; terminal recua e cartões 'SEM X' sobem e são riscados por diagonal com brilho.",
+      "family": "UI-produto",
+      "script_beats": [
+        "código na tela",
+        "frase de impacto",
+        "comparação/antes×depois"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "palette.* — bg, ink, accent (chevron), accent2 (SEM/risco), muted, term, card, icon",
+        "fonts.display/body — Inter / JetBrains Mono",
+        "texts.section/window_title/shell_line/prompt — textos do terminal",
+        "texts.cards — lista {tag,label,icon}",
+        "t_type, cps — digitação",
+        "t_cards, d_card_stagger — entrada dos cartões",
+        "t_slash, d_slash_stagger — riscos",
+        "seed — semente"
+      ],
+      "files": {
+        "scene.html": "180abf9e386d1f1f4cfd783dfe32aa3c74306febed6dc3aedf85dfed42387cb9",
+        "cfg.json": "b97139ebf2bf489946518215c901169b17e68be03630fea56c21b89cf29579e4"
+      }
+    },
+    {
+      "id": "S122",
+      "slug": "word-orbit-sphere",
+      "what": "Esfera luminosa de nuvens girando com as palavras da frase enroladas num anel inclinado que passa pela frente e some atrás dela, numa sala em silhueta com um personagem de gorro de costas olhando.",
+      "family": "tipografia cinética",
+      "script_beats": [
+        "frase de impacto",
+        "virada de capítulo",
+        "título de capítulo",
+        "metáfora/conceito"
+      ],
+      "alpha_ok": false,
+      "uses_real_evidence": false,
+      "cfg_keys": [
+        "duration — duração total (s)",
+        "aspect — auto (16:9 e 9:16)",
+        "palette.bg / bg_glow — fundo e brilho central",
+        "palette.ink — letras na frente",
+        "palette.accent — véu da esfera",
+        "palette.accent2 — luz das silhuetas da sala",
+        "palette.muted — letras atrás da esfera",
+        "palette.glow / ring / text_glow / rim — halo, anel, brilho das letras, luz no personagem",
+        "palette.cloud_lo / cloud_hi — tons das nuvens da esfera",
+        "fonts.display — sans das palavras",
+        "fonts.body — serifa itálica da palavra de destaque",
+        "texts.lines[] — frases: words[] + accent (índice em itálico)",
+        "texts.poster_title — texto do pôster",
+        "texts.notes[] — post-its",
+        "d_line — tempo por frase (s)",
+        "orbit_speed / orbit_tilt / orbit_radius — giro, inclinação e raio do anel",
+        "sphere_x / sphere_y / sphere_r — posição e tamanho da esfera",
+        "show_figure / show_room — personagem e sala",
+        "seed — semente das nuvens"
+      ],
+      "files": {
+        "scene.html": "cd064ead2c7293bf8d83ac13d5e63b2e6fd5231a1b5781a181a77e2f27f17340",
+        "cfg.json": "2eb4ff61bc5039ad55916b43f840803fdc67397500918abfe6d6b24e8172ca5d"
+      }
+    }
+  ],
+  "kit_sha256": "cf494c4b5342fae0cb9ee35ac5f3a17d1ba26f2a80420a73f8f436c1a3da086b"
+}

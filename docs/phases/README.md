@@ -1,6 +1,13 @@
 # Fases de implementação
 
-**Prioridade visual atual — etapa 4, 10/11/2026:** transcrição local automática
+## Ordem vigente em 01/12/2026
+
+A [BL04](BL04-context-and-ai-production.md#plano-tecnico-de-entrega) segue com Story em vídeo e carrossel com motion. Feed estático, Story estático e Reel já foram ensaiados. As pendências do Reel seguem em paralelo. Depois vêm [WhatsApp](F02-whatsapp-ingestion.md) e [publicação](F06-instagram-publishing.md).
+
+## Marcos anteriores
+
+
+**Prioridade registrada em 10/11/2026 — etapa 4:** transcrição local automática
 por palavra e ligação ao motion implementadas/testadas. Dependências/modelo
 aguardam provisionamento para a prova; sem nova peça. Comparação só após OK.
 [Escopo e limites](../design/motion-fala-alinhada-2026-11-10.md).
@@ -48,7 +55,7 @@ homologação do gerador pago; configuração continua desativada por padrão e
 restrita a materiais sintéticos. Limites de entrada/imagens, deploy e contrato
 para clientes reais permanecem pendentes. Nenhuma nova chamada paga.
 
-A próxima fatia autorizada é **demais formatos (5)**, ainda não implementada.
+Naquele marco, a próxima fatia autorizada era **demais formatos (5)**.
 O [desenho de imagens](../design/ciclo-revisao-imagens-2026-11-09.md) e a
 [matriz](../design/v0-motion-etapa-0-formatos-e-casos.md) registram o trabalho.
 A sequência segue WhatsApp (6) e piloto/comercial (7). Intensa/Dog/Luma continuam

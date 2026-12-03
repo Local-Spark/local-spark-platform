@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S05 · swiss-grid-motion — geométrico-abstrato (FACTS LOTE A).
+  Estilo Tipográfico Internacional em movimento: papel chapado, tipo e barras em tinta,
+  um cinza claro e UM vermelho de sinalização reservado ao elemento-mensagem.
+  Tudo assenta num grid modular de 12 colunas; cada movimento começa num beat (120 BPM)
+  e entra por deslize em eixo único com ease quíntico — nada quica, nada tem bounce.
+  Uma única família tipográfica (Archivo, variável em peso e largura).
+  Fit por linha medido no DOM depois de document.fonts.ready: se alguma linha passa da máscara
+  (9 colunas), primeiro condensa o eixo de largura (88% → 72%), depois reduz o corpo — igual
+  em todas as linhas, para o título continuar um bloco só. Itens do painel SEMPRE em 40 px:
+  quebram em até 2 linhas; se não couberem, o painel ganha colunas do grid para a esquerda (sem
+  encostar no título medido) e só então aceita 3+ linhas. Holds de 18–20 quadros: 2,36–3,04 s,
+  4,32–5,08 s, 5,56–6,36 s.
+  Árvore de layout recriada a cada seek (sem herança do quadro pintado antes); sem will-change.
+  Função pura de t via window.seek(t).
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf") format("truetype");
+               font-weight: 100 900; font-stretch: 62% 125%; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f5f3ee; }
+  #stage { position: absolute; inset: 0; background: #f5f3ee; font-family: "Archivo", sans-serif; }
+  .guide { position: absolute; top: 0; bottom: 0; width: 1px; }
+  #kicker { position: absolute; font-weight: 620; font-size: 30px; letter-spacing: .22em; }
+  #pagenum { position: absolute; font-weight: 620; font-size: 30px; }
+  #bar { position: absolute; background: #1d1d1b; transform-origin: 0 50%; }
+  .hl-mask { position: absolute; overflow: hidden; }
+  .hl { font-weight: 790; font-stretch: 88%; font-size: 172px; line-height: 1; letter-spacing: -0.025em;
+        white-space: nowrap; }
+  .hl.red { color: #d5301f; }
+  #panel { position: absolute; background: #dcd9d1; transform-origin: 50% 0; }
+  .item { position: absolute; display: grid; grid-template-columns: auto 1fr; column-gap: 16px;
+          font-weight: 560; font-size: 40px; line-height: 1.1; }
+  .item .ix { font-weight: 790; }
+  .item .tx { overflow-wrap: normal; }
+  #rule { position: absolute; height: 6px; background: #1d1d1b; transform-origin: 0 50%; }
+  #footer { position: absolute; font-weight: 560; font-size: 30px; letter-spacing: .06em; }
+</style></head>
+<body>
+<div id="stage"></div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, inv, lerp } = window.CM;
+  const D = {
+    duration: null,          // null = calculada pelos beats (6,4 s com 3 itens)
+    beat: 0.5,
+    kicker: "SUA MARCA — RELATÓRIO",
+    pagenum: "12",
+    lines: ["As regras", "do jogo", "mudaram"],
+    red_line: 2,
+    items: [["01", "regulação"], ["02", "abertura"], ["03", "custo"]],
+    footer: "setembro de 2026",
+    paper: "#f5f3ee", ink: "#1d1d1b", gray: "#dcd9d1", red: "#d5301f", guide: "#e3e0d8", muted: "#8f8d85"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const B = C.beat;
+  // beats: barra 1 · título 2–4 · painel 6 · itens 7 + 0,5·i · régua depois dos itens · rodapé meio-beat
+  const NI = C.items.length;
+  const BEAT_PANEL = 6, BEAT_ITEM0 = 7, BEAT_RULE = BEAT_ITEM0 + 0.5 * (NI - 1) + 2, BEAT_FOOT = BEAT_RULE + 0.5;
+  window.DURATION = C.duration || +(BEAT_FOOT * B + 0.34 + 0.77).toFixed(2);   // cauda = 20 quadros
+
+  // grid modular: 12 colunas, margem 96, gutter 24
+  const M = 96, GUT = 24, NCOL = 12;
+  const colW = (1920 - 2 * M - (NCOL - 1) * GUT) / NCOL;
+  const colX = i => M + i * (colW + GUT);          // borda esquerda da coluna i (0-based)
+  const stage = document.getElementById('stage');
+  stage.style.background = C.paper; stage.style.color = C.ink;
+  document.documentElement.style.background = C.paper; document.body.style.background = C.paper;
+
+  // guias de coluna (estáticas, do quadro 0)
+  for (let i = 0; i <= NCOL; i++) {
+    const g = document.createElement('div'); g.className = 'guide'; g.style.background = C.guide;
+    g.style.left = (i === NCOL ? colX(11) + colW : colX(i) - (i ? GUT / 2 : 0)) + 'px';
+    if (i === 0) g.style.left = M + 'px';
+    stage.appendChild(g);
+  }
+
+  function div(id, cls, style, text) {
+    const e = document.createElement('div');
+    if (id) e.id = id; if (cls) e.className = cls;
+    Object.assign(e.style, style || {});
+    if (text != null) e.textContent = text;
+    stage.appendChild(e); return e;
+  }
+
+  const kicker = div('kicker', null, { left: colX(0) + 'px', top: '86px', color: C.ink }, C.kicker);
+  const pagenum = div('pagenum', null, { right: M + 'px', top: '86px', color: C.ink }, C.pagenum);
+  const bar = div('bar', null, { left: colX(0) + 'px', top: '196px', width: (colX(9) + colW - colX(0)) + 'px', height: '64px', background: C.ink });
+
+  // headline: cada linha num "mask" com overflow hidden; a linha desliza de baixo
+  const lineTop = 330;
+  let lineH = 176;
+  const masks = [], lines = [];
+  C.lines.forEach((txt, i) => {
+    const mk = div(null, 'hl-mask', { left: colX(0) + 'px', top: (lineTop + i * lineH) + 'px',
+                                      width: (colX(8) + colW - colX(0)) + 'px', height: lineH + 'px' });
+    const ln = document.createElement('div'); ln.className = 'hl' + (i === C.red_line ? ' red' : '');
+    ln.textContent = txt; if (i === C.red_line) ln.style.color = C.red;
+    mk.appendChild(ln); masks.push(mk); lines.push(ln);
+  });
+
+  // painel cinza à direita com itens numerados
+  const panelX = colX(9), panelW = colX(11) + colW - colX(9);
+  const panel = div('panel', null, { left: panelX + 'px', top: '330px', width: panelW + 'px', height: '420px', background: C.gray });
+  const itemW = panelW - 72;
+  const items = C.items.map((it, i) => {
+    const e = div(null, 'item', { left: (panelX + 36) + 'px', top: (330 + 56 + i * 120) + 'px', width: itemW + 'px', color: C.ink });
+    const ix = document.createElement('span'); ix.className = 'ix'; ix.textContent = it[0];
+    const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = it[1];
+    e.appendChild(ix); e.appendChild(tx);
+    return e;
+  });
+  // fit por item: corpo SEMPRE 40 px (nunca encolhe). Cada item quebra em até 2 linhas; se algum não couber, o painel
+  // ganha colunas do grid para a esquerda (até a coluna 6, sem encostar no título medido); só depois aceita 3+ linhas,
+  // apertando o espaço entre itens para o painel terminar acima da régua.
+  const MX = document.createElement('canvas').getContext('2d');
+  function fitItems() {
+    const LH = 44;
+    const textW = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+    const headRight = colX(0) + Math.max(...lines.map(textW));
+    let c0 = 9;
+    const place = () => {
+      const px = colX(c0), pw = colX(11) + colW - px;
+      panel.style.left = px + 'px'; panel.style.width = pw + 'px';
+      items.forEach(e => { e.style.left = (px + 36) + 'px'; e.style.width = (pw - 72) + 'px'; });
+    };
+    MX.font = '560 40px "Archivo"';
+    const fits = () => items.every((e, i) => {
+      const ww = Math.max(...C.items[i][1].split(/\s+/).map(w => MX.measureText(w).width));
+      return ww <= e.querySelector('.tx').getBoundingClientRect().width && e.getBoundingClientRect().height <= LH * 2 + 2;
+    });
+    place();
+    while (!fits() && c0 > 6 && colX(c0 - 1) - GUT >= headRight + 40) { c0--; place(); }
+    let gap = 75;
+    const stack = () => {
+      let y = 330 + 56, last = y;
+      items.forEach(e => { e.style.top = y + 'px'; const h = e.getBoundingClientRect().height; last = y + h; y += Math.max(120, h + gap); });
+      return last;
+    };
+    let last = stack();
+    while (last + 56 > 880 && gap > 36) { gap -= 4; last = stack(); }
+    panel.style.height = Math.max(420, last + 56 - 330) + 'px';
+  }
+
+  const rule = div('rule', null, { left: colX(0) + 'px', top: '920px', width: (colX(11) + colW - colX(0)) + 'px', background: C.ink });
+
+  // fit por linha (medido no DOM): condensa a largura, depois reduz o corpo; igual para todas
+  const maskW = colX(8) + colW - colX(0);
+  function lineW(ln) { const r = document.createRange(); r.selectNodeContents(ln); return r.getBoundingClientRect().width; }
+  function fitHeadline() {
+    const widest = () => Math.max(...lines.map(lineW));
+    let st = 88;
+    while (widest() > maskW - 8 && st > 72) { st -= 2; lines.forEach(l => l.style.fontStretch = st + '%'); }
+    let fs = 172;
+    const w = widest();
+    if (w > maskW - 8) fs = Math.floor(172 * (maskW - 8) / w);
+    const availH = 900 - lineTop;                               // bloco não invade a régua
+    if (lines.length * fs * 176 / 172 > availH) fs = Math.floor(availH / lines.length * 172 / 176);
+    if (fs !== 172) lines.forEach(l => l.style.fontSize = fs + 'px');
+    lineH = Math.round(fs * 176 / 172);
+    masks.forEach((mk, i) => { mk.style.top = (lineTop + i * lineH) + 'px'; mk.style.height = lineH + 'px'; });
+  }
+  const footer = div('footer', null, { left: colX(0) + 'px', top: '950px', color: C.muted }, C.footer);
+  function freshTree() { const r = document.body; r.style.display = 'none'; void r.offsetHeight; r.style.display = ''; void r.offsetHeight; }
+
+  // quíntico sem overshoot; toda entrada dura 0,38 s e começa num beat
+  const Q = u => { u = clamp(u); return u < 0.5 ? 16 * u ** 5 : 1 - Math.pow(-2 * u + 2, 5) / 2; };
+  const en = (t, beatIx, dur = 0.38) => Q(inv(beatIx * B, beatIx * B + dur, t));
+
+  window.seek = function (t) {
+    freshTree();                      // pixel de seek(t) não depende do quadro pintado antes
+    // beat 1: barra pesada cresce da esquerda
+    bar.style.transform = `scaleX(${en(t, 1).toFixed(4)})`;
+    // beats 2,3,4: linhas do título sobem dentro da máscara
+    lines.forEach((ln, i) => {
+      const u = en(t, 2 + i);
+      ln.style.transform = `translateY(${((1 - u) * lineH).toFixed(2)}px)`;
+    });
+    // beat 6: painel cinza desce (scaleY origem topo)
+    const pu = en(t, BEAT_PANEL, 0.42);
+    panel.style.transform = `scaleY(${pu.toFixed(4)})`;
+    // itens: deslizam da esquerda nos meios-beats 7 / 7,5 / 8, depois do painel
+    items.forEach((e, i) => {
+      const u = en(t, BEAT_ITEM0 + i * 0.5, 0.34);
+      e.style.transform = `translateX(${((1 - u) * 42).toFixed(2)}px)`;
+      e.style.opacity = (u > 0 ? clamp(u * 2) : 0).toFixed(3);
+    });
+    // régua fina + rodapé (meio-beat depois) — hold de 16 quadros antes
+    rule.style.transform = `scaleX(${en(t, BEAT_RULE).toFixed(4)})`;
+    const fu = en(t, BEAT_FOOT, 0.34);
+    footer.style.transform = `translateX(${((1 - fu) * 36).toFixed(2)}px)`;
+    footer.style.opacity = (fu > 0 ? clamp(fu * 2) : 0).toFixed(3);
+  };
+
+  Promise.all([document.fonts.load('790 172px "Archivo"'), document.fonts.load('560 40px "Archivo"'), document.fonts.load('620 30px "Archivo"')])
+    .then(() => document.fonts.ready)
+    .then(() => { fitHeadline(); fitItems(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

@@ -321,3 +321,21 @@ def test_implementation_materials_need_unique_real_nonempty_rasters(kind):
     prepared = PreparedMotionInput({}, (asset, asset) if kind == "duplicate" else (asset,), (), 1000, {})
     with pytest.raises(AuthError, match="IMPLEMENTATION_MATERIAL_INVALID"):
         prepare_implementation_materials(plan, prepared)
+
+
+def test_restored_previews_must_reproduce_the_archived_material_manifest():
+    from app.adapters.motion_html_renderer import RenderAsset
+    from app.schemas.motion_production import MotionConstructionPlan
+    from app.services.motion_materials import prepare_implementation_materials, restore_implementation_previews
+
+    comp = composition_with_art()
+    plan = MotionConstructionPlan.model_validate(comp.model_dump(mode="json", exclude={"html", "scene_init"}))
+    image = io.BytesIO()
+    Image.new("RGBA", (64, 64), "red").save(image, "PNG")
+    data = image.getvalue()
+    asset = RenderAsset(comp.illustrations[0].asset_id, "image/png", data, hashlib.sha256(data).hexdigest())
+    prepared = prepare_implementation_materials(plan, PreparedMotionInput({}, (asset,), (), 1000, {}))
+    recovered = replace(prepared, asset_previews=())
+    assert restore_implementation_previews(plan, recovered) == prepared
+    with pytest.raises(AuthError, match="IMPLEMENTATION_MATERIAL_CHANGED"):
+        restore_implementation_previews(plan, replace(recovered, context={"implementation_materials": []}))

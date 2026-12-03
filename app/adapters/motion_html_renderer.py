@@ -508,7 +508,9 @@ async def _command(args: list[str], *, env: dict[str, str], timeout: int, limit:
                         code in RUNNER_FAILURES
                         or (
                             code.isupper()
-                            and code.startswith(("MOTION_RENDER_", "MOTION_VIDEO_", "MOTION_CREATIVE_"))
+                            and code.startswith(
+                                ("MOTION_RENDER_", "MOTION_VIDEO_", "MOTION_CREATIVE_", "MOTION_PHOTO_")
+                            )
                             and len(code) <= 100
                         )
                     ):

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>S118 · success-confetti-room</title>
+<!--
+  S118 · success-confetti-room — cenário ilustrado (parede aquarelada, mesa de madeira, quadro, caneca,
+  planta). O laptop digita código; a tela vira um CHECK VERDE de sucesso e dispara confete com física
+  (gravidade + arrasto linear em forma fechada, pouso no tampo da mesa e repouso achatado), enquanto o
+  mascote pixelado pula de alegria. Tudo é função pura de t (pouso pré-calculado por partícula).
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("fonts/Archivo.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Inter"; src: url("fonts/Inter.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #f3dfc4; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<script src="lib.js"></script>
+<script src="player.js"></script>
+<script>
+const DEFAULT_CFG = {
+ "duration": 7.0,
+ "aspect": "auto",
+ "palette": {
+  "bg": "#f7e7cf",
+  "ink": "#1b1514",
+  "accent": "#2fb35a",
+  "accent2": "#e0704f",
+  "muted": "#1d2230"
+ },
+ "fonts": {
+  "display": "Archivo",
+  "body": "Inter"
+ },
+ "texts": {
+  "title": "Agente pronto",
+  "sub": "0 erros · 12 tarefas feitas"
+ },
+ "images": {
+  "frame": null
+ },
+ "wall_bottom": "#efd2ac",
+ "table": "#e9c08f",
+ "table_dark": "#c9965f",
+ "confetti_colors": [
+  "#e8505b",
+  "#f5b83d",
+  "#3aa0e8",
+  "#45c08a",
+  "#9b6bdc",
+  "#ff8a3d",
+  "#ffffff"
+ ],
+ "n_confetti": 260,
+ "seed": 3,
+ "gravity": 1500,
+ "drag": 2.0,
+ "t_type": 0.2,
+ "t_success": 2.6,
+ "t_burst": 2.75,
+ "hops": [
+  [
+   2.85,
+   150
+  ],
+  [
+   3.4,
+   95
+  ],
+  [
+   3.85,
+   45
+  ]
+ ],
+ "n_code_lines": 11,
+ "push": 1.05
+};
+// núcleo comum -> chaves internas
+function flat(c) {
+  const d = JSON.parse(JSON.stringify(DEFAULT_CFG)), m = Object.assign({}, d, c || {});
+  ['palette','fonts','texts','images'].forEach(k => m[k] = Object.assign({}, d[k], (c || {})[k] || {}));
+  return Object.assign({}, m, {
+    success_title: m.texts.title, success_sub: m.texts.sub, frame_image: m.images.frame || '',
+    wall_top: m.palette.bg, ink: m.palette.ink, success: m.palette.accent, mascot: m.palette.accent2, screen_bg: m.palette.muted,
+    confetti_count: m.n_confetti, code_lines: m.n_code_lines, FD: m.fonts.display, FB: m.fonts.body });
+}
+
+(async function () {
+  const { clamp, lerp, inv, sp, P, easeOut, easeInOut, rand } = window.CM;
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  await Promise.all(['800 40px Archivo', '600 20px Inter'].map(f => document.fonts.load(f)));
+  await document.fonts.ready;
+  const loadImg = src => new Promise(r => { if (!src) return r(null); const im = new Image();
+    im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+
+  let C;
+  async function build(cfg) {
+    C = flat(cfg);
+    try { await Promise.all([`800 40px "${C.FD}"`, `600 20px "${C.FB}"`].map(f => document.fonts.load(f))); } catch (e) {}
+    document.body.style.background = C.palette.bg;
+    window.DURATION = C.duration;
+    const W = cv.width = innerWidth, H = cv.height = innerHeight, land = W >= H;
+    const R = k => rand(C.seed * 977 + k);
+    const frameImg = await loadImg(C.frame_image);
+    // palco virtual 1920×1080; em vertical, enquadra a faixa mascote→laptop e estende parede/mesa
+    const s = land ? Math.min(W / 1920, H / 1080) : W / 1200;
+    const fx = land ? 960 : 1060, fy = 540;
+    const ox = W / 2 - fx * s, oy = land ? H / 2 - fy * s : H * 0.52 - 610 * s;
+    const TABLE = 610, BASE = 742;            // linha parede/mesa e linha de apoio dos objetos
+
+    // textura de papel (estática)
+    const tex = document.createElement('canvas'); tex.width = Math.ceil(W / 2); tex.height = Math.ceil(H / 2);
+    { const g = tex.getContext('2d'), id = g.createImageData(tex.width, tex.height); let q = 777;
+      for (let i = 0; i < id.data.length; i += 4) { q = (q * 9301 + 49297) % 233280; const v = q / 233280;
+        id.data[i] = 120; id.data[i + 1] = 80; id.data[i + 2] = 40; id.data[i + 3] = v * 16; }
+      g.putImageData(id, 0, 0); }
+
+    // confete: estado inicial + tempo de pouso pré-calculado (bisseção na forma fechada)
+    const g0 = C.gravity, k = C.drag;
+    const posY = (y0, vy, tau) => y0 + g0 * tau / k + (vy - g0 / k) * (1 - Math.exp(-k * tau)) / k;
+    const posX = (x0, vx, tau) => x0 + vx * (1 - Math.exp(-k * tau)) / k;
+    const parts = [];
+    for (let i = 0; i < C.confetti_count; i++) {
+      const p = { x0: 1110 + R(i) * 340, y0: 330 + R(i + 1e3) * 120, vx: (R(i + 2e3) - 0.5) * 2600, vy: -900 - R(i + 3e3) * 1500,
+        te: C.t_burst + R(i + 4e3) * 0.22, col: C.confetti_colors[Math.floor(R(i + 5e3) * C.confetti_colors.length)],
+        w: 12 + R(i + 6e3) * 10, h: 6 + R(i + 7e3) * 5, spin: 6 + R(i + 8e3) * 14, ph: R(i + 9e3) * 6.28,
+        flut: 30 + R(i + 1e4) * 50, yF: BASE + 8 + R(i + 1.1e4) * 300 };
+      let a = 0.02, b = 8; // depois do ápice: y cresce monotonicamente
+      const apex = Math.log(1 - k * p.vy / g0) / k;  // v=0
+      a = Math.max(apex, 0.001);
+      if (posY(p.y0, p.vy, b) < p.yF) p.tL = b; else { for (let it = 0; it < 40; it++) { const m = (a + b) / 2; posY(p.y0, p.vy, m) < p.yF ? a = m : b = m; } p.tL = b; }
+      parts.push(p);
+    }
+
+    function drawRoom(g, t) {
+      // parede e mesa em espaço de tela (estendem em qualquer proporção)
+      const yT = oy + TABLE * s;
+      let gr = g.createLinearGradient(0, 0, 0, yT); gr.addColorStop(0, C.wall_top); gr.addColorStop(1, C.wall_bottom);
+      g.fillStyle = gr; g.fillRect(-W, -H, 3 * W, yT + H);
+      gr = g.createLinearGradient(0, yT, 0, H * 1.2); gr.addColorStop(0, C.table); gr.addColorStop(1, C.table_dark);
+      g.fillStyle = gr; g.fillRect(-W, yT, 3 * W, 3 * H);
+      g.strokeStyle = 'rgba(120,70,30,0.55)'; g.lineWidth = 3 * s; g.beginPath(); g.moveTo(-W, yT); g.lineTo(2 * W, yT); g.stroke();
+      g.strokeStyle = 'rgba(140,90,45,0.18)'; g.lineWidth = 2 * s;
+      for (let i = 0; i < 9; i++) { const y = yT + (30 + i * 46) * s; g.beginPath(); g.moveTo(-W, y);
+        for (let x = -W; x < 2 * W; x += 80) g.lineTo(x, y + Math.sin(x * 0.004 + i) * 4 * s); g.stroke(); }
+      // manchas de aquarela
+      for (let i = 0; i < 6; i++) { const x = W * R(i + 50), y = yT * R(i + 60), r = Math.max(W, H) * (0.15 + R(i + 70) * 0.2);
+        const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, 'rgba(255,248,235,0.25)'); rg.addColorStop(1, 'rgba(255,248,235,0)');
+        g.fillStyle = rg; g.fillRect(0, 0, W, H); }
+    }
+    const shadow = (g, x, w) => { g.fillStyle = 'rgba(110,60,20,0.18)'; g.beginPath(); g.ellipse(x, BASE + 4, w, 12, 0, 0, Math.PI * 2); g.fill(); };
+
+    function drawFrame(g) {
+      if (!land) g.translate(330, 0);
+      g.fillStyle = '#b5784a'; g.fillRect(250, 140, 280, 200); g.fillStyle = '#f3ead6'; g.fillRect(266, 156, 248, 168);
+      if (frameImg) g.drawImage(frameImg, 276, 166, 228, 148);
+      else { g.save(); g.beginPath(); g.rect(276, 166, 228, 148); g.clip();
+        let gr = g.createLinearGradient(0, 166, 0, 314); gr.addColorStop(0, '#d9ecef'); gr.addColorStop(1, '#eef2df'); g.fillStyle = gr; g.fillRect(276, 166, 228, 148);
+        g.fillStyle = 'rgba(243,190,80,0.8)'; g.beginPath(); g.arc(450, 210, 24, 0, 7); g.fill();
+        g.fillStyle = 'rgba(110,170,130,0.75)'; g.beginPath(); g.moveTo(276, 314); g.lineTo(340, 238); g.lineTo(400, 290); g.lineTo(450, 250); g.lineTo(504, 300); g.lineTo(504, 314); g.fill();
+        g.fillStyle = 'rgba(80,140,110,0.6)'; g.beginPath(); g.moveTo(276, 314); g.lineTo(380, 270); g.lineTo(504, 314); g.fill(); g.restore(); }
+    }
+    function drawMug(g) {
+      shadow(g, 215, 60);
+      g.fillStyle = '#3e8c96'; g.beginPath(); g.roundRect(160, 650, 110, 92, [8, 8, 16, 16]); g.fill();
+      g.strokeStyle = '#3e8c96'; g.lineWidth = 12; g.beginPath(); g.arc(272, 694, 22, -1.3, 1.3); g.stroke();
+      g.fillStyle = '#f2e6cf'; g.fillRect(160, 708, 110, 12); g.fillStyle = '#2c6870'; g.beginPath(); g.ellipse(215, 652, 55, 8, 0, 0, 7); g.fill();
+      g.fillStyle = '#e8505b'; g.beginPath(); g.moveTo(215, 690); g.bezierCurveTo(195, 672, 200, 660, 215, 672); g.bezierCurveTo(230, 660, 235, 672, 215, 690); g.fill();
+    }
+    function drawPlant(g) {
+      shadow(g, 1780, 80);
+      g.fillStyle = '#4f79a8'; g.beginPath(); g.moveTo(1720, 640); g.lineTo(1840, 640); g.lineTo(1825, 742); g.lineTo(1735, 742); g.fill();
+      g.fillStyle = '#5d88b8'; g.fillRect(1710, 626, 140, 22);
+      const leaves = [[-0.9, 150], [-0.5, 190], [-0.15, 210], [0.2, 200], [0.55, 170], [0.95, 140], [-1.25, 110], [1.3, 110]];
+      leaves.forEach(([a, l], i) => { g.save(); g.translate(1780, 630); g.rotate(a);
+        g.fillStyle = i % 2 ? '#6ea86a' : '#86bf78'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-24, -l * 0.5, 0, -l); g.quadraticCurveTo(24, -l * 0.5, 0, 0); g.fill(); g.restore(); });
+    }
+    function drawLaptop(g, t) {
+      const sx = 990, sy = 300, sw = 580, sh = 370;
+      shadow(g, 1280, 360);
+      // tampa
+      g.fillStyle = '#c9ccd2'; g.beginPath(); g.roundRect(sx - 16, sy - 16, sw + 32, sh + 30, 18); g.fill();
+      g.fillStyle = C.screen_bg; g.fillRect(sx, sy, sw, sh);
+      const su = clamp(inv(C.t_success, C.t_success + 0.35, t));
+      // código sendo digitado
+      if (su < 1) {
+        g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip();
+        const cols = ['#e86aa0', '#f5b83d', '#5aa9f0', '#8fd46a', '#e4e6ec'];
+        const nl = C.code_lines, typed = (t - C.t_type) / ((C.t_success - 0.2 - C.t_type) / nl);
+        for (let i = 0; i < nl; i++) { const prog = clamp(typed - i); if (prog <= 0) break;
+          const y = sy + 28 + i * 30, ind = (i % 4 === 1 || i % 4 === 2) ? 40 : (i % 5 === 3 ? 70 : 0);
+          g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(sx + 20, y, 16, 10);
+          let x = sx + 56 + ind; const segs = 2 + Math.floor(R(i + 300) * 3);
+          for (let j = 0; j < segs; j++) { const w = 30 + R(i * 7 + j) * 90; const vis = clamp(prog * segs - j);
+            if (vis <= 0) break; g.fillStyle = cols[Math.floor(R(i * 11 + j) * cols.length)];
+            g.beginPath(); g.roundRect(x, y, w * vis, 12, 6); g.fill(); x += w + 12; } }
+        const ln = Math.min(nl - 1, Math.floor(Math.max(0, typed)));
+        if (Math.floor(t * 3) % 2 === 0) { g.fillStyle = '#f0f0f0'; g.fillRect(sx + 56, sy + 26 + (ln + 1) * 30, 8, 16); }
+        g.restore();
+      }
+      // flood verde a partir do centro + check desenhado
+      if (su > 0) {
+        g.save(); g.beginPath(); g.rect(sx, sy, sw, sh); g.clip();
+        g.fillStyle = C.success; g.beginPath(); g.arc(sx + sw / 2, sy + sh / 2, easeOut(su) * Math.hypot(sw, sh) / 2 + 1, 0, 7); g.fill();
+        const cu = clamp(inv(C.t_success + 0.2, C.t_success + 0.55, t)), ku = clamp(inv(C.t_success + 0.5, C.t_success + 0.8, t));
+        const cx = sx + sw / 2, cy = sy + sh * 0.38, r = 62 * clamp(sp(t, C.t_success + 0.15, P.FAST));
+        g.strokeStyle = '#ffffff'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round';
+        if (cu > 0) { g.beginPath(); g.arc(cx, cy, Math.max(r, 1), -Math.PI / 2, -Math.PI / 2 + cu * Math.PI * 2); g.stroke(); }
+        if (ku > 0) { const pts = [[cx - 28, cy + 2], [cx - 8, cy + 22], [cx + 30, cy - 20]];
+          const L1 = Math.hypot(20, 20), L2 = Math.hypot(38, 42), Lk = ku * (L1 + L2);
+          g.beginPath(); g.moveTo(...pts[0]);
+          if (Lk <= L1) g.lineTo(pts[0][0] + 20 * Lk / L1, pts[0][1] + 20 * Lk / L1);
+          else { g.lineTo(...pts[1]); const f = (Lk - L1) / L2; g.lineTo(pts[1][0] + 38 * f, pts[1][1] - 42 * f); }
+          g.stroke(); }
+        const tu = clamp(inv(C.t_success + 0.7, C.t_success + 1.0, t));
+        g.globalAlpha = tu; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = `800 40px "${C.FD}"`; g.fillText(C.success_title, cx, sy + sh * 0.7 + (1 - tu) * 10);
+        g.font = `600 20px "${C.FB}"`; g.globalAlpha = tu * 0.85; g.fillText(C.success_sub, cx, sy + sh * 0.82 + (1 - tu) * 10);
+        g.restore();
+        // brilho verde na mesa
+        const gl = g.createRadialGradient(1280, BASE, 0, 1280, BASE, 420);
+        gl.addColorStop(0, `rgba(80,220,120,${0.28 * su})`); gl.addColorStop(1, 'rgba(80,220,120,0)'); g.fillStyle = gl; g.fillRect(860, BASE - 420, 840, 840);
+      }
+      // base
+      g.fillStyle = '#b9bcc3'; g.beginPath(); g.moveTo(sx - 60, BASE - 34); g.lineTo(sx + sw + 60, BASE - 34); g.lineTo(sx + sw + 80, BASE - 6); g.lineTo(sx - 80, BASE - 6); g.fill();
+      g.fillStyle = '#a3a7af'; g.beginPath(); g.roundRect(sx - 80, BASE - 8, sw + 160, 10, 4); g.fill();
+      g.fillStyle = '#d6d9de'; g.fillRect(sx - 40, BASE - 30, sw + 80, 6);
+    }
+    function drawMascot(g, t) {
+      // pulos: parábolas com squash no pouso; antes do sucesso, respiração e piscada
+      let y = 0, sq = 1, arms = 0;
+      (C.hops || []).forEach(([t0, hgt], i) => { const d = 0.22 + hgt / 600; const u = (t - t0) / d;
+        if (u >= 0 && u <= 1) { y = -4 * hgt * u * (1 - u); arms = 1; }
+        const land = t - (t0 + d); if (land >= 0 && land < 0.18) sq = Math.min(sq, 1 - 0.18 * Math.sin(Math.PI * land / 0.18) * (hgt / 150)); });
+      if (t < C.t_success) y = -3 * Math.abs(Math.sin(t * 3.2));
+      const cx = land ? 470 : 650, bw = 230, bh = 120;
+      g.fillStyle = 'rgba(110,60,20,0.18)'; const shs = 1 / (1 + Math.abs(y) / 160);
+      g.beginPath(); g.ellipse(cx, BASE + 4, 120 * shs, 12 * shs, 0, 0, 7); g.fill();
+      g.save(); g.translate(cx, BASE + y); g.scale(1 / Math.sqrt(sq), sq);
+      g.fillStyle = C.mascot;
+      // pernas
+      const legOff = y < -5 ? 10 : 0;
+      [-80, -40, 40, 80].forEach(lx => g.fillRect(lx - 12, -40 + legOff * 0.2, 24, 40 - legOff));
+      g.fillRect(-bw / 2, -40 - bh, bw, bh);
+      // braços (laterais) — erguidos quando pula
+      const ay = lerp(-40 - bh * 0.45, -40 - bh - 20, arms);
+      g.fillRect(-bw / 2 - 34, ay, 34, 26); g.fillRect(bw / 2, ay, 34, 26);
+      // olhos (piscam; viram ^^ na comemoração)
+      const blink = (t % 2.3) > 2.18 && t < C.t_success;
+      g.fillStyle = C.ink;
+      if (t > C.t_success + 0.1) { g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round';
+        [-48, 48].forEach(ex => { g.beginPath(); g.moveTo(ex - 14, -40 - bh * 0.5); g.lineTo(ex, -40 - bh * 0.66); g.lineTo(ex + 14, -40 - bh * 0.5); g.stroke(); }); }
+      else [-48, 48].forEach(ex => g.fillRect(ex - 10, -40 - bh * 0.72, 20, blink ? 6 : 38));
+      g.restore();
+      // traços de empolgação
+      const eu = clamp(inv(C.t_success, C.t_success + 0.25, t)) * (1 - clamp(inv(C.t_success + 1.6, C.t_success + 2.0, t)));
+      if (eu > 0) { g.save(); g.strokeStyle = '#3b2a20'; g.lineWidth = 6; g.lineCap = 'round'; g.globalAlpha = eu;
+        [[-0.6, 0], [0, 0], [0.6, 0]].forEach(([a]) => { const r0 = 110, r1 = 140 + 10 * Math.sin(t * 20);
+          g.beginPath(); g.moveTo(cx + Math.sin(a) * r0, BASE + y - 160 - Math.cos(a) * (r0 - 80)); g.lineTo(cx + Math.sin(a) * r1, BASE + y - 160 - Math.cos(a) * (r1 - 80)); g.stroke(); });
+        g.restore(); }
+    }
+    function drawConfetti(g, t, landed) {
+      parts.forEach(p => { const tau = t - p.te; if (tau <= 0) return; const done = tau >= p.tL;
+        if (done !== landed) return;
+        const tt = Math.min(tau, p.tL);
+        const x = posX(p.x0, p.vx, tt) + Math.sin(p.ph + tt * 4) * p.flut * Math.min(1, tt), y = posY(p.y0, p.vy, tt);
+        const rot = p.ph + p.spin * tt;
+        g.save(); g.translate(x, y); g.rotate(rot);
+        g.scale(done ? 1 : Math.cos(p.ph + tt * p.spin * 0.7), done ? 0.45 : 1);
+        g.fillStyle = p.col; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); });
+    }
+
+    function seek(t) {
+      const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+      // push lento + micro-tremor na explosão
+      const pz = lerp(1, C.push, easeInOut(clamp(t / C.duration)));
+      const shk = Math.exp(-6 * Math.max(0, t - C.t_burst)) * (t > C.t_burst ? 1 : 0);
+      const dx = Math.sin(t * 70) * 6 * shk, dy = Math.cos(t * 63) * 4 * shk;
+      g.setTransform(pz, 0, 0, pz, W / 2 * (1 - pz) + dx, H / 2 * (1 - pz) + dy);
+      drawRoom(g, t);
+      g.save(); g.translate(ox, oy); g.scale(s, s);
+      g.save(); drawFrame(g); g.restore(); drawMug(g); drawPlant(g); drawLaptop(g, t);
+      drawConfetti(g, t, true);   // confete já pousado fica atrás do mascote
+      drawMascot(g, t);
+      drawConfetti(g, t, false);  // confete no ar por cima de tudo
+      g.restore();
+      g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(tex, 0, 0, W, H);
+      const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
+      vg.addColorStop(0, 'rgba(90,50,20,0)'); vg.addColorStop(1, 'rgba(90,50,20,0.22)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    }
+    window.seek = seek; seek(0);
+  }
+  await build(window.CFG || DEFAULT_CFG);
+  window.READY = true;
+  window.PLAYER_BOOT(C, async nc => { await build(nc); });
+})();
+</script>
+</body></html>

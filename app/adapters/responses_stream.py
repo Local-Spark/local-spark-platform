@@ -10,12 +10,16 @@ from collections.abc import Awaitable, Callable
 import httpx
 
 
+class ResponsesStreamError(ValueError):
+    """A stable protocol outcome, independent of downstream observer errors."""
+
+
 async def read_responses_stream(
     response: httpx.Response, observe: Callable[[str], Awaitable[None]], *, maximum: int = 4 * 1024 * 1024
 ) -> bytes:
     response.raise_for_status()
     if "text/event-stream" not in response.headers.get("content-type", ""):
-        raise ValueError("RESPONSES_STREAM_REQUIRED")
+        raise ResponsesStreamError("MOTION_AI_STREAM_REQUIRED")
     buffer = b""
     total = 0
     pending = ""
@@ -24,7 +28,7 @@ async def read_responses_stream(
     async for chunk in response.aiter_bytes():
         total += len(chunk)
         if total > 8 * maximum:
-            raise ValueError("RESPONSES_STREAM_TOO_LARGE")
+            raise ResponsesStreamError("MOTION_AI_STREAM_TOO_LARGE")
         buffer += chunk
         buffer = buffer.replace(b"\r\n", b"\n")
         while b"\n\n" in buffer:
@@ -35,17 +39,20 @@ async def read_responses_stream(
             data = b"\n".join(lines)
             if data == b"[DONE]":
                 continue
-            event = json.loads(data)
+            try:
+                event = json.loads(data)
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                raise ResponsesStreamError("MOTION_AI_STREAM_INVALID") from None
             if not isinstance(event, dict):
-                raise ValueError("RESPONSES_STREAM_INVALID")
+                raise ResponsesStreamError("MOTION_AI_STREAM_INVALID")
             kind = event.get("type")
             if kind == "response.output_text.delta":
                 delta = event.get("delta")
                 if not isinstance(delta, str) or len(delta.encode()) > 65536:
-                    raise ValueError("RESPONSES_STREAM_INVALID")
+                    raise ResponsesStreamError("MOTION_AI_STREAM_INVALID")
                 emitted += len(delta.encode())
                 if emitted > maximum:
-                    raise ValueError("RESPONSES_STREAM_TOO_LARGE")
+                    raise ResponsesStreamError("MOTION_AI_STREAM_TOO_LARGE")
                 pending += delta
                 if len(pending) >= 2048 or time.monotonic() - flushed >= 1:
                     await observe(pending)
@@ -54,17 +61,20 @@ async def read_responses_stream(
             if kind in {"response.completed", "response.incomplete", "response.failed"}:
                 terminal = event.get("response")
                 if not isinstance(terminal, dict):
-                    raise ValueError("RESPONSES_STREAM_INVALID")
+                    raise ResponsesStreamError("MOTION_AI_STREAM_INVALID")
                 raw = json.dumps(terminal, ensure_ascii=False, separators=(",", ":")).encode()
                 if len(raw) > maximum:
-                    raise ValueError("RESPONSES_STREAM_TOO_LARGE")
+                    raise ResponsesStreamError("MOTION_AI_STREAM_TOO_LARGE")
                 if pending:
                     await observe(pending)
                 return raw
             if kind == "error":
-                raise ValueError("RESPONSES_STREAM_FAILED")
+                # The Responses API can report a terminal refusal as an SSE event on HTTP 200.
+                if event.get("code") == "credit_balance_exhausted":
+                    return json.dumps({"error": event}).encode()
+                raise ResponsesStreamError("MOTION_AI_STREAM_FAILED")
         if len(buffer) > maximum:
-            raise ValueError("RESPONSES_STREAM_TOO_LARGE")
+            raise ResponsesStreamError("MOTION_AI_STREAM_TOO_LARGE")
     if pending:
         await observe(pending)
-    raise ValueError("RESPONSES_STREAM_INCOMPLETE")
+    raise ResponsesStreamError("MOTION_AI_STREAM_INCOMPLETE")

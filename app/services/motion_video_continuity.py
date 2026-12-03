@@ -210,10 +210,20 @@ def maybe_normalize_video_plan(plan: dict[str, Any], context: dict[str, Any]) ->
 
 
 def maybe_normalize_video_html(html: str, plan: dict[str, Any] | None, context: dict[str, Any] | None = None) -> str:
-    del context  # API symmetry with plan normalize; video chrome is safe whenever video_layout exists.
     if not _video_plan(plan):
         return html
     html = normalize_video_html(html)
+    typography = ((context or {}).get("creative_brief") or {}).get("typography", {})
+    for face in re.findall(r"@font-face\s*\{([^{}]+)\}", html, flags=re.I):
+        alias = re.search(r"font-family:\s*([A-Za-z][\w-]*)\s*;", face, re.I)
+        src = re.search(r"src:\s*url\(['\"]?assets/([A-Za-z0-9_-]+)\.ttf['\"]?\)", face, re.I)
+        if not alias or not src:
+            continue
+        for role in ("display", "body"):
+            family = typography.get(role, "")
+            if family.replace(" ", "") == src[1] and re.fullmatch(r"[A-Za-z][A-Za-z0-9 -]*", family):
+                html = re.sub(r"(font-family:\s*)" + re.escape(alias[1]) + r"(?=\s*[,;}])",
+                              lambda m: m[1] + family, html, flags=re.I)
     # The capabilities runtime crops via its viewport after every model seek.
     # A second inset on the video itself would clip the already cropped source.
     viewport_style = "<style>#video-c-viewport > video{clip-path:none!important}</style>"
@@ -230,6 +240,43 @@ def maybe_normalize_video_html(html: str, plan: dict[str, Any] | None, context: 
             ),
             html,
         )
+        # The executor moves the video to body. A neutral full-canvas main can
+        # then contain only hidden labels during any visual-only scene.
+        # Keep its children individually measured by the renderer.
+        visual_only_scene = any(
+            (scene.get("video_layout") or {}).get("text_element_ids") == [] for scene in (plan or {}).get("scenes", [])
+        )
+        shell_style = "<style>body>main:only-of-type:not([id]):not([class]){display:contents}</style>"
+        if visual_only_scene and shell_style not in html:
+            html = re.sub(r"</head\s*>", lambda m: shell_style + m[0], html, count=1, flags=re.I)
+        # The guard requires the active kit mark to be legible at the first and last frames too.
+        # Scope opacity to the declared logo images; scene ownership still controls display.
+        brands = sorted({
+            logo for scene in (plan or {}).get("scenes", [])
+            if isinstance((logo := (scene.get("video_layout") or {}).get("brand_element_id")), str)
+            and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*", logo)
+        })
+        if brands:
+            selectors = ",".join(f'img[id="{identifier}"]' for identifier in brands)
+            brand_style = "<style>" + selectors + "{opacity:1!important}</style>"
+            if brand_style not in html:
+                html = re.sub(r"</head\s*>", lambda m: brand_style + m[0], html, count=1, flags=re.I)
+        # A custom SVG viewBox changes the units of the runtime's base rectangle.
+        # Size declared full-canvas surfaces relative to that viewBox, independently of their artwork.
+        surfaces = sorted({
+            layer["element_id"]
+            for scene in (plan or {}).get("scenes", [])
+            for layer in ((scene.get("video_layout") or {}).get("design") or {}).get("layers", [])
+            if layer.get("shape") == "rectangle"
+            and layer.get("box") == {"x": 0, "y": 0, "width": 1, "height": 1}
+            and isinstance(layer.get("element_id"), str)
+            and re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]*", layer["element_id"])
+        })
+        if surfaces:
+            rectangles = ",".join(f'svg[id="{identifier}"]>rect:first-child' for identifier in surfaces)
+            surface_style = "<style>" + rectangles + "{width:100%;height:100%}</style>"
+            if surface_style not in html:
+                html = re.sub(r"</head\s*>", lambda m: surface_style + m[0], html, count=1, flags=re.I)
         if viewport_style in html:
             return html
         html = re.sub(r"(<body\b[^>]*>)", lambda match: match[0] + viewport_style, html, count=1, flags=re.I)

@@ -1,6 +1,7 @@
 """Motion instruction snapshots must remain identifiable and format-specific."""
 
 import hashlib
+from zipfile import ZipFile
 
 import pytest
 
@@ -47,7 +48,10 @@ def test_html_reel_skill_preserves_recording_and_old_snapshot() -> None:
 
 def test_html_skill_rejects_other_formats() -> None:
     with pytest.raises(AuthError, match="MOTION_SKILL_FORMAT_INVALID"):
-        motion_skills.resolve_html_motion_skill("story_video")
+        motion_skills.resolve_html_motion_skill("story_video", photo=True)
+    skill, digest, instructions = motion_skills.resolve_html_motion_skill("story_video")
+    assert "EDL speech-safe" in instructions and "tela vertical" in instructions
+    assert motion_skills.load_motion_skill(skill, digest, "story_video") == instructions
 
 
 @pytest.mark.parametrize("format", ["story", "photo", "short_video", "../reel", ""])
@@ -71,12 +75,13 @@ def test_load_rejects_unknown_id_format_or_hash(skill_id: str, format: str, dige
 
 def test_load_rejects_missing_or_modified_snapshot(tmp_path, monkeypatch) -> None:
     skill_id, digest, _ = motion_skills.resolve_motion_skill("reel")
-    monkeypatch.setattr(motion_skills, "_ASSETS", tmp_path)
+    monkeypatch.setattr(motion_skills, "_ASSETS", tmp_path / "test.zip")
 
     with pytest.raises(AuthError, match="MOTION_SKILL_CHANGED"):
         motion_skills.load_motion_skill(skill_id, digest, "reel")
 
-    (tmp_path / f"{skill_id}.md").write_text("modified", encoding="utf-8")
+    with ZipFile(tmp_path / "test.zip", "w") as archive:
+        archive.writestr(skill_id + ".md", b"modified")
     with pytest.raises(AuthError, match="MOTION_SKILL_CHANGED"):
         motion_skills.load_motion_skill(skill_id, digest, "reel")
 
@@ -85,8 +90,9 @@ def test_load_rejects_invalid_utf8_even_if_digest_matches(tmp_path, monkeypatch)
     skill_id = "instagram-reel-v1"
     invalid_bytes = b"\xff"
     digest = hashlib.sha256(invalid_bytes).hexdigest()
-    (tmp_path / f"{skill_id}.md").write_bytes(invalid_bytes)
-    monkeypatch.setattr(motion_skills, "_ASSETS", tmp_path)
+    with ZipFile(tmp_path / "test.zip", "w") as archive:
+        archive.writestr(skill_id + ".md", invalid_bytes)
+    monkeypatch.setattr(motion_skills, "_ASSETS", tmp_path / "test.zip")
     monkeypatch.setattr(motion_skills, "_SKILLS", {skill_id: ("reel", digest)})
 
     with pytest.raises(AuthError, match="MOTION_SKILL_CHANGED"):
@@ -117,7 +123,25 @@ def test_load_rejects_invalid_utf8_even_if_digest_matches(tmp_path, monkeypatch)
 def test_html_skill_versions_reject_modified_bytes(tmp_path, monkeypatch, skill_id):
     digest = motion_skills._SKILLS[skill_id][1]
     original = motion_skills.load_motion_skill(skill_id, digest, "reel")
-    (tmp_path / f"{skill_id}.md").write_text(original + "changed", encoding="utf-8")
-    monkeypatch.setattr(motion_skills, "_ASSETS", tmp_path)
+    with ZipFile(tmp_path / "test.zip", "w") as archive:
+        archive.writestr(skill_id + ".md", original + "changed")
+    monkeypatch.setattr(motion_skills, "_ASSETS", tmp_path / "test.zip")
     with pytest.raises(AuthError, match="MOTION_SKILL_CHANGED"):
         motion_skills.load_motion_skill(skill_id, digest, "reel")
+
+
+def test_story_video_reaches_planning_with_recording_and_preserves_the_public_boundary():
+    from uuid import uuid4
+
+    from pydantic import ValidationError
+
+    from app.schemas.motion_production import MotionRequest, OwnerMotionRequest
+    from app.services.motion_video_requests import planned_video_request
+
+    request = dict(operation_id=uuid4(), instruction="Um Story em vídeo", source_asset_id=uuid4(), format="story_video")
+    planned = planned_video_request(MotionRequest.model_validate(request))
+    assert planned.format == "story_video" and planned.automatic_plan
+    with pytest.raises(ValidationError, match="source recording"):
+        MotionRequest.model_validate(request | {"source_asset_id": None, "photo_duration_ms": 6000})
+    with pytest.raises(ValidationError):
+        OwnerMotionRequest.model_validate(request)

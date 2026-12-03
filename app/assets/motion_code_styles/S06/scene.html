@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S06 · flowchart-draw-on — explicativo-diagrama (FACTS LOTE A, v3).
+  Diagrama de caixas e setas que se desenha em sequência narrada, com a CÂMERA seguindo a etapa
+  ativa: nó anterior + nó ativo inteiros no quadro, conector aceso no centro (push 1,45× em espaço
+  log; cede até 1,12× se não couberem: legenda ≥ 40 px, rótulo ≥ 67 px; pans cúbicos de 1,0 s sem
+  overshoot) e terminando num push fechado sobre o nó RESPOSTA até o anterior sair do quadro.
+  Motion blur temporal dentro da cena só durante os pans: 8 sub-amostras entre as do render
+  (o texto não vira exposição múltipla). A cada etapa: o conector se traça com um feixe forte na
+  cabeça do traço; o conector ativo fica INTEIRO em acento até a próxima etapa (um só elemento
+  aceso por quadro: quando o nó final ganha a borda de acento, o último conector volta à tinta).
+  O nó seguinte entra por mola (escala 0,94→1 + blur-in), o anterior recua. Hold de leitura de
+  20 quadros por etapa. Largura de cada nó medida (measureText) depois de document.fonts.ready;
+  sem plano geral no fim (nada encolhe para caber o diagrama inteiro).
+  Desenhado em CANVAS 2D (redesenho completo a cada seek): no DOM, nó com opacidade/escala
+  mudando dependia do quadro pintado antes (raster parcial do Chromium, ±2 níveis) — em canvas o
+  pixel depende só de t. Sem CSS animation, sem Math.random.
+-->
+<style>
+  @font-face { font-family: "SpaceGrotesk"; src: url("../_fonts/SpaceGrotesk.ttf") format("truetype"); font-weight: 300 700; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f2ede2; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv, sp, P, easeInOut, logLerp } = window.CM;
+  const D = {
+    title: "Como um agente responde",
+    sub: "o caminho de um pedido, por dentro",
+    nodes: [
+      { lb: "PROMPT",     cap: "sua pergunta" },
+      { lb: "MODELO",     cap: "raciocínio" },
+      { lb: "FERRAMENTA", cap: "busca · código" },
+      { lb: "RESPOSTA",   cap: "com fontes" }
+    ],
+    ink: "#26221d", paper: "#f2ede2", accent: "#d97a2b",
+    t_first: 0.25,          // entrada do 1º nó
+    t_step1: 1.35,          // início da 1ª etapa (conector 1)
+    step: 1.8,              // duração de cada etapa (traço 0,6 s + entrada + hold de 0,8 s)
+    zoom_focus: 1.45,       // push da câmera no nó ativo
+    gap: 170                // comprimento dos conectores (px de mundo)
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const n = C.nodes.length;
+  const T = i => C.t_step1 + (i - 1) * C.step;              // início da etapa i (i = 1..n-1)
+  const T_PULL = T(n - 1) + 1.3;                             // push final sobre o último nó
+  window.DURATION = C.duration || +(T_PULL + 1.0 + 0.8).toFixed(2);
+
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const NH = 240, PAD = 48, MINW = 380, RAD = 26;
+  const F_LB = '640 60px "SpaceGrotesk"', F_CAP = '500 36px "Inter"', F_IX = '700 32px "Inter"';
+
+  function hex2rgb(h) { return [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)); }
+  const inkRGB = hex2rgb(C.ink), accRGB = hex2rgb(C.accent);
+  const TH = KIT.theme({ paper: C.paper, ink: C.ink, accent: C.accent });   // cores secundárias com contraste medido
+  const CAPC = KIT.ensureContrast(KIT.mix(C.ink, TH.card, 0.45), TH.card, 4.5);
+  const LBC = KIT.ensureContrast(C.ink, TH.card, 7), SUBC = TH.soft;
+  const mix = (u) => { const c = inkRGB.map((v, k) => Math.round(lerp(v, accRGB[k], u))); return `rgb(${c[0]},${c[1]},${c[2]})`; };
+  const Q = u => easeInOut(clamp(u));
+
+  // geometria medida (depois das fontes): largura de nó = maior texto + margem
+  let xs = [], ws = [], W = 0, conns = [], Z_FIN = 1.45;
+  function layout() {
+    ws = C.nodes.map(nd => {
+      ctx.font = F_LB; ctx.letterSpacing = '0.6px'; const lw = ctx.measureText(nd.lb).width;
+      ctx.font = F_CAP; ctx.letterSpacing = '0px'; const cw = ctx.measureText(nd.cap).width;
+      return Math.max(MINW, Math.ceil(lw + 2 * PAD), Math.ceil(cw + 2 * PAD));
+    });
+    let x = 0; xs = [];
+    ws.forEach((w, i) => { xs.push(x + w / 2); x += w + (i < n - 1 ? C.gap : 0); });
+    W = x;
+    xs = xs.map(v => v - W / 2);                           // diagrama centrado em x = 0
+    // push final: o nó anterior sai do quadro (borda direita dele além de x = −20) e o último nó cabe em 1760 px
+    const wl = ws[n - 1];
+    Z_FIN = Math.min(1760 / wl, Math.max(C.zoom_focus * 1.12, 980 / (wl / 2 + C.gap)));
+    conns = [];
+    for (let i = 0; i < n - 1; i++) {
+      const x1 = xs[i] + ws[i] / 2 + 8, x2 = xs[i + 1] - ws[i + 1] / 2 - 30;
+      conns.push({ x1, x2, len: Math.max(1, x2 - x1) });
+    }
+  }
+
+  // câmera: em cada etapa enquadra o nó anterior + o ativo INTEIROS com o conector aceso no centro
+  // (zoom cede se não couberem, nunca abaixo de 1,12: legenda 36 px ≥ 40 px na tela, rótulo ≥ 67 px);
+  // no fim, push fechado no último nó até o anterior sair do quadro (nenhum rótulo cortado na borda).
+  // Pans com curva cúbica suave (pico de velocidade 1,5× a média; a quíntica 16u⁵ do motor chega
+  // a 5× e deixava o texto em exposição múltipla no meio do pan)
+  const SM = u => { u = clamp(u); return u * u * (3 - 2 * u); };
+  function frameStep(i) {
+    const L = xs[i - 1] - ws[i - 1] / 2 - 60, R = xs[i] + ws[i] / 2 + 60;
+    return { cx: (L + R) / 2, lz: Math.log(clamp(1920 / (R - L), 1.12, C.zoom_focus)) };
+  }
+  function camera(t) {
+    let cx = xs[0], lz = Math.log(C.zoom_focus);
+    for (let i = 1; i < n; i++) {
+      const f = frameStep(i), u = SM(inv(T(i), T(i) + 1.0, t));
+      cx = lerp(cx, f.cx, u); lz = lerp(lz, f.lz, u);
+    }
+    const pu = SM(inv(T_PULL, T_PULL + 1.0, t));                                              // push final no último nó
+    return { cx: lerp(cx, xs[n - 1], pu), z: Math.exp(lerp(lz, Math.log(Z_FIN), pu)) };
+  }
+  // velocidade da câmera em tela (px/s) para decidir o motion blur interno
+  function camSpeed(t) {
+    const h = 0.004, a = camera(t - h), b = camera(t + h);
+    return Math.abs(b.cx * b.z - a.cx * a.z) / (2 * h) + Math.abs(b.z - a.z) / (2 * h) * 900;
+  }
+
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+  const scv = document.createElement('canvas'); scv.width = 1920; scv.height = 1080;
+  const sctx = scv.getContext('2d');
+  function drawNode(g, nd, i, u, acc) {
+    const w = ws[i], x0 = xs[i] - w / 2, y0 = -NH / 2;
+    g.save();
+    g.translate(xs[i], (1 - u) * 26); g.scale(lerp(0.94, 1, u), lerp(0.94, 1, u)); g.translate(-xs[i], 0);
+    // sombra de contato dura + caixa + borda
+    g.fillStyle = 'rgba(38,34,29,0.13)'; rr(g, x0, y0 + 7, w, NH, RAD); g.fill();
+    g.fillStyle = TH.card; rr(g, x0, y0, w, NH, RAD); g.fill();
+    g.strokeStyle = mix(acc); g.lineWidth = 4; rr(g, x0 + 2, y0 + 2, w - 4, NH - 4, RAD - 2); g.stroke();
+    // rótulo e legenda
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = F_LB; g.letterSpacing = '0.6px'; g.fillStyle = LBC; g.fillText(nd.lb, xs[i] + 0.3, y0 + 62 + 31);
+    g.font = F_CAP; g.letterSpacing = '0px'; g.fillStyle = CAPC; g.fillText(nd.cap, xs[i], y0 + 146 + 19);
+    // selo numerado
+    g.fillStyle = mix(acc); g.beginPath(); g.arc(xs[i], y0, 28, 0, Math.PI * 2); g.fill();
+    g.font = F_IX; { const bg = KIT.mix(C.ink, C.accent, acc); g.fillStyle = KIT.contrast(C.paper, bg) >= KIT.contrast(C.ink, bg) ? C.paper : C.ink; } g.fillText(String(i + 1), xs[i], y0 + 1);
+    g.restore();
+  }
+
+  const bcv = document.createElement('canvas'); bcv.width = 1920; bcv.height = 1080;
+  const bctx = bcv.getContext('2d');
+  // obturador: as 4 sub-amostras do render.py ficam a 0,005 s uma da outra (25 fps, --sub 4);
+  // durante pans rápidos, 8 sub-amostras internas preenchem esse intervalo (média contínua)
+  const SPAN = 0.005, KBLUR = 8;
+  window.seek = function (t) {
+    if (camSpeed(t) < 200) { renderAt(ctx, t); return; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.filter = 'none';
+    for (let j = 0; j < KBLUR; j++) {
+      renderAt(bctx, t + (j / (KBLUR - 1) - 0.5) * SPAN);
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 / (j + 1); ctx.drawImage(bcv, 0, 0);
+    }
+    ctx.globalAlpha = 1;
+  };
+  function renderAt(g, t) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none';
+    g.fillStyle = C.paper; g.fillRect(0, 0, 1920, 1080);
+
+    const cam = camera(t);
+    g.setTransform(cam.z, 0, 0, cam.z, 960 - cam.cx * cam.z, 630);
+
+    // conectores (atrás dos nós): traçado com feixe na cabeça; ativo inteiro em acento
+    conns.forEach((c, k) => {
+      const i = k + 1, t0 = T(i);
+      const u = Q(inv(t0, t0 + 0.6, t));
+      const drawn = c.len * u;
+      const off = i < n - 1 ? Q(inv(T(i + 1), T(i + 1) + 0.3, t)) : Q(inv(T_PULL, T_PULL + 0.4, t));
+      const actv = u > 0 ? 1 - off : 0;
+      g.lineCap = 'round';
+      if (u > 0.0005) {
+        g.strokeStyle = mix(actv); g.lineWidth = 5;
+        g.beginPath(); g.moveTo(c.x1, 0); g.lineTo(c.x1 + drawn, 0); g.stroke();
+      }
+      // feixe: cabeça de 70 px no ponto que avança, opacidade cheia enquanto traça
+      const bOn = u > 0.0005 && u < 0.9995 ? 1 : 0;
+      const bo = bOn * Math.min(1, u * 8, (1 - u) * 8);
+      if (bo > 0.001) {
+        const a0 = c.x1 + Math.max(0, drawn - 70), a1 = c.x1 + drawn;
+        g.strokeStyle = C.accent;
+        g.globalAlpha = bo * 0.3; g.lineWidth = 24; g.beginPath(); g.moveTo(a0, 0); g.lineTo(a1, 0); g.stroke();
+        g.globalAlpha = bo; g.lineWidth = 9; g.beginPath(); g.moveTo(a0, 0); g.lineTo(a1, 0); g.stroke();
+        g.globalAlpha = 1;
+      }
+      // seta assenta quando o traçado completa
+      const au = t - (t0 + 0.55) >= 0.4 ? 1 : clamp(sp(t, t0 + 0.55, P.FAST));
+      if (au > 0) {
+        const s = lerp(0.4, 1, au), ax = c.x2 + 2;
+        g.fillStyle = mix(actv); g.beginPath();
+        g.moveTo(ax, -15 * s); g.lineTo(ax + 26 * s, 0); g.lineTo(ax, 15 * s); g.closePath(); g.fill();
+      }
+    });
+
+    // nós: entram por mola (escala 0,94→1 + blur-in curto); o anterior recua quando o próximo acende
+    C.nodes.forEach((nd, i) => {
+      const tin = i === 0 ? C.t_first : T(i) + 0.5;
+      if (t < tin) return;
+      const u = t - tin >= 0.5 ? 1 : clamp(sp(t, tin, P.MORPH));   // assenta de verdade (resíduo cortado)
+      const op = clamp(inv(tin, tin + 0.2, t));
+      const bl = (1 - clamp(inv(tin, tin + 0.28, t))) * 10;
+      const dim = i < n - 1 ? Q(inv(T(i + 1) + 0.5, T(i + 1) + 0.9, t)) : 0;
+      const alpha = op * lerp(1, 0.42, dim);
+      if (alpha <= 0.001) return;
+      const acc = i === n - 1 ? Q(inv(T_PULL, T_PULL + 0.4, t)) : 0;
+      const group = alpha < 0.999 || bl > 0.01;
+      // opacidade/blur de GRUPO (como no DOM): o nó é desenhado inteiro num canvas auxiliar e composto
+      const tg = group ? sctx : g;
+      if (group) { sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, 1920, 1080); sctx.setTransform(g.getTransform()); }
+      drawNode(tg, nd, i, u, acc);
+      if (group) {
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha;
+        if (bl > 0.01) g.filter = `blur(${(bl * cam.z).toFixed(2)}px)`;
+        g.drawImage(scv, 0, 0); g.restore();
+      }
+    });
+
+    // título e subtítulo fixos em tela
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.textAlign = 'left'; g.textBaseline = 'top';
+    g.font = '640 60px "SpaceGrotesk"'; g.letterSpacing = '-0.9px'; g.fillStyle = C.ink; g.fillText(C.title, 140, 92);
+    g.font = '460 34px "Inter"'; g.letterSpacing = '0px'; g.fillStyle = SUBC; g.fillText(C.sub, 140, 176);
+  }
+
+  Promise.all([document.fonts.load(F_LB), document.fonts.load(F_CAP), document.fonts.load(F_IX), document.fonts.load('460 34px "Inter"')])
+    .then(() => document.fonts.ready)
+    .then(() => { layout(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

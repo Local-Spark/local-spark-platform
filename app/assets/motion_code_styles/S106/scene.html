@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>S106 · ransom-note-title</title>
+<!--
+  S106 · ransom-note-title — título em recortes de jornal (ransom note) sobre parede de papel.
+  Cada letra é um recorte próprio (papel, fonte, rotação e borda rasgada sorteados por semente) que
+  "bate" na parede em sequência; ilustração em sticker à esquerda e manuscrito com fita à direita;
+  linha manuscrita escrita à mão, círculo vermelho desenhado em volta de uma palavra e etiqueta
+  datilografada embaixo. Canvas 2D redesenhado por seek(t): pixel depende só de t.
+-->
+<style>
+  @font-face { font-family: "Anton"; src: url("fonts/Anton-Regular.ttf"); }
+  @font-face { font-family: "DMSerif"; src: url("fonts/DMSerifDisplay-Regular.ttf"); }
+  @font-face { font-family: "Archivo"; src: url("fonts/Archivo.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Fraunces"; src: url("fonts/Fraunces.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "ISerif"; src: url("fonts/InstrumentSerif-Italic.ttf"); font-style: normal; }
+  @font-face { font-family: "JBMono"; src: url("fonts/JetBrainsMono.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #e8e4dc; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<script src="lib.js"></script>
+<script src="player.js"></script>
+<script>
+const DEFAULT_CFG = {
+  "duration": 6.5,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#e8e4dc",
+    "ink": "#1d1a17",
+    "accent": "#c0262d",
+    "accent2": "#d9b65a",
+    "muted": "#c9a77c"
+  },
+  "fonts": {
+    "display": "Anton",
+    "body": "JBMono",
+    "hand": "ISerif"
+  },
+  "texts": {
+    "title": "TODO LIVRO",
+    "handwritten": "copiado à mão",
+    "circle_word": "mão",
+    "typed": "1 página por dia. Agora, 1 livro por minuto."
+  },
+  "images": {
+    "figure": null,
+    "manuscript": null
+  },
+  "seed": 7,
+  "papers": [
+    "#f4efe2",
+    "accent",
+    "#151311",
+    "accent2",
+    "muted",
+    "#ffffff",
+    "#e7d9b8"
+  ],
+  "cutout_fonts": [
+    [
+      "400",
+      "display"
+    ],
+    [
+      "400",
+      "DMSerif"
+    ],
+    [
+      "900",
+      "Archivo"
+    ],
+    [
+      "900",
+      "Fraunces"
+    ],
+    [
+      "400",
+      "DMSerif"
+    ]
+  ],
+  "hand_ink": "#3a342d",
+  "show_manuscript": true,
+  "t_figure": 0.15,
+  "t_manuscript": 0.45,
+  "t_letters": 0.6,
+  "letter_gap": 0.11,
+  "t_hand": 2.05,
+  "hand_dur": 1.0,
+  "t_circle": 3.15,
+  "t_typed": 3.8,
+  "typed_cps": 26,
+  "push": 1.04
+};
+// núcleo CFG-CORE → chaves planas internas (aceita também o cfg antigo plano)
+function flatCfg(cfg) {
+  const d = DEFAULT_CFG, c = cfg || {};
+  const pal = Object.assign({}, d.palette, c.palette || {});
+  const fo = Object.assign({}, d.fonts, c.fonts || {});
+  const tx = Object.assign({}, d.texts, c.texts || {});
+  const im = Object.assign({}, d.images, c.images || {});
+  const F = Object.assign({}, d, c);
+  const col = v => (pal[v] !== undefined ? pal[v] : v);
+  return Object.assign(F, {
+    wall: c.wall || pal.bg, ink: c.ink || pal.ink, accent: c.accent || pal.accent,
+    papers: (F.papers || []).map(col),
+    title: c.title ?? tx.title, handwritten: c.handwritten ?? tx.handwritten,
+    circle_word: c.circle_word ?? tx.circle_word, typed: c.typed ?? tx.typed,
+    figure_image: c.figure_image || im.figure || '', manuscript_image: c.manuscript_image || im.manuscript || '',
+    font_hand: fo.hand || 'ISerif', font_body: fo.body || 'JBMono',
+    cutouts: (F.cutout_fonts || []).map(([w, f]) => [w, fo[f] || f]),
+  });
+}
+
+(async function () {
+  const { clamp, lerp, inv, sp, P, easeOut, easeInOut, rand } = window.CM;
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  await Promise.all(['400 100px Anton', '400 100px DMSerif', '900 100px Archivo', '900 100px Fraunces',
+    '400 100px ISerif', '500 40px JBMono'].map(f => document.fonts.load(f)));
+  await document.fonts.ready;
+  const loadImg = src => new Promise(r => { if (!src) return r(null); const im = new Image();
+    im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+
+  let C, S;
+  async function build(cfg) {
+    C = flatCfg(cfg);
+    document.body.style.background = C.wall;
+    await Promise.all([...C.cutouts.map(([w, f]) => `${w} 100px ${f}`), `400 100px ${C.font_hand}`, `500 40px ${C.font_body}`].map(f => document.fonts.load(f).catch(() => 0)));
+    window.DURATION = C.duration;
+    const W = cv.width = innerWidth, H = cv.height = innerHeight;
+    const land = W >= H, u = Math.min(W, H) / 1080;
+    const R = (k) => rand(C.seed * 101 + k);
+    const figImg = await loadImg(C.figure_image), manImg = await loadImg(C.manuscript_image);
+
+    // ---- textura da parede (estática, semente) ----
+    const tex = document.createElement('canvas'); tex.width = Math.ceil(W / 2); tex.height = Math.ceil(H / 2);
+    { const g = tex.getContext('2d'), id = g.createImageData(tex.width, tex.height); let s = 9001 + C.seed;
+      for (let i = 0; i < id.data.length; i += 4) { s = (s * 9301 + 49297) % 233280; const v = s / 233280;
+        id.data[i] = id.data[i + 1] = id.data[i + 2] = v > 0.5 ? 255 : 0; id.data[i + 3] = 10; }
+      g.putImageData(id, 0, 0);
+      for (let k = 0; k < 14; k++) { const x = R(k) * tex.width, y = R(k + 50) * tex.height, r = (0.1 + R(k + 90) * 0.3) * tex.width;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(120,100,70,${0.05 + R(k + 7) * 0.05})`);
+        gr.addColorStop(1, 'rgba(120,100,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, tex.width, tex.height); } }
+
+    // ---- layout ----
+    const L = {};
+    if (land) {
+      L.fig = { x: W * 0.06, y: H * 0.22, w: W * 0.34, h: H * 0.72 };
+      L.title = { cx: W * 0.67, y: H * 0.17, maxw: W * 0.56 };
+      L.hand = { cx: W * 0.69, y: H * 0.37 };
+      L.man = { x: W * 0.75, y: H * 0.6, w: W * 0.18, h: H * 0.33 };
+      L.typed = { cx: W * 0.69, y: H * 0.5 };
+    } else {
+      L.title = { cx: W * 0.5, y: H * 0.12, maxw: W * 0.9 };
+      L.hand = { cx: W * 0.5, y: H * 0.235 };
+      L.fig = { x: W * 0.06, y: H * 0.42, w: W * 0.62, h: H * 0.42 };
+      L.man = { x: W * 0.6, y: H * 0.6, w: W * 0.34, h: H * 0.24 };
+      L.typed = { cx: W * 0.5, y: H * 0.33 };
+    }
+
+    // ---- letras recortadas ----
+    const FONTS = C.cutouts;
+    const chars = [...C.title];
+    const nonSp = chars.filter(c => c !== ' ').length;
+    let lh = Math.min(170 * u, L.title.maxw / (nonSp * 0.84 + (chars.length - nonSp) * 0.35));
+    const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b; };
+    const cards = []; let cx = 0, ki = 0;
+    chars.forEach((ch, i) => {
+      if (ch === ' ') { cx += lh * 0.35; return; }
+      const f = FONTS[Math.floor(R(i * 3 + 1) * FONTS.length)];
+      const bg = C.papers[Math.floor(R(i * 3 + 2) * C.papers.length)];
+      const fg = lum(bg) > 140 ? (R(i + 300) > 0.7 ? C.accent : C.ink) : (bg === C.accent ? '#fff6e6' : '#f4efe2');
+      const sc = 0.86 + R(i * 5 + 3) * 0.26;
+      const fs = lh * 0.78 * sc;
+      ctx.font = `${f[0]} ${fs}px ${f[1]}`;
+      const m = ctx.measureText(ch);
+      const cw = m.width + lh * 0.2, chh = lh * 0.95 * sc;
+      const pts = []; const n = 7; // borda rasgada: vértices com jitter
+      for (let k = 0; k < n; k++) pts.push([k / (n - 1), 0 + (R(i * 40 + k) - 0.5) * 0.08]);
+      for (let k = 1; k < n; k++) pts.push([1 + (R(i * 40 + 10 + k) - 0.5) * 0.06, k / (n - 1)]);
+      for (let k = n - 2; k >= 0; k--) pts.push([k / (n - 1), 1 + (R(i * 40 + 20 + k) - 0.5) * 0.08]);
+      for (let k = n - 2; k > 0; k--) pts.push([(R(i * 40 + 30 + k) - 0.5) * 0.06, k / (n - 1)]);
+      cards.push({ ch, f, fs, bg, fg, cw, chh, x: cx + cw / 2, dy: (R(i * 7 + 4) - 0.5) * lh * 0.22,
+        rot: (R(i * 7 + 5) - 0.5) * 0.2, k: ki++, pts, asc: m.actualBoundingBoxAscent, desc: m.actualBoundingBoxDescent });
+      cx += cw * 0.97;
+    });
+    const tw = cx, tx0 = L.title.cx - tw / 2;
+    const t_lettersEnd = C.t_letters + (cards.length - 1) * C.letter_gap + 0.4;
+
+    // ---- linha manuscrita ----
+    let hs = 120 * u; ctx.font = `400 ${hs}px ${C.font_hand}`;
+    let hw = ctx.measureText(C.handwritten).width;
+    const hmax = land ? W * 0.5 : W * 0.86; if (hw > hmax) { hs *= hmax / hw; ctx.font = `400 ${hs}px ${C.font_hand}`; hw = ctx.measureText(C.handwritten).width; }
+    const hx0 = L.hand.cx - hw / 2;
+    const ci = C.handwritten.lastIndexOf(C.circle_word);
+    const cwx0 = ci >= 0 ? hx0 + ctx.measureText(C.handwritten.slice(0, ci)).width : hx0;
+    const cww = ci >= 0 ? ctx.measureText(C.circle_word).width : hw;
+
+    // ---- etiqueta datilografada ----
+    let ts = 36 * u; ctx.font = `500 ${ts}px ${C.font_body}`;
+    let tww = ctx.measureText(C.typed).width; const tmax = land ? W * 0.5 : W * 0.82;
+    if (tww > tmax) { ts *= tmax / tww; ctx.font = `500 ${ts}px ${C.font_body}`; tww = ctx.measureText(C.typed).width; }
+
+    // ---- desenho da ilustração padrão (gravura) ----
+    function hatch(g, x, y, w, h, step, ang, col, lw) {
+      g.save(); g.clip(); g.strokeStyle = col; g.lineWidth = lw; g.beginPath();
+      const d = Math.hypot(w, h);
+      for (let k = -d; k < d; k += step) { g.moveTo(x + k, y - 10); g.lineTo(x + k + Math.tan(ang) * (h + 20), y + h + 10); }
+      g.stroke(); g.restore();
+    }
+    function drawFigure(g, B) {   // escriba-robô: mesa, livro aberto, pena, vela — tudo em gravura
+      g.save(); g.translate(B.x, B.y); const s = Math.min(B.w / 600, B.h / 640); g.scale(s, s);
+      const ink = '#2a2622', mid = '#6b645b';
+      const path = (f) => { g.beginPath(); f(); };
+      // contorno de sticker (branco)
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.25)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
+      g.fillStyle = '#fbfaf6'; g.beginPath(); g.roundRect(40, 110, 550, 540, 70); g.fill(); g.restore();
+      // mesa
+      g.lineWidth = 4; g.strokeStyle = ink;
+      path(() => { g.moveTo(70, 330); g.lineTo(540, 300); g.lineTo(560, 340); g.lineTo(90, 372); g.closePath(); });
+      g.fillStyle = '#ddd6ca'; g.fill(); hatch(g, 60, 290, 520, 90, 9, 0.5, mid, 1.6); path(() => { g.moveTo(70, 330); g.lineTo(540, 300); g.lineTo(560, 340); g.lineTo(90, 372); g.closePath(); }); g.stroke();
+      [[120, 372, 110, 620], [510, 342, 520, 600], [300, 360, 300, 600]].forEach(([a, b, c, d]) => {
+        path(() => { g.moveTo(a - 12, b); g.lineTo(a + 12, b - 2); g.lineTo(c + 12, d); g.lineTo(c - 12, d); g.closePath(); });
+        g.fillStyle = '#cfc6b8'; g.fill(); hatch(g, c - 14, b, 30, d - b, 6, 0.1, mid, 1.4);
+        path(() => { g.moveTo(a - 12, b); g.lineTo(a + 12, b - 2); g.lineTo(c + 12, d); g.lineTo(c - 12, d); g.closePath(); }); g.stroke(); });
+      // livro aberto
+      path(() => { g.moveTo(170, 300); g.quadraticCurveTo(250, 270, 320, 292); g.quadraticCurveTo(390, 262, 470, 280); g.lineTo(470, 300); g.quadraticCurveTo(390, 284, 320, 312); g.quadraticCurveTo(250, 292, 170, 322); g.closePath(); });
+      g.fillStyle = '#f7f2e6'; g.fill(); g.stroke();
+      g.lineWidth = 1.5; g.strokeStyle = mid;
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(190, 302 - k * 5 + k); g.quadraticCurveTo(250, 284 - k * 4, 305, 298 - k * 4); g.stroke();
+        g.beginPath(); g.moveTo(335, 296 - k * 4); g.quadraticCurveTo(390, 278 - k * 4, 455, 286 - k * 4); g.stroke(); }
+      // pilha de livros
+      g.lineWidth = 4; g.strokeStyle = ink;
+      [[80, 250, 120, 34], [90, 216, 104, 34], [76, 182, 124, 34]].forEach(([x, y, w, h], k) => {
+        g.beginPath(); g.rect(x, y, w, h); g.fillStyle = ['#d8cfc0', '#e6dfd2', '#cfc5b4'][k]; g.fill();
+        hatch(g, x, y, w, h, 7, -0.2, mid, 1.3); g.beginPath(); g.rect(x, y, w, h); g.stroke(); });
+      // vela
+      g.beginPath(); g.rect(492, 190, 26, 100); g.fillStyle = '#f2ece0'; g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(505, 292, 40, 10, 0, 0, Math.PI * 2); g.fillStyle = '#bdb3a3'; g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(505, 150); g.quadraticCurveTo(522, 172, 505, 188); g.quadraticCurveTo(488, 172, 505, 150); g.fillStyle = '#f0c75a'; g.fill(); g.stroke();
+      // pena
+      g.save(); g.translate(330, 285); g.rotate(-0.9);
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(40, -30, 190, -18); g.quadraticCurveTo(60, 10, 0, 0); g.fillStyle = '#f6f3ec'; g.fill(); g.stroke();
+      g.lineWidth = 1.4; for (let k = 20; k < 180; k += 12) { g.beginPath(); g.moveTo(k, -k * 0.08); g.lineTo(k + 10, -k * 0.08 - 14); g.stroke(); }
+      g.restore();
+      // tinteiro
+      g.lineWidth = 4; g.beginPath(); g.roundRect(410, 238, 50, 52, 10); g.fillStyle = '#2a2622'; g.fill();
+      g.restore();
+    }
+    function drawImageSticker(g, im, B) {
+      const s = Math.min(B.w / im.width, B.h / im.height), w = im.width * s, h = im.height * s;
+      const x = B.x + (B.w - w) / 2, y = B.y + (B.h - h) / 2;
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.25)'; g.shadowBlur = 18 * u; g.shadowOffsetY = 6 * u;
+      g.fillStyle = '#fbfaf6'; g.fillRect(x - 12 * u, y - 12 * u, w + 24 * u, h + 24 * u); g.restore();
+      g.drawImage(im, x, y, w, h);
+    }
+    function drawManuscript(g, B) {
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.22)'; g.shadowBlur = 14 * u; g.shadowOffsetY = 5 * u;
+      g.fillStyle = '#efe2c2'; g.fillRect(B.x, B.y, B.w, B.h); g.restore();
+      if (manImg) { g.drawImage(manImg, B.x + 8 * u, B.y + 8 * u, B.w - 16 * u, B.h - 16 * u); }
+      else {
+        const p = B.w * 0.1;
+        g.fillStyle = C.accent; g.fillRect(B.x + p, B.y + p, B.w * 0.24, B.w * 0.24);
+        g.fillStyle = '#efe2c2'; g.font = `900 ${B.w * 0.2}px Fraunces`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('M', B.x + p + B.w * 0.12, B.y + p + B.w * 0.125);
+        g.fillStyle = '#4a3f33';
+        for (let k = 0; k < 14; k++) { const y = B.y + p + k * B.h * 0.058; const x0 = k < 4 ? B.x + p + B.w * 0.3 : B.x + p;
+          if (y > B.y + B.h - p) break; g.fillRect(x0, y, (B.x + B.w - p - x0) * (0.75 + R(k + 600) * 0.25), B.h * 0.014); }
+        // margem iluminada
+        g.strokeStyle = '#3c6b4a'; g.lineWidth = 2 * u; g.beginPath();
+        for (let k = 0; k <= 30; k++) { const y = B.y + p + k * (B.h - 2 * p) / 30; g.lineTo(B.x + p * 0.45 + Math.sin(k) * p * 0.18, y); } g.stroke();
+      }
+      // fitas
+      g.fillStyle = 'rgba(232,224,200,0.82)';
+      [[B.x + B.w * 0.08, B.y, -0.5], [B.x + B.w * 0.92, B.y, 0.5]].forEach(([x, y, r]) => {
+        g.save(); g.translate(x, y); g.rotate(r); g.fillRect(-B.w * 0.16, -12 * u, B.w * 0.32, 24 * u); g.restore(); });
+    }
+
+    // ---- seek ----
+    function seek(t) {
+      const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+      const pz = lerp(1, C.push, easeInOut(clamp(t / C.duration)));
+      g.setTransform(pz, 0, 0, pz, W / 2 * (1 - pz), H / 2 * (1 - pz));
+      g.fillStyle = C.wall; g.fillRect(-W, -H, 3 * W, 3 * H);
+      g.drawImage(tex, 0, 0, W, H);
+
+      // figura: sobe e assenta com mola
+      const fu = sp(t, C.t_figure, P.MORPH);
+      if (t >= C.t_figure) {
+        g.save(); g.globalAlpha = clamp(inv(C.t_figure, C.t_figure + 0.2, t));
+        const B = L.fig; g.translate(B.x + B.w / 2, B.y + B.h / 2); g.rotate((1 - fu) * -0.08 - 0.015);
+        g.translate(0, (1 - fu) * 60 * u); g.translate(-B.x - B.w / 2, -B.y - B.h / 2);
+        figImg ? drawImageSticker(g, figImg, B) : drawFigure(g, B); g.restore();
+      }
+      if (C.show_manuscript && t >= C.t_manuscript) {
+        const mu = sp(t, C.t_manuscript, P.MORPH), B = L.man;
+        g.save(); g.globalAlpha = clamp(inv(C.t_manuscript, C.t_manuscript + 0.2, t));
+        g.translate(B.x + B.w / 2, B.y + B.h / 2); g.rotate(0.05 + (1 - mu) * 0.12); g.scale(lerp(1.15, 1, mu), lerp(1.15, 1, mu));
+        g.translate(-B.x - B.w / 2, -B.y - B.h / 2); drawManuscript(g, B); g.restore();
+      }
+
+      // letras: cada recorte bate na parede (escala 1,7→1 com mola, sombra encolhe)
+      cards.forEach(c => {
+        const t0 = C.t_letters + c.k * C.letter_gap; if (t < t0) return;
+        const e = sp(t, t0, P.FAST), sc = lerp(1.7, 1, e), lift = 1 - clamp(e);
+        const x = tx0 + c.x, y = L.title.y + c.dy;
+        g.save(); g.translate(x, y); g.rotate(c.rot + lift * 0.25); g.scale(sc, sc);
+        g.globalAlpha = clamp(inv(t0, t0 + 0.06, t));
+        g.shadowColor = 'rgba(30,20,10,0.35)'; g.shadowBlur = (6 + lift * 30) * u; g.shadowOffsetY = (4 + lift * 26) * u; g.shadowOffsetX = (2 + lift * 10) * u;
+        g.beginPath(); c.pts.forEach(([px, py], k) => { const X = (px - 0.5) * c.cw, Y = (py - 0.5) * c.chh; k ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+        g.closePath(); g.fillStyle = c.bg; g.fill(); g.shadowColor = 'transparent';
+        g.fillStyle = c.fg; g.font = `${c.f[0]} ${c.fs}px ${c.f[1]}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+        g.fillText(c.ch, 0, (c.asc - c.desc) / 2); g.restore();
+      });
+
+      // manuscrito: revelado da esquerda p/ direita com ponta de pena
+      const hu = clamp(inv(C.t_hand, C.t_hand + C.hand_dur, t));
+      if (hu > 0) {
+        const rx = hx0 + (hw + 20 * u) * easeInOut(hu);
+        g.save(); g.beginPath(); g.rect(hx0 - 20 * u, L.hand.y - hs, rx - hx0 + 20 * u, hs * 1.6); g.clip();
+        g.fillStyle = C.hand_ink; g.font = `400 ${hs}px ${C.font_hand}`; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+        g.fillText(C.handwritten, hx0, L.hand.y); g.restore();
+      }
+      // círculo vermelho desenhado à mão em volta da palavra
+      const cu = clamp(inv(C.t_circle, C.t_circle + 0.55, t));
+      if (cu > 0) {
+        const ex = cwx0 + cww / 2 + 8 * u, ey = L.hand.y - hs * 0.3, rx = cww / 2 + 16 * u, ry = hs * 0.48;
+        g.save(); g.strokeStyle = C.accent; g.lineWidth = 6 * u; g.lineCap = 'round'; g.beginPath();
+        const N = 60, end = easeOut(cu) * 1.12;
+        for (let k = 0; k <= N * end; k++) { const a = -2.4 + (k / N) * Math.PI * 2;
+          const w = 1 + 0.06 * Math.sin(k * 0.4) + (k / N) * 0.08; g.lineTo(ex + Math.cos(a) * rx * w, ey + Math.sin(a) * ry * w); }
+        g.stroke(); g.restore();
+      }
+      // etiqueta datilografada
+      if (t >= C.t_typed) {
+        const n = Math.min(C.typed.length, Math.floor((t - C.t_typed) * C.typed_cps));
+        const sh = C.typed.slice(0, n), pad = 22 * u;
+        const lu = sp(t, C.t_typed, P.FAST), x0 = L.typed.cx - tww / 2;
+        g.save(); g.globalAlpha = clamp(inv(C.t_typed, C.t_typed + 0.12, t));
+        g.translate(L.typed.cx, L.typed.y); g.rotate(-0.012); g.scale(lerp(0.9, 1, lu), lerp(0.9, 1, lu)); g.translate(-L.typed.cx, -L.typed.y);
+        g.shadowColor = 'rgba(0,0,0,0.18)'; g.shadowBlur = 8 * u; g.shadowOffsetY = 3 * u;
+        g.fillStyle = '#fbfaf5'; g.fillRect(x0 - pad, L.typed.y - ts * 1.1, tww + 2 * pad, ts * 1.75); g.shadowColor = 'transparent';
+        g.fillStyle = C.ink; g.font = `500 ${ts}px ${C.font_body}`; g.textBaseline = 'alphabetic'; g.fillText(sh, x0, L.typed.y + ts * 0.15);
+        if (n < C.typed.length || Math.floor(t * 2.5) % 2 === 0) { const cxp = x0 + g.measureText(sh).width + 3 * u; g.fillRect(cxp, L.typed.y - ts * 0.8, ts * 0.5, ts * 1.05); }
+        g.restore();
+      }
+      // vinheta
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      vg.addColorStop(0, 'rgba(60,45,30,0)'); vg.addColorStop(1, 'rgba(60,45,30,0.18)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    }
+    window.seek = seek; seek(0);
+  }
+  await build(window.CFG || DEFAULT_CFG);
+  window.READY = true;
+  window.PLAYER_BOOT(C, async nc => { await build(nc); });
+})();
+</script>
+</body></html>

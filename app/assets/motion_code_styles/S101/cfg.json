@@ -1,0 +1,129 @@
+{
+ "duration": 6.0,
+ "aspect": "auto",
+ "palette": {
+  "bg": "#c9a77c",
+  "ink": "#1c1814",
+  "accent": "#e0794a",
+  "muted": "#f3ead8"
+ },
+ "fonts": {
+  "display": "DMSerif",
+  "body": "Archivo",
+  "news": "ISerif"
+ },
+ "texts": {
+  "caption": "O vídeo inteiro editado por IA",
+  "kicker": "SUA MARCA",
+  "newspaper_words": "inteligência artificial agentes modelo código vídeo edição automação roteiro prompt resultado empresa ferramenta"
+ },
+ "images": {
+  "portrait": null
+ },
+ "t_papers": 0.0,
+ "t_photo": 0.55,
+ "t_tape": 1.25,
+ "t_caption": 1.6,
+ "push": 1.06,
+ "seed": 7,
+ "stickers": [
+  {
+   "type": "scissors",
+   "x": 0.15,
+   "y": 0.2,
+   "size": 0.24,
+   "rot": -28,
+   "t": 2.0
+  },
+  {
+   "type": "eye",
+   "x": 0.86,
+   "y": 0.18,
+   "size": 0.2,
+   "rot": 6,
+   "t": 2.3
+  },
+  {
+   "type": "camera",
+   "x": 0.14,
+   "y": 0.74,
+   "size": 0.2,
+   "rot": -10,
+   "t": 2.6
+  },
+  {
+   "type": "reel",
+   "x": 0.86,
+   "y": 0.62,
+   "size": 0.19,
+   "rot": 12,
+   "t": 2.85
+  },
+  {
+   "type": "sunset",
+   "x": 0.3,
+   "y": 0.9,
+   "size": 0.12,
+   "rot": 0,
+   "t": 3.1
+  },
+  {
+   "type": "arrow",
+   "x": 0.74,
+   "y": 0.86,
+   "size": 0.13,
+   "rot": -20,
+   "t": 3.35
+  }
+ ],
+ "stickers_v": [
+  {
+   "type": "scissors",
+   "x": 0.2,
+   "y": 0.12,
+   "size": 0.3,
+   "rot": -28,
+   "t": 2.0
+  },
+  {
+   "type": "eye",
+   "x": 0.78,
+   "y": 0.14,
+   "size": 0.26,
+   "rot": 6,
+   "t": 2.3
+  },
+  {
+   "type": "camera",
+   "x": 0.2,
+   "y": 0.76,
+   "size": 0.26,
+   "rot": -10,
+   "t": 2.6
+  },
+  {
+   "type": "reel",
+   "x": 0.8,
+   "y": 0.74,
+   "size": 0.24,
+   "rot": 12,
+   "t": 2.85
+  },
+  {
+   "type": "sunset",
+   "x": 0.42,
+   "y": 0.86,
+   "size": 0.15,
+   "rot": 0,
+   "t": 3.1
+  },
+  {
+   "type": "arrow",
+   "x": 0.66,
+   "y": 0.88,
+   "size": 0.16,
+   "rot": -20,
+   "t": 3.35
+  }
+ ]
+}

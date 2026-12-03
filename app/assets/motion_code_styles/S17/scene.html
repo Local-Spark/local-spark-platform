@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S17 · coro-de-manchetes — evidência-notícia (FACTS S17, lote B; E03 do protocolo).
+  Quatro manchetes REAIS do MESMO fato (25/09/2026 — tribunal de apelações mantém o veto do Pentágono à
+  Anthropic) empilham como folhas físicas sobre a mesa: a 1ª já está na mesa no quadro 0; cada nova folha
+  desce (escala 1,04 → 1), fica nítida (blur-in) e a sombra aperta no contato — luz fixa, deslocamento
+  determinístico, rotação pequena; as de baixo escurecem quando a próxima assenta (só o print — a etiqueta
+  veículo+data continua legível, sempre dentro do quadro). A última (g1) recebe o marca-texto ATRÁS das
+  letras depois de assentar; push-in log de 1,045 ancorado no trecho marcado. Transformações só 2D.
+  Prints 2× da produção anthropic_pentagono (26/09/2026), byte-idênticos, conteúdo intocado.
+  Tudo é função de t via window.seek(t). Configuração em window.CFG.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #3a1419; }
+  #bg { position: absolute; inset: 0; }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  .sheet { position: absolute; transform-origin: 50% 50%; }
+  .paper { position: absolute; inset: 0; border-radius: 3px; }
+  .sheet img { position: absolute; display: block; }
+  .mark { position: absolute; transform-origin: 0 50%; mix-blend-mode: multiply; border-radius: 2px; }
+  .tag { position: absolute; white-space: nowrap; font: 650 30px/1 "Archivo", sans-serif;
+         padding: 11px 15px 12px; border-radius: 5px; }
+  #kicker { position: absolute; left: 70px; bottom: 44px; font: 650 30px/1 "Archivo", sans-serif;
+            padding: 12px 18px 13px; border-radius: 5px; white-space: nowrap; }
+  #grain { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="bg"></div>
+<div id="world"></div>
+<div id="kicker"></div>
+<canvas id="grain" width="960" height="540"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, easeInOut, easeOut, logLerp, rand } = window.CM;
+  const D = {
+    duration: 5.84,
+    kicker: "o mesmo fato, em 4 veículos · 25/09/2026",
+    sheets: [
+      { img: "assets/timesbr_0925_head.png",   w: 1180, x: 760,  y: 330, in: -9,   rot: -1.6,
+        tag: "Times Brasil · 25/09/2026", tag_pos: "top-left" },
+      { img: "assets/infomoney_0925_head.png", w: 1180, x: 1130, y: 430, in: 0.12, rot: 1.2,
+        tag: "InfoMoney (Bloomberg) · 25/09/2026", tag_pos: "top-right" },
+      { img: "assets/swissinfo_0925_head.png", w: 880,  x: 560,  y: 642, in: 0.72, rot: -1.0,
+        tag: "SWI swissinfo.ch (AFP) · 25/09/2026", tag_pos: "bottom-left" },
+      { img: "assets/g1_0925_head.png",        w: 1240, x: 1000, y: 640, in: 1.90, rot: 0,
+        tag: "g1 · 25/09/2026", tag_pos: "bottom-right",
+        marks: [ { x: 72, y: 286, w: 725, h: 84, t: 4.56, dur: 0.60 } ] }
+    ],
+    push_in: 3.02, push_dur: 1.20, push_scale: 1.045,
+    wine: "#4a1a20", wine_dark: "#2a0d11", cream: "#f4ede1", sheet: "#fcfaf5", mark: "#ffd23f"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  const $ = id => document.getElementById(id);
+  $('bg').style.background = `radial-gradient(ellipse at 50% 44%, ${C.wine} 0%, ${C.wine_dark} 100%)`;
+  document.documentElement.style.background = C.wine_dark; document.body.style.background = C.wine_dark;
+  const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const WD = hx(C.wine_dark), SHD = WD.map(v => Math.round(v * 0.45));        // sombra: vinho escuro, nunca preto puro
+  const plate = a => `rgba(${Math.round(WD[0] * 0.6)},${Math.round(WD[1] * 0.6)},${Math.round(WD[2] * 0.6)},${a})`;
+  $('kicker').textContent = C.kicker;
+  Object.assign($('kicker').style, { color: C.cream, background: plate(0.55) });
+  await document.fonts.load('650 30px Archivo');
+  await document.fonts.ready;
+  // kicker: cabe em 1 linha (medida real), mínimo 28 px
+  { const k = $('kicker'); let px = 30; while (k.getBoundingClientRect().width > 1780 && px > 28) { px -= 1; k.style.fontSize = px + 'px'; }
+    if (k.getBoundingClientRect().width > 1780) { k.style.whiteSpace = 'normal'; k.style.width = '1740px'; k.style.lineHeight = '1.25'; } }
+
+  // ---------- folhas ----------
+  const world = $('world');
+  const PADX = 30, PADY = 26;
+  const sheets = [];
+  for (const s of C.sheets) {
+    const el = document.createElement('div'); el.className = 'sheet';
+    const paper = document.createElement('div'); paper.className = 'paper'; paper.style.background = C.sheet; el.appendChild(paper);
+    const im = new Image(); im.src = s.img; await im.decode();
+    const k = s.w / im.naturalWidth, ih = im.naturalHeight * k;
+    Object.assign(im.style, { left: PADX + 'px', top: PADY + 'px', width: s.w + 'px', height: ih + 'px' });
+    el.appendChild(im);
+    const W = s.w + 2 * PADX, H = ih + 2 * PADY;
+    Object.assign(el.style, { left: (s.x - W / 2) + 'px', top: (s.y - H / 2) + 'px', width: W + 'px', height: H + 'px' });
+    const marks = (s.marks || []).map(m => { const d = document.createElement('div'); d.className = 'mark'; d.style.background = C.mark;
+      Object.assign(d.style, { left: (PADX + m.x * k) + 'px', top: (PADY + m.y * k) + 'px', width: (m.w * k) + 'px', height: (m.h * k) + 'px' });
+      el.appendChild(d); return { el: d, m, cx: s.x - W / 2 + PADX + (m.x + m.w / 2) * k, cy: s.y - H / 2 + PADY + (m.y + m.h / 2) * k }; });
+    world.appendChild(el);
+    let tag = null;
+    if (s.tag) { tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = s.tag;
+      Object.assign(tag.style, { color: C.cream, background: plate(0.66) }); world.appendChild(tag);
+      let tpx = 30; while (tag.getBoundingClientRect().width > 1840 && tpx > 28) { tpx -= 1; tag.style.fontSize = tpx + 'px'; }
+      const tw = tag.getBoundingClientRect().width, th = tag.getBoundingClientRect().height;
+      const pos = s.tag_pos || 'bottom-left';
+      let tx = pos.includes('right') ? s.x + W / 2 - tw : s.x - W / 2;
+      let ty = pos.includes('top') ? s.y - H / 2 - th - 12 : s.y + H / 2 + 12;
+      tx = clamp(tx, 24, 1896 - tw); ty = clamp(ty, 24, 1056 - th);          // sempre dentro do quadro
+      Object.assign(tag.style, { left: tx + 'px', top: ty + 'px' }); }
+    sheets.push({ el, img: im, s, marks, tag });
+  }
+  sheets.forEach((o, i) => { o.dimAt = i < sheets.length - 1 ? sheets[i + 1].s.in + 0.30 : null; });
+  const markAnchor = (sheets.find(o => o.marks.length) || {}).marks;
+
+  // ---------- grão fixo (≤ 9/255) ----------
+  { const g = $('grain'), gx = g.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.71 + 17) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 8; }
+    gx.putImageData(id, 0, 0); }
+
+  const q = x => Math.round(x * 4) / 4;
+  window.seek = function (t) {
+    // push-in log ancorado no trecho marcado (ponto fixo da tela); desacelera até parar, sem overshoot
+    const pu = 1 - Math.pow(1 - clamp(inv(C.push_in, C.push_in + C.push_dur, t)), 3);
+    const s = logLerp(1, C.push_scale, pu);
+    const ax = markAnchor ? markAnchor[0].cx : 960, ay = markAnchor ? markAnchor[0].cy : 540;
+    world.style.transform = `translate(${(ax - ax * s).toFixed(3)}px, ${(ay - ay * s).toFixed(3)}px) scale(${s.toFixed(5)})`;
+    sheets.forEach((o, i) => {
+      const S = o.s, u = clamp(sp(t, S.in, P.SLOW));
+      const vis = t >= S.in;
+      const op = S.in < -1 ? 1 : clamp(inv(S.in, S.in + 0.16, t));
+      // a folha que entra fica >= 82% nítida do primeiro quadro visível (blur máx. 2,5 px, some em
+      // 0,28 s): a manchete é legível ENQUANTO assenta e não vira borrão sobre a folha de baixo
+      const blur = S.in < -1 ? 0 : (1 - clamp(inv(S.in, S.in + 0.28, t))) * 2.5;
+      const sc = lerp(1.045, 1, u), rot = lerp(S.rot - 2.2, S.rot, u), dy = lerp(-26, 0, u);
+      o.el.style.visibility = vis && op > 0 ? 'visible' : 'hidden';
+      o.el.style.opacity = (Math.round(op * 64) / 64).toFixed(4);
+      o.el.style.transform = `translate(0px, ${q(dy)}px) rotate(${rot.toFixed(3)}deg) scale(${sc.toFixed(4)})`;
+      // folhas de baixo escurecem quando a próxima assenta (folha inteira; a etiqueta fica fora e legível)
+      const dim = o.dimAt == null ? 1 : lerp(1, 0.78, clamp(sp(t, o.dimAt, P.FAST)));
+      const fl = [];
+      if (blur > 0.02) fl.push(`blur(${blur.toFixed(2)}px)`);
+      if (dim < 0.999) fl.push(`brightness(${dim.toFixed(4)})`);
+      o.el.style.filter = fl.length ? fl.join(' ') : 'none';
+      // sombra: levantada (larga, deslocada) -> contato (curta)
+      const lift = 1 - u;
+      o.el.querySelector('.paper').style.boxShadow =
+        `0 ${(2 + 10 * lift).toFixed(1)}px ${(3 + 14 * lift).toFixed(1)}px rgba(${SHD},${(0.40 - 0.12 * lift).toFixed(3)}), ` +
+        `0 ${(16 + 34 * lift).toFixed(1)}px ${(38 + 50 * lift).toFixed(1)}px rgba(${SHD},${(0.34 - 0.08 * lift).toFixed(3)})`;
+      o.el.style.zIndex = String(i + 1);
+      if (o.tag) { o.tag.style.zIndex = String(20 + i);
+        o.tag.style.visibility = vis && op > 0 ? 'visible' : 'hidden';
+        o.tag.style.opacity = (Math.round(op * 64) / 64).toFixed(4);
+        o.tag.style.transform = `translate(0px, ${q(dy)}px)`; }
+      o.marks.forEach(({ el, m }) => { const p = clamp(inv(m.t, m.t + (m.dur || 0.6), t));        // velocidade de leitura constante
+        el.style.transform = `scaleX(${p.toFixed(4)})`; el.style.visibility = p > 0 ? 'visible' : 'hidden'; });
+    });
+    // re-anexa a árvore de layout: todo elemento é repintado inteiro neste seek, então o raster parcial do
+    // Chromium nunca corta a borda antisserrilhada de uma forma parada — o pixel não depende do seek anterior
+    document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

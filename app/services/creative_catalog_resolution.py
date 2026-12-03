@@ -22,7 +22,7 @@ from app.services.creative_catalog import catalog_candidates, selected_catalog_s
 _CATALOG_REJECTION = re.compile(
     r"\b(?:não|nao)\s+(?:quero|queria|faz(?:er)?|fa[cç]a|envie|usa|use|mostre|inclua|coloque|ponha)\b|"
     r"\b(?:nunca|jamais|nenhum|nenhuma|ninguém|ninguem)\b|"
-    r"\bsem\s+[\wÀ-ÿ]",
+    r"\bsem\s+(?!(?:outras?\s+)?pessoas?\b)[\wÀ-ÿ]",
     re.IGNORECASE,
 )
 
@@ -34,7 +34,7 @@ class CatalogIntent:
     decision: Literal["selected", "none", "clarify"]
     offering_id: UUID | None = None
     intent: Literal["content_request", "price", "availability", "question", "other"] | None = None
-    format: Literal["photo", "carousel", "short_video", "story"] | None = None
+    format: Literal["photo", "carousel", "short_video", "story", "story_video", "carousel_motion"] | None = None
 
 
 class CatalogInterpreter(Protocol):
@@ -66,7 +66,7 @@ class CatalogResolution:
     ]
     snapshot: dict[str, object] | None = None
     intent: Literal["content_request", "price", "availability", "question", "other"] | None = None
-    format: Literal["photo", "carousel", "short_video", "story"] | None = None
+    format: Literal["photo", "carousel", "short_video", "story", "story_video", "carousel_motion"] | None = None
 
 
 async def resolve_catalog_context(
@@ -112,7 +112,7 @@ async def resolve_catalog_context(
         return CatalogResolution("invalid_decision")
     if intent.intent not in {None, "content_request", "price", "availability", "question", "other"}:
         return CatalogResolution("invalid_decision")
-    if intent.format not in {None, "photo", "carousel", "short_video", "story"}:
+    if intent.format not in {None, "photo", "carousel", "short_video", "story", "story_video", "carousel_motion"}:
         return CatalogResolution("invalid_decision")
     if intent.decision == "none" and intent.offering_id is None:
         return CatalogResolution("none", intent=intent.intent, format=intent.format)

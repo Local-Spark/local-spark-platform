@@ -72,6 +72,13 @@ def prepare_implementation_materials(
     )
 
 
+def restore_implementation_previews(plan: MotionConstructionPlan, prepared: PreparedMotionInput) -> PreparedMotionInput:
+    restored = prepare_implementation_materials(plan, prepared)
+    if restored.context["implementation_materials"] != prepared.context.get("implementation_materials"):
+        raise AuthError("MOTION_IMPLEMENTATION_MATERIAL_CHANGED", 409)
+    return restored
+
+
 def verify_implementation_materials(plan: MotionConstructionPlan, prepared: PreparedMotionInput) -> None:
     expected = prepare_implementation_materials(plan, prepared)
     if (

@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S18 · directional-brush-painting — textura-artesanal (FACTS S18, lote B).
+  Pintura viva a óleo: ~2.600 pinceladas de cerdas (cada pincelada = 3–7 cerdas paralelas, curvas, com
+  pontas que afinam e um filete de relevo) SEGUEM a forma — céu na horizontal com leve ondulação, mar em
+  golpes curtos horizontais, falésia acompanhando a encosta, torre do farol na vertical, luz radial em
+  volta da lanterna, facho na direção do facho. A pintura é repintada a 12,5 quadros/s com relógio próprio
+  (floor(t·12,5 + 0,25), fronteiras entre quadros — sem fantasma do blur): a TINTA muda, o objeto fica;
+  em três poses (depois da construção, depois do farol acender e no fim) o quadro de tinta é SEGURADO.
+  Jitter de VALOR e TEMPERATURA por pincelada (mistura tinta↔papel + desvio quente/frio), nunca por canal.
+  Paleta fechada: tinta (ardósia) + papel (ocre claro) e as misturas; acento = faixas vermelhas da torre;
+  clímax = a luz do farol (o único elemento que brilha). Constrói pincelada a pincelada (céu → mar →
+  falésia → torre), o farol acende, e a câmera é contínua por cima (dois push-ins log, zoom puro).
+  Tudo é função de t via window.seek(t). A pintura de cada índice de fervura é pura (memo LRU só acelera).
+-->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #cv { position: absolute; inset: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, logLerp, rand } = window.CM;
+  const D = {
+    duration: 7.32,
+    boil_fps: 12.5,
+    build: [-0.8, 3.2],                 // janela da construção (s): céu → mar → falésia → torre → detalhes
+    light_at: 3.90, light_dur: 0.44,    // o farol acende (termina antes da 2ª pose segurada)
+    push1: [0.00, 3.20, 1.035], push2: [5.10, 6.60, 1.10],
+    holds: [[3.20, 3.88], [4.44, 5.10], [6.64, 7.32]],   // poses seguradas: a tinta para de ferver (quadro segurado)
+    ink: [31, 39, 51], paper: [234, 217, 184], accent: [184, 65, 44], glow: [246, 194, 90],
+    ground: "#b39a74", seed: 7
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  document.documentElement.style.background = C.ground; document.body.style.background = C.ground;
+
+  const W = 2112, H = 1188;                          // espaço da pintura (10% maior que o quadro: margem da câmera)
+  const HOR = 720;
+  const CLIFF = [[0, 560], [180, 520], [420, 500], [520, 492], [760, 500], [820, 520], [900, 610], [960, 720],
+                 [1040, 850], [1080, 1000], [1120, 1188], [0, 1188]];
+  const LX = 640, TB = 496, TT = 210, WB = 84, WT = 58;       // torre: centro, base, topo, larguras
+  const LAMP = { x: 640, y: 189 };
+  const GLOW = { x: 1600, y: 705 };
+  const BEAM = { a: -0.06, half: 0.06 };
+  const S0 = C.seed;
+  const R = (i, k) => rand(S0 * 7919 + i * 13.37 + k * 101.3);
+
+  // ---------- regiões ----------
+  function inPoly(x, y, P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
+  const towerHalf = y => lerp(WB, WT, clamp((TB - y) / (TB - TT))) / 2;
+  const inTower = (x, y) => y >= TT && y <= TB && Math.abs(x - LX) <= towerHalf(y);
+  const inLantern = (x, y) => y >= 150 && y < TT && Math.abs(x - LX) <= 34;
+  // direção da encosta (tangente do contorno mais próximo)
+  function cliffAngle(x, y) {
+    let best = 1e9, ang = 0;
+    for (let i = 0; i < 10; i++) { const [x1, y1] = CLIFF[i], [x2, y2] = CLIFF[i + 1];
+      const dx = x2 - x1, dy = y2 - y1, L2 = dx * dx + dy * dy, u = clamp(((x - x1) * dx + (y - y1) * dy) / L2);
+      const px = x1 + u * dx, py = y1 + u * dy, d = Math.hypot(x - px, y - py);
+      if (d < best) { best = d; ang = Math.atan2(dy, dx); } }
+    return { ang, d: best };
+  }
+
+  // ---------- mistura de tinta: valor (tinta↔papel) + temperatura (quente/frio) ----------
+  function mix(m, temp, a) {
+    const I = C.ink, Pp = C.paper;
+    let r = lerp(I[0], Pp[0], m), g = lerp(I[1], Pp[1], m), b = lerp(I[2], Pp[2], m);
+    r += temp * 20; g += temp * 4; b -= temp * 22;
+    return `rgba(${clamp(Math.round(r), 18, 240)},${clamp(Math.round(g), 18, 236)},${clamp(Math.round(b), 18, 230)},${a.toFixed(3)})`;
+  }
+  const tint = (c, k, a) => `rgba(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)},${a.toFixed(3)})`;
+  const RELIEF = C.paper.map(v => Math.round(v + (255 - v) * 0.35)).join(',');   // crista da tinta: papel clareado
+
+  // ---------- catálogo determinístico de pinceladas ----------
+  // cada pincelada: {x, y, ang, len, wid, m, temp, alpha, layer, tA (aparece), col? (cor fixa: acento/clímax)}
+  const strokes = [];
+  function grid(layer, x0, y0, x1, y1, step, test, make, tA0, tA1, order) {
+    let i = 0;
+    for (let y = y0; y < y1; y += step) for (let x = x0; x < x1; x += step) {
+      const id = strokes.length + i * 7 + layer * 100003; i++;
+      const jx = x + (R(id, 1) - 0.5) * step * 1.1, jy = y + (R(id, 2) - 0.5) * step * 1.1;
+      if (!test(jx, jy)) continue;
+      const s = make(jx, jy, id);
+      if (!s) continue;
+      const o = order(jx, jy);                                         // 0..1 na ordem do pintor
+      s.tA = lerp(tA0, tA1, clamp(o + (R(id, 3) - 0.5) * 0.10));
+      s.layer = layer; s.id = id; strokes.push(s);
+    }
+  }
+  const skyTest = (x, y) => y < HOR + 6 && !inPoly(x, y, CLIFF) && !inTower(x, y) && !inLantern(x, y) && !(y < 170 && Math.abs(x - LX) < 40 && y > 118);
+  // Cada camada tem duas passadas: BLOCO (pinceladas largas que cobrem a tela, cor média da região) e
+  // DETALHE (pinceladas menores, variação de valor/temperatura). A lacuna entre pinceladas mostra a camada
+  // de baixo da mesma região, nunca o fundo cru.
+  const blockIn = (layer, x0, y0, x1, y1, test, make, tA0, tA1, order) =>
+    grid(layer + 10, x0, y0, x1, y1, 46, test, (x, y, id) => { const s = make(x, y, id); if (!s) return null;
+      return { ...s, len: s.len * 1.9 + 40, wid: s.wid * 2.3 + 14, alpha: 0.9, temp: s.temp * 0.7 }; }, tA0, tA1, order);
+  const skyMake = (x, y, id) => {
+    const v = Math.pow(clamp(y / HOR), 1.5);
+    const gd = Math.hypot((x - GLOW.x) / 900, (y - GLOW.y) / 330);
+    const glow = Math.exp(-gd * gd * 1.6);
+    const cloud = Math.exp(-Math.pow((y - 330 - 60 * Math.sin(x * 0.0021)) / 46, 2)) * (0.5 + 0.5 * Math.sin(x * 0.0047 + 1.3));
+    const m = clamp(lerp(0.30, 0.86, v) + 0.16 * glow - 0.16 * cloud * (1 - glow));
+    return { x, y, ang: 0.07 * Math.sin(x * 0.004 + y * 0.012), len: 70 + 80 * R(id, 4), wid: 20 + 10 * R(id, 5),
+             m, temp: lerp(-0.5, 0.7, v) + 0.6 * glow, alpha: 0.78 };
+  };
+  blockIn(0, -40, -40, W + 40, HOR + 30, (x, y) => y < HOR + 20, skyMake, C.build[0] - 0.3, C.build[0] + 1.1, (x, y) => (x / W) * 0.55 + (y / HOR) * 0.45);
+  // CÉU: horizontal com leve ondulação; mais claro e quente perto do horizonte e do brilho
+  grid(0, -20, -20, W + 20, HOR + 10, 24, skyTest, (x, y, id) => {
+    return skyMake(x, y, id);
+  }, C.build[0], C.build[0] + 1.5, (x, y) => (x / W) * 0.55 + (y / HOR) * 0.45);
+  const seaMake = (x, y, id) => {
+    const dz = (y - HOR) / (H - HOR);
+    const col = Math.exp(-Math.pow((x - GLOW.x) / (160 + 260 * dz), 2)) * Math.exp(-dz * 2.2);   // coluna de reflexo
+    const m = clamp(0.40 - 0.26 * Math.pow(dz, 0.6) + 0.42 * col + (R(id, 6) - 0.5) * 0.06);
+    return { x, y, ang: (R(id, 7) - 0.5) * 0.08, len: (40 + 50 * R(id, 8)) * (0.7 + 0.6 * dz), wid: 12 + 9 * dz + 4 * R(id, 9),
+             m, temp: -0.35 + 0.8 * col, alpha: 0.82 };
+  };
+  blockIn(1, 880, HOR - 10, W + 40, H + 40, (x, y) => !inPoly(x, y, CLIFF) && y > HOR - 6, seaMake, C.build[0] + 0.7, C.build[0] + 2.0, (x, y) => (y - HOR) / (H - HOR) * 0.8 + (x / W) * 0.2);
+  // MAR: golpes curtos horizontais; claro sob o brilho, escuro perto
+  grid(1, 900, HOR - 4, W + 20, H + 20, 20, (x, y) => !inPoly(x, y, CLIFF), (x, y, id) => {
+    return seaMake(x, y, id);
+  }, C.build[0] + 0.9, C.build[0] + 2.4, (x, y) => (y - HOR) / (H - HOR) * 0.8 + (x / W) * 0.2);
+  const cliffMake = (x, y, id) => {
+    const ca = cliffAngle(x, y), rim = Math.exp(-ca.d / 26) * (x > 700 ? 1 : 0.45);
+    const deep = clamp((y - 500) / 700);
+    return { x, y, ang: ca.d < 90 ? ca.ang + (R(id, 10) - 0.5) * 0.3 : Math.PI / 2 * 0.15 + (R(id, 10) - 0.5) * 0.9,
+             len: 34 + 46 * R(id, 11), wid: 12 + 8 * R(id, 12), m: clamp(0.10 + 0.08 * (1 - deep) + 0.34 * rim),
+             temp: 0.35 + 0.5 * rim, alpha: 0.86 };
+  };
+  blockIn(2, -40, 460, 1160, H + 40, (x, y) => inPoly(x, y, CLIFF), (x, y, id) => { const s0 = cliffMake(x, y, id); s0.m = Math.min(s0.m, 0.16); return s0; },
+          C.build[0] + 1.7, C.build[0] + 2.7, (x, y) => (y - 470) / 720 * 0.7 + (x / 1140) * 0.3);
+  // FALÉSIA: pinceladas na direção da encosta; filete quente de luz no rebordo virado para o brilho
+  grid(2, -20, 470, 1140, H + 20, 18, (x, y) => inPoly(x, y, CLIFF), (x, y, id) => {
+    return cliffMake(x, y, id);
+  }, C.build[0] + 1.9, C.build[0] + 3.1, (x, y) => (y - 470) / 720 * 0.7 + (x / 1140) * 0.3);
+  // TORRE: vertical, luz vindo da direita (brilho); duas faixas no acento
+  grid(3, LX - 50, TT - 4, LX + 50, TB + 4, 9, inTower, (x, y, id) => {
+    const side = (x - LX) / towerHalf(y);                              // -1 esq .. +1 dir
+    const band = (y > 270 && y < 300) || (y > 370 && y < 400);
+    return { x, y, ang: Math.PI / 2 + (R(id, 13) - 0.5) * 0.10, len: 22 + 16 * R(id, 14), wid: 8 + 3 * R(id, 15),
+             m: clamp(0.74 + 0.20 * side), temp: 0.2 + 0.2 * side, alpha: 0.9,
+             col: band ? C.accent : null, colk: 0.82 + 0.26 * (side + 1) / 2 };
+  }, C.build[0] + 2.8, C.build[0] + 3.6, (x, y) => 1 - (y - TT) / (TB - TT));
+  // LANTERNA + telhado + galeria (escuro antes de acender)
+  grid(4, LX - 44, 118, LX + 44, TT + 12, 6, (x, y) => (y >= 150 && y < TT && Math.abs(x - LX) <= 32) ||
+       (y >= 118 && y < 150 && Math.abs(x - LX) <= (y - 118) * 1.1) || (y >= TT && y < TT + 12 && Math.abs(x - LX) <= 46),
+    (x, y, id) => ({ x, y, ang: y < 150 ? -0.9 * Math.sign(x - LX + 0.01) : 0, len: 14 + 10 * R(id, 16), wid: 6 + 2 * R(id, 17),
+                     m: y >= TT ? 0.16 : (y < 150 ? 0.12 : 0.20), temp: 0.1, alpha: 0.95, lantern: y >= 150 && y < TT }),
+    C.build[0] + 3.4, C.build[0] + 3.8, (x, y) => 1 - (y - 118) / 104);
+  // ESPUMA na base da falésia
+  grid(5, 860, 700, 1200, 1188, 20, (x, y) => { const e = cliffAngle(x, y); return !inPoly(x, y, CLIFF) && e.d < 20 && y > HOR + 24; },
+    (x, y, id) => ({ x: x + 8, y, ang: (R(id, 18) - 0.5) * 0.25, len: 22 + 26 * R(id, 19), wid: 5 + 3 * R(id, 20), m: 0.70, temp: -0.25, alpha: 0.5 }),
+    C.build[0] + 3.2, C.build[0] + 3.9, (x, y) => (y - 700) / 488);
+  // CLÍMAX: luz radial em volta da lanterna, facho, brilhos no mar ao longo do facho
+  const climax = [];
+  for (let i = 0; i < 230; i++) {
+    const a = R(i, 21) * Math.PI * 2, r = 16 + Math.pow(R(i, 22), 0.85) * 150;
+    climax.push({ x: LAMP.x + Math.cos(a) * r, y: LAMP.y + Math.sin(a) * r * 0.8, ang: a + Math.PI / 2 + (R(i, 36) - 0.5) * 0.5,
+                  len: 12 + 18 * R(i, 23) * (1 - r / 190), wid: 8 + 6 * R(i, 24), k: Math.pow(1 - r / 175, 1.4), o: r / 170, kind: 'halo' });
+  }
+  for (let i = 0; i < 130; i++) {
+    const d = 60 + Math.pow(R(i, 25), 0.9) * 1500, off = (R(i, 26) - 0.5) * 2 * BEAM.half * d;
+    const a = BEAM.a; const x = LAMP.x + Math.cos(a) * d - Math.sin(a) * off, y = LAMP.y + Math.sin(a) * d + Math.cos(a) * off;
+    climax.push({ x, y, ang: a + (R(i, 27) - 0.5) * 0.04, len: 50 + 90 * R(i, 28), wid: 6 + 8 * R(i, 29) * (1 - d / 1700),
+                  k: 0.55 * (1 - d / 1800), o: d / 1560, kind: 'beam' });
+  }
+
+  // ---------- pincel de cerdas ----------
+  function brush(g, s, color, b, extraJit) {
+    const jx = (R(s.id, 40 + b) - 0.5) * 3.0 * extraJit, jy = (R(s.id, 41 + b) - 0.5) * 3.0 * extraJit;
+    const ja = (R(s.id, 42 + b) - 0.5) * 0.10 * extraJit;
+    const a = s.ang + ja, ca = Math.cos(a), sa = Math.sin(a);
+    const bow = (R(s.id, 43) - 0.5) * 0.22 * s.len;
+    const n = clamp(Math.round(s.wid / 3.2), 3, 7);
+    for (let j = 0; j < n; j++) {
+      const f = n === 1 ? 0 : j / (n - 1) - 0.5;
+      const off = f * s.wid * 0.9, lf = 1 - 0.30 * Math.abs(f * 2) - 0.1 * R(s.id * 3 + j, 44 + b);
+      const hl = s.len * 0.5 * lf;
+      const cx = s.x + jx - sa * off, cy = s.y + jy + ca * off;
+      g.strokeStyle = color(j, n, (R(s.id * 5 + j, 45 + b) - 0.5));
+      g.lineWidth = Math.max(1.4, s.wid / n * 1.55);
+      g.beginPath();
+      g.moveTo(cx - ca * hl, cy - sa * hl);
+      g.quadraticCurveTo(cx - sa * bow, cy + ca * bow, cx + ca * hl, cy + sa * hl);
+      g.stroke();
+    }
+    // filete de relevo (a crista de tinta pega luz) em ~1/3 das pinceladas
+    if (R(s.id, 46) < 0.33) {
+      const off = -s.wid * 0.46, cx = s.x + jx - sa * off, cy = s.y + jy + ca * off, hl = s.len * 0.38;
+      g.strokeStyle = `rgba(${RELIEF},${(0.03 + 0.10 * (s.m || 0.5)).toFixed(3)})`; g.lineWidth = 1.3;
+      g.beginPath(); g.moveTo(cx - ca * hl, cy - sa * hl);
+      g.quadraticCurveTo(cx - sa * bow, cy + ca * bow, cx + ca * hl, cy + sa * hl); g.stroke();
+    }
+  }
+
+  // ---------- tela: fundo tonal + trama de linho (fixos) ----------
+  const linen = document.createElement('canvas'); linen.width = W; linen.height = H;
+  { const lx = linen.getContext('2d'), id = lx.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, weave = (Math.sin(x * 1.9) * Math.sin(y * 1.7) + 1) * 0.5;
+      const v = 120 + 110 * weave + (rand(x * 0.37 + y * 911.3) - 0.5) * 60;
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 10; }
+    lx.putImageData(id, 0, 0); }
+
+  // ---------- pintura de um índice de fervura (função pura de b) ----------
+  const cache = new Map();
+  function painting(b) {
+    if (cache.has(b)) return cache.get(b);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = C.ground; g.fillRect(0, 0, W, H);
+    g.lineCap = 'round';
+    const tb = (b - 0.25) / C.boil_fps + 1e-6;                         // início do intervalo desta pose
+    const lit = clamp(inv(C.light_at, C.light_at + C.light_dur, tb));
+    // recortes por camada: o mar termina numa linha de horizonte limpa; o bloco da falésia segue a silhueta
+    let clipLayer = null;
+    const setClip = (layer) => {
+      const want = (layer === 1 || layer === 11) ? 'sea' : (layer === 12 ? 'cliff' : null);
+      if (want === clipLayer) return;
+      if (clipLayer) g.restore();
+      clipLayer = want;
+      if (!want) return;
+      g.save(); g.beginPath();
+      if (want === 'sea') g.rect(0, HOR - 1, W, H - HOR + 1);
+      else { CLIFF.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); }
+      g.clip();
+    };
+    for (const s of strokes) {
+      if (s.tA > tb) continue;
+      setClip(s.layer);
+      const jm = (R(s.id, 50 + (b % 997)) - 0.5) * 0.06, jt = (R(s.id, 51 + (b % 991)) - 0.5) * 0.5;
+      let colorFn;
+      if (s.lantern && lit > 0) {
+        const k = 0.75 + 0.35 * lit;
+        colorFn = (j, n, r) => tint(C.glow, clamp(k + r * 0.12, 0, 1.08), 0.92);
+      } else if (s.col) {
+        colorFn = (j, n, r) => tint(s.col, s.colk + jm + r * 0.06, s.alpha);
+      } else {
+        colorFn = (j, n, r) => mix(clamp(s.m + jm + r * 0.03), s.temp + jt, s.alpha * (0.72 + 0.28 * (0.5 + r)));
+      }
+      brush(g, s, colorFn, b, 1);
+    }
+    setClip(null);
+    if (lit > 0) {
+      for (let ci = 0; ci < climax.length; ci++) {
+        const s = climax[ci];
+        if (s.o > lit * 1.05) continue;                                 // a luz se espalha a partir da lanterna
+        const a = s.kind === 'halo' ? 0.55 * s.k : 0.42 * s.k;
+        const ss = { ...s, id: 90000 + ci };
+        brush(g, ss, (j, n, r) => tint(C.glow, clamp(0.92 + r * 0.14, 0, 1.06), clamp(a * (0.8 + 0.4 * (0.5 + r)), 0, 0.9)), b, 1);
+      }
+    }
+    g.drawImage(linen, 0, 0);
+    cache.set(b, cv);
+    if (cache.size > 3) cache.delete(cache.keys().next().value);
+    return cv;
+  }
+
+  // grão fixo de tela (≤ 8/255) no quadro
+  const grain = document.createElement('canvas'); grain.width = 960; grain.height = 540;
+  { const gx = grain.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.83 + 29) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 6; }
+    gx.putImageData(id, 0, 0); }
+
+  // ---------- câmera contínua por cima: dois push-ins log (zoom puro, âncora fixa na tela) ----------
+  const ease3 = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const base = { ox: (W - 1920) / 2, oy: (H - 1080) / 2 };             // janela inicial (pintura -> tela)
+  const A1 = { x: 900, y: 560 }, A2 = { x: LAMP.x - base.ox, y: LAMP.y - base.oy + 60 };   // âncoras (tela)
+  function cam(t) {
+    const [a0, a1, s1] = C.push1, [b0, b1, s2] = C.push2;
+    // tela = s·(p − base) + (1 − s)·âncora  (composição de dois zooms puros)
+    const u1 = ease3(clamp(inv(a0, a1, t))), z1 = logLerp(1, s1, u1);
+    let s = z1, tx = (1 - z1) * A1.x, ty = (1 - z1) * A1.y;
+    const u2 = ease3(clamp(inv(b0, b1, t)));
+    if (u2 > 0) { const z2 = logLerp(1, s2 / s1, u2); s = z1 * z2; tx = z2 * tx + (1 - z2) * A2.x; ty = z2 * ty + (1 - z2) * A2.y; }
+    return { s, tx, ty };
+  }
+
+  const out = document.getElementById('cv'), og = out.getContext('2d');
+  og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high';
+  // pose segurada: dentro de uma janela de hold o relógio da tinta fica parado no início da janela
+  const holdT = t => { for (const [a, b] of C.holds) if (t >= a && t <= b) return a; return t; };
+  window.seek = function (t) {
+    const b = Math.floor(holdT(t) * C.boil_fps + 0.25);               // relógio da fervura (fronteira entre quadros)
+    const pic = painting(b);
+    const c = cam(t);
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    og.fillStyle = C.ground; og.fillRect(0, 0, 1920, 1080);
+    og.setTransform(c.s, 0, 0, c.s, c.tx - c.s * base.ox, c.ty - c.s * base.oy);
+    og.drawImage(pic, 0, 0);
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    og.drawImage(grain, 0, 0, 1920, 1080);
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

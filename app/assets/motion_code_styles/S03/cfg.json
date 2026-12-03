@@ -1,0 +1,33 @@
+{
+  "duration": 5.4,
+  "kicker": "SUA MARCA · FERRAMENTA DA SEMANA",
+  "pill_text": "code motion",
+  "chip_text": "Opus 5.5",
+  "card_head_b": "DEMO",
+  "card_head": "dados ilustrativos",
+  "ink": "#1c1916",
+  "paper": "#f1ece1",
+  "card": "#fbf8f1",
+  "accent": "#e8630f",
+  "chart": [
+    22,
+    34,
+    28,
+    46,
+    60,
+    54,
+    74,
+    88
+  ],
+  "t_pill": -0.3,
+  "t_chip": 0.72,
+  "t_morph": 1.7,
+  "t_content": 2.22,
+  "t_draw": 2.55,
+  "draw_dur": 1.05,
+  "t_dot": 3.8,
+  "t_push": 3.8,
+  "push": 1.07,
+  "zoomA": 1.45,
+  "zoomB": 1.0
+}

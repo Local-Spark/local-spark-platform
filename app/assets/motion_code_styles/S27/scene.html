@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S27 · timeline-de-datas — evidência-notícia (FACTS S27, lote C; E04 do repo).
+  Um trilho horizontal se desenha com as DATAS REAIS de um caso; ao chegar em cada data,
+  o print real da notícia daquele dia sobe do trilho (mola [13, 0.95], sem overshoot),
+  segura >= 2 s parado para leitura e volta PARA TRÁS do trilho (clipe físico, nunca
+  opacidade). Câmera em pan por segmentos (easeInOut monotônico), parada nas leituras.
+  Determinismo: nenhuma camada promovida (sem will-change), posições inteiras, estados
+  ligados/desligados por visibility — o mesmo t dá o mesmo pixel em qualquer ordem de seek.
+  Prints reais do pacote ANTHROPIC-PENTAGONO-V3 (26–27/09/2026); datas e ordem vêm do
+  arquivo de fatos, nunca de memória.
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #bg { position: absolute; inset: 0; }
+  #world { position: absolute; left: 0; top: 0; height: 1080px; }
+  #railsvg { position: absolute; left: 0; top: 0; }
+  #sheetclip { position: absolute; left: 0; top: 0; overflow: hidden; }
+  .sheet { position: absolute; border-radius: 3px;
+           box-shadow: 0 2px 3px rgba(20,6,8,.35), 0 22px 44px rgba(20,6,8,.30); }
+  .sheet img { display: block; }
+  .tag { position: absolute; left: 0; top: calc(100% + 18px); white-space: nowrap;
+         font: 650 28px/1 "Inter", sans-serif; padding: 10px 14px 11px; border-radius: 4px; }
+  .date { position: absolute; font: 600 36px/1 "JetBrains Mono", monospace; letter-spacing: .08em;
+          font-variant-numeric: tabular-nums; text-align: center; width: 300px; }
+  .gap { position: absolute; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .1em;
+         font-variant-numeric: tabular-nums; text-align: center; width: 300px; }
+  #kicker { position: absolute; left: 120px; top: 88px; font: 600 32px/1 "JetBrains Mono", monospace; letter-spacing: .22em; }
+  #title { position: absolute; left: 118px; top: 142px; font: 700 50px/1.15 "Inter", sans-serif; letter-spacing: -0.015em; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 45%, rgba(20,6,8,0) 55%, rgba(20,6,8,.30) 100%); }
+</style></head>
+<body>
+<div id="bg"></div>
+<div id="world"><svg id="railsvg"></svg><div id="sheetclip"></div></div>
+<div id="vig"></div>
+<div id="kicker"></div><div id="title"></div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 9.0,
+    paper_bg: "radial-gradient(ellipse at 50% 42%, #58212a 0%, #3a1419 58%, #240b0f 100%)",
+    ink: "#f3ece0", accent: "#d9a441", tagbg: "rgba(20,6,8,.62)",
+    kicker: "O CASO ANTHROPIC × PENTÁGONO",
+    title: "da ação judicial à decisão final",
+    marks: [
+      { img: "assets/72_g1_0309_headline.png",        w: 1060, date: "09 MAR 2026", tag: "g1 (AP) · 09/03/2026" },
+      { img: "assets/77_infomoney_0327_headline.png", w: 1250, date: "27 MAR 2026", tag: "InfoMoney · 27/03/2026" },
+      { img: "assets/86_cnnbrasil_0925_headline.png", w: 1250, date: "25 SET 2026", tag: "CNN Brasil · 25/09/2026" }
+    ],
+    gaps: ["+ 18 dias", "+ 182 dias"],
+    rail_y: 800, tick_xs: [960, 2520, 4080], world_w: 5060,
+    t_rail: [0.0, 0.55],
+    t_up: [0.30, 3.25, 6.20], t_down: [2.95, 5.90, 1e9],
+    t_cam: [[2.95, 3.35], [5.90, 6.30]],
+    rise: [13, 0.95], d_down: 0.30,
+    pad: 24
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const { clamp, inv, spring, easeInOut } = window.CM;
+  document.body.style.background = "#3a1419";
+  const $ = id => document.getElementById(id);
+  $("bg").style.background = C.paper_bg;
+  $("kicker").textContent = C.kicker; $("kicker").style.color = C.accent;
+  $("title").textContent = C.title; $("title").style.color = C.ink;
+
+  const world = $("world"); world.style.width = C.world_w + "px";
+  const clipEl = $("sheetclip");
+  clipEl.style.width = C.world_w + "px"; clipEl.style.height = (C.rail_y - 2) + "px";
+  const svg = $("railsvg");
+  svg.setAttribute("width", C.world_w); svg.setAttribute("height", 1080);
+  const railLen = C.world_w - 500;
+  svg.innerHTML =
+    '<line id="rl" x1="250" y1="' + C.rail_y + '" x2="' + (C.world_w - 250) + '" y2="' + C.rail_y +
+    '" stroke="rgba(243,236,224,.55)" stroke-width="5" stroke-linecap="round" stroke-dasharray="' + railLen + " " + railLen + '"/>' +
+    C.tick_xs.map((x, i) =>
+      '<line id="tk' + i + '" x1="' + x + '" y1="' + (C.rail_y - 22) + '" x2="' + x + '" y2="' + (C.rail_y + 22) +
+      '" stroke="' + C.accent + '" stroke-width="7" stroke-linecap="round"/>').join('');
+  const rl = $("rl");
+
+  // datas e intervalos no mundo (ligados por visibility quando a frente do trilho passa)
+  C.marks.forEach((m, i) => {
+    const d = document.createElement("div"); d.className = "date"; d.textContent = m.date;
+    d.style.left = (C.tick_xs[i] - 150) + "px"; d.style.top = (C.rail_y + 44) + "px"; d.style.color = C.accent;
+    world.appendChild(d); m._date = d;
+  });
+  const gapEls = C.gaps.map((g, i) => {
+    const d = document.createElement("div"); d.className = "gap"; d.textContent = g;
+    d.style.left = ((C.tick_xs[i] + C.tick_xs[i + 1]) / 2 - 150) + "px";
+    d.style.top = (C.rail_y - 64) + "px"; d.style.color = "rgba(243,236,224,.62)";
+    world.appendChild(d); return d;
+  });
+
+  // folhas (prints reais) — dentro de um clipe cuja borda inferior é o trilho
+  const sheets = [];
+  const ready = C.marks.map((m, i) => new Promise(res => {
+    const el = document.createElement("div"); el.className = "sheet"; el.style.background = "#fdfcf9";
+    el.style.padding = C.pad + "px";
+    const im = new Image(); im.src = m.img;
+    im.decode().then(() => {
+      const k = m.w / im.naturalWidth; im.style.width = m.w + "px";
+      const h = Math.round(im.naturalHeight * k);
+      im.style.height = h + "px";
+      el.style.left = Math.round(C.tick_xs[i] - m.w / 2 - C.pad) + "px";
+      m._h = h + C.pad * 2;
+      el.style.top = Math.round(C.rail_y - 92 - m._h) + "px";
+      const tg = document.createElement("div"); tg.className = "tag"; tg.textContent = m.tag;
+      tg.style.background = C.tagbg; tg.style.color = C.ink;
+      el.appendChild(im); el.appendChild(tg); clipEl.appendChild(el);
+      sheets.push({ el, m, i }); res();
+    });
+  }));
+
+  // câmera: parada em cada marco, pan easeInOut entre eles (posições inteiras)
+  const camX = i => C.tick_xs[i] - 960;
+  function cam(t) {
+    let x = camX(0);
+    C.t_cam.forEach(([a, b], i) => { x += (camX(i + 1) - camX(i)) * easeInOut(inv(a, b, t)); });
+    return Math.round(x);
+  }
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    world.style.transform = "translateX(" + (-cam(t)) + "px)";
+    // trilho se desenha (toco já visível no quadro 0)
+    const ur = 0.055 + 0.945 * easeInOut(inv(C.t_rail[0], C.t_rail[1], t));
+    rl.setAttribute("stroke-dashoffset", Math.round((1 - ur) * railLen));
+    const front = 250 + railLen * ur;
+    C.tick_xs.forEach((x, i) => {
+      const vis = front >= x ? "visible" : "hidden";
+      $("tk" + i).style.visibility = vis;
+      C.marks[i]._date.style.visibility = vis;
+    });
+    gapEls.forEach((el, i) => {
+      el.style.visibility = front >= (C.tick_xs[i] + C.tick_xs[i + 1]) / 2 ? "visible" : "hidden";
+    });
+    // folhas sobem do trilho e voltam para trás dele (clipe físico; sem opacidade)
+    for (const s of sheets) {
+      const i = s.i;
+      const uup = clamp(spring(t - C.t_up[i], C.rise[0], C.rise[1]));
+      const udn = easeInOut(clamp(inv(C.t_down[i], C.t_down[i] + C.d_down, t)));
+      const lift = clamp(uup - udn);
+      const y = Math.round((1 - lift) * (s.m._h + 126));
+      s.el.style.transform = "translateY(" + y + "px)";
+      s.el.style.visibility = y >= s.m._h + 120 ? "hidden" : "visible";
+    }
+  };
+
+  Promise.all(ready.concat([
+    document.fonts.load('700 50px "Inter"'), document.fonts.load('650 28px "Inter"'),
+    document.fonts.load('600 36px "JetBrains Mono"'), document.fonts.load('600 32px "JetBrains Mono"'),
+    document.fonts.load('500 28px "JetBrains Mono"')
+  ])).then(() => document.fonts.ready).then(() => { window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

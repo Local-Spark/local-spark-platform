@@ -134,4 +134,34 @@ class LabMotionContext(MotionContext):
                     previous_archetype=previous_archetype,
                 )
             )
+        if request.carousel_pages:
+            timed_pages = 1 if request.carousel_page else request.carousel_pages
+            duration = request.photo_duration_ms // timed_pages
+            if request.carousel_page:
+                receipt = await session.scalar(
+                    text("""SELECT payload_ciphertext FROM creation_lab_trace
+                    WHERE run_id=:run AND stage='continuation' AND slot='evidence'"""),
+                    {"run": self.run_id},
+                )
+                revision = self.open(receipt)["value"]["carousel_revision"] if receipt else None
+                if (
+                    not revision
+                    or revision["position"] != request.carousel_page
+                    or len(revision["pages"]) != request.carousel_pages
+                ):
+                    raise AuthError("CREATION_LAB_RESULT_CHANGED", 409)
+                snapshot["carousel_revision"] = revision
+            snapshot["carousel_sequence"] = {
+                "page_count": request.carousel_pages,
+                "page_duration_ms": duration,
+                "page_starts_ms": [i * duration for i in range(timed_pages)],
+                "direction": "Componha para 1080 × 1350 (4:5). Em cada início de página, abra uma cena. "
+                "Feche o loop e a leitura antes do próximo limite. Cada página deve funcionar isoladamente. "
+                "Planeje um mecanismo observável inspirado na referência e use o kit em toda a sequência.",
+            }
+            if request.carousel_page:
+                snapshot["carousel_sequence"]["direction"] += (
+                    f" Ajuste somente a página {request.carousel_page} de {request.carousel_pages}. "
+                    "Todo o relógio desta composição pertence a essa única página. Preserve sua função na sequência."
+                )
         return snapshot

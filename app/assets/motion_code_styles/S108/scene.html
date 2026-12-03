@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S108 · blocks-build-object — blocos (voxels) caem do céu, quicam e se MONTAM num OBJETO definido no cfg:
+  preset (lampada, foguete, casa, robo, cifrao, cerebro), "image" (silhueta PNG → voxels por extrusão) ou
+  "grid" (matriz manual de caracteres + legenda de cores). Depois de montado: brilho opcional (emissivo) e giro lento.
+  Retrabalho R3 do S108-iso-blocks-drop (origem OZYiujWjX_o t=14.5–16). three.js r160 em vendor/three.iife.js.
+  Tudo é função pura de t (queda + quiques analíticos); sem Math.random.
+-->
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Archivo"; src: url("fonts/Archivo.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; overflow: hidden; background: #000; }
+  #stage { position: absolute; left: 0; top: 0; } canvas { display: block; position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<div id="stage"><canvas id="gl"></canvas><canvas id="hud"></canvas></div>
+<script src="vendor/three.iife.js"></script>
+<script>window.EMBED = /*EMBED*/{"assets/chat-bubble.png": "data:image/png;base64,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"}/*EEND*/;
+window.DEF = /*DEF*/{"duration": 6.0, "aspect": "auto", "palette": {"bg": "#f1ede4", "ink": "#2b2826", "accent": "#ef4a24", "accent2": "#8fc8ff", "muted": "rgba(60,55,50,0.14)", "R": "#e8472a", "Y": "#f5b52e", "B": "#4450d8", "K": "#2b2826", "W": "#f7f3ea", "G": "#9a958c", "O": "#ef4a24", "P": "#ee8fa0"}, "fonts": {"display": "Archivo", "body": "JetBrains Mono"}, "texts": {"word": "COMPUTADOR", "hud_left": "SUA MARCA / MOTION REEL '26", "hud_chapter": "02 — O COMPUTADOR", "hud_right_prefix": "TC", "hud_note": "g=-9.8"}, "images": {"object": null}, "preset": "computador", "overrides": {}, "seed": 5, "voxel_size": 0.5, "gap": 0.06, "t_drop": 0.15, "build_span": 2.6, "jitter": 0.35, "fall_height": 1.6, "gravity": 30, "bounce": 0.22, "glow": true, "glow_intensity": 0.9, "spin_after": 40, "cam_azimuth": -28, "cam_elevation": 24, "cam_orbit": 12, "cam_dist": 1.0, "frame_margin": 1.18, "axis_lines": true, "hud": true}/*END*/;</script>
+<script src="player.js"></script>
+<script>
+// ---------- biblioteca de presets (matriz vista de frente, linha 0 = topo) ----------
+// build: "extrude" (empilha a matriz em profundidade `depth`) | "lathe" (gira a silhueta em torno do eixo vertical:
+// voxel (x,z) recebe o caractere da coluna centro+round(raio)). Letras minúsculas no lathe = aletas (só nos planos em cruz).
+// legend: caractere → chave de cor (palette) ou "#hex"; "inner" = cor usada nas camadas internas (detalhes só nas faces).
+const PRESETS = {
+  lampada: { build: "lathe", glow: "Y", rows: [
+    "   YYYYY   ",
+    "  YYYYYYY  ",
+    " YYYYYYYYY ",
+    " YYYYYYYYY ",
+    " YYYYYYYYY ",
+    " YYYYYYYYY ",
+    "  YYYYYYY  ",
+    "   YYYYY   ",
+    "    GGG    ",
+    "    KKK    ",
+    "    GGG    ",
+    "    KKK    ",
+    "     K     "] },
+  foguete: { build: "lathe", glow: "O", rows: [
+    "    R    ",
+    "    R    ",
+    "   RRR   ",
+    "   WWW   ",
+    "  WWWWW  ",
+    "  WBBBW  ",
+    "  WWWWW  ",
+    "  WWWWW  ",
+    "  RRRRR  ",
+    " rWWWWWr ",
+    "rrWWWWWrr",
+    "rrrKKKrrr",
+    "   OOO   ",
+    "    O    "] },
+  casa: { build: "extrude", depth: 7, legend: { B: { c: "B", inner: "W" }, D: { c: "K", inner: "W" } }, rows: [
+    "     R     ",
+    "    RRR    ",
+    "   RRRRR   ",
+    "  RRRRRRR  ",
+    " RRRRRRRRR ",
+    "RRRRRRRRRRR",
+    " WWWWWWWWW ",
+    " WBBWWWBBW ",
+    " WBBWDWBBW ",
+    " WWWWDWWWW ",
+    " WWWWDWWWW "] },
+  robo: { build: "extrude", depth: 4, legend: { E: { c: "W", inner: "B" }, M: { c: "K", inner: "B" }, S: { c: "R", inner: "Y" } }, rows: [
+    "    R    ",
+    "    G    ",
+    "  BBBBB  ",
+    "  BEBEB  ",
+    "  BBBBB  ",
+    "  BMMMB  ",
+    "  BBBBB  ",
+    "   GGG   ",
+    " YYYYYYY ",
+    "YYYSSSYYY",
+    "Y YYYYY Y",
+    "G YYYYY G",
+    "  YY YY  ",
+    "  KK KK  "] },
+  cifrao: { build: "extrude", depth: 2, rows: [
+    "    Y    ",
+    "  YYYYY  ",
+    " YY Y YY ",
+    " YY Y    ",
+    " YY Y    ",
+    "  YYYYY  ",
+    "    Y YY ",
+    "    Y YY ",
+    " YY Y YY ",
+    "  YYYYY  ",
+    "    Y    "] },
+  cerebro: { build: "brain", size: [11, 8, 9] }
+};
+
+// ---------- presets tech (build "parts": caixas b=[x0,x1,y0,y1,z0,z1] + faces de pixels; frente = +z) ----------
+// lit = cor da "tela acesa": o voxel nasce apagado (c) e acende para lit no fim (brilho emissivo por voxel).
+const SCR = { '#': { c: '#1b1f2b', lit: '#2c56f0' }, c: { c: '#1b1f2b', lit: '#7fe3ff' }, y: { c: '#1b1f2b', lit: '#ffd36a' },
+  p: { c: '#1b1f2b', lit: '#ff7aa8' }, g: { c: '#1b1f2b', lit: '#7dffa6' }, w: { c: '#1b1f2b', lit: '#ffffff' }, k: { c: '#141414' } };
+function rackParts(x0, h) { // um rack de servidor: gabinete + gavetas com LEDs
+  const w = 11, rows = [];
+  for (let y = h - 1; y >= 0; y--) { const k = (h - 1 - y) % 3;
+    rows.push(y === 0 || y === h - 1 || k === 0 ? 'K'.repeat(w) : k === 1 ? 'KsssssssgbK' : 'KdddddddgaK'); }
+  return [{ b: [x0, x0 + w - 1, 0, h - 1, -3, 2], c: 'K' },
+    { face: rows, x: x0, top: h - 1, z: 3, map: { K: 'K', s: '#77726b', d: '#4a4643', g: { c: '#244a33', lit: '#4dff8a' },
+      b: { c: '#1f2c4a', lit: '#59b8ff' }, a: { c: '#4a3a1f', lit: '#ffb347' } } }];
+}
+Object.assign(PRESETS, {
+  computador: { build: 'parts', glow_color: '#8fc8ff', parts: [
+    { b: [-4, 4, 0, 0, -3, 0], c: 'G' },                       // pé
+    { b: [-1, 1, 1, 7, -1, -1], c: 'G' },                      // haste
+    { b: [-9, 9, 4, 15, 0, 1], c: 'K' },                       // moldura do monitor
+    { face: ['wyp##############', '#################', '#ccccc###########', '##yyyy#cccccc####', '##ppp#ggggg######',
+             '####ccccccc#yyy##', '##gggg###########', '#ccc#pppp#ccccc##', '#################', '######ccccc######'],
+      x: -8, top: 14, z: 1, map: SCR },
+    { b: [-8, 8, 0, 0, 4, 8], c: 'W' },                        // teclado
+    { face: ['k.k.k.k.k.k.k.k.k', '.k.k.k.k.k.k.k.k.', 'k.k.k.k.k.k.k.k.k', '.....kkkkkkk.....'], x: -8, y: 1, z: 4,
+      map: { k: '#3a3735' } },
+    { b: [11, 12, 0, 0, 5, 7], c: 'W' }, { b: [11, 12, 1, 1, 6, 7], c: 'W' }   // mouse
+  ] },
+  notebook: { build: 'parts', glow_color: '#8fc8ff', parts: [
+    { b: [-8, 8, 0, 0, 0, 10], c: '#b9b4ab' },
+    { face: ['k.k.k.k.k.k.k.k', '.k.k.k.k.k.k.k.', 'k.k.k.k.k.k.k.k', '....kkkkkkk....'], x: -7, y: 1, z: 1, map: { k: '#2f2c2a' } },
+    { b: [-2, 2, 0, 0, 7, 9], c: '#8f8a82' },                  // trackpad
+    { b: [-8, 8, 1, 11, -1, -1], c: '#b9b4ab' }, { b: [-8, 8, 1, 11, 0, 0], c: 'K' },
+    { face: ['wyp############', '###############', '#############g#', '##########g##g#', '#######c##g##g#',
+             '####c##c##g##g#', '#c##c##c##g##g#', '#c##c##c##g##g#', '###############'], x: -7, top: 10, z: 0, map: SCR }
+  ] },
+  celular: { build: 'parts', glow_color: '#a59bff', parts: [
+    { b: [-4, 4, 0, 16, 0, 1], c: 'K' },
+    { face: ['##kkk##', '#######', '#y#c#p#', '#######', '#g#p#y#', '#######', '#c#g#w#', '#######', '#p#y#c#',
+             '#######', '#######', '#######', '#w#c#g#', '#######', '##www##'], x: -3, top: 15, z: 1,
+      map: Object.assign({}, SCR, { '#': { c: '#1b1f2b', lit: '#5b4ff0' } }) },
+    { b: [-5, 5, 0, 0, -4, 3], c: 'G' }, { b: [-5, 5, 1, 2, -4, -3], c: 'G' }    // suporte
+  ] },
+  servidor: { build: 'parts', glow_color: '#59b8ff', parts: [].concat(rackParts(-12, 18), rackParts(0, 18), rackParts(12, 15)) },
+  chip: { build: 'parts', glow_color: '#59d6ff', elev: 34, parts: (() => {
+    const P = [{ b: [-9, 9, 0, 0, -9, 9], c: '#2f7a55' }];
+    for (let k = -4; k <= 4; k += 2) { // trilhas douradas + pinos
+      P.push({ b: [6, 9, 0, 0, k, k], c: '#d9a441' }, { b: [-9, -6, 0, 0, k, k], c: '#d9a441' },
+             { b: [k, k, 0, 0, 6, 9], c: '#d9a441' }, { b: [k, k, 0, 0, -9, -6], c: '#d9a441' },
+             { b: [6, 6, 1, 1, k, k], c: '#d8d3c8' }, { b: [-6, -6, 1, 1, k, k], c: '#d8d3c8' },
+             { b: [k, k, 1, 1, 6, 6], c: '#d8d3c8' }, { b: [k, k, 1, 1, -6, -6], c: '#d8d3c8' }); }
+    P.push({ b: [-5, 5, 1, 2, -5, 5], c: '#26242a' }, { b: [-3, 3, 3, 3, -3, 3], c: '#3a3a42' },
+           { b: [-2, 2, 4, 4, -2, 2], c: '#1b1f2b', lit: '#59d6ff' });
+    return P; })() }
+});
+const PALETTE_DEFAULT = { R: "#e8472a", Y: "#f5b52e", B: "#4450d8", K: "#2b2826", W: "#f7f3ea", G: "#9a958c", O: "#ef4a24", P: "#ee8fa0" };
+
+(async function () {
+  const TH = window.THREE;
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
+  const eio = u => (u = clamp(u), u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function drop(t, t0, h0, gr, e) { // altura acima do pouso (>=0): queda livre + quiques amortecidos
+    let tt = t - t0; if (tt <= 0) return h0;
+    const tf = Math.sqrt(2 * h0 / gr); if (tt < tf) return h0 - gr * tt * tt / 2;
+    tt -= tf; let v = gr * tf * e;
+    for (let k = 0; k < 3; k++) { const tb = 2 * v / gr; if (tt < tb) return v * tt - gr * tt * tt / 2; tt -= tb; v *= e; }
+    return 0;
+  }
+  const loadImg = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = (window.EMBED || {})[src] || src; });
+
+  // ---------- objeto → lista de voxels {x,y,z,col,glow} (y=0 é o chão) ----------
+  async function voxelize(C) {
+    let o = C.object; if (typeof o === 'string') o = { preset: o };
+    o = Object.assign({}, o.preset ? PRESETS[o.preset] : {}, o);
+    if (o.preset && !PRESETS[o.preset]) throw new Error('preset desconhecido: ' + o.preset + ' (use ' + Object.keys(PRESETS).join(', ') + ')');
+    const pal = Object.assign({}, PALETTE_DEFAULT, C.palette || {});
+    const col = k => (k && k[0] === '#') ? k : (pal[k] || pal[k && k.toUpperCase()] || '#888888');
+    const legend = o.legend || {};
+    const ent = ch => { const L = legend[ch]; if (!L) return { c: col(ch), inner: col(ch), key: ch };
+      if (typeof L === 'string') return { c: col(L), inner: col(L), key: ch }; return { c: col(L.c || ch), inner: col(L.inner || L.c || ch), key: ch }; };
+    const vox = [], glowKeys = new Set([].concat(o.glow || []));
+    let rows = o.rows;
+    if (o.mode === 'image' || o.src) { // silhueta PNG → matriz
+      const im = await loadImg(o.src), cols = o.cols || 20, rowsN = Math.max(1, Math.round(cols * im.height / im.width));
+      const cv = document.createElement('canvas'); cv.width = cols; cv.height = rowsN; const g = cv.getContext('2d');
+      g.imageSmoothingEnabled = true; g.drawImage(im, 0, 0, cols, rowsN); const px = g.getImageData(0, 0, cols, rowsN).data;
+      const depth = o.depth || 2, fixed = o.color ? col(o.color) : null;
+      for (let r = 0; r < rowsN; r++) for (let c = 0; c < cols; c++) { const i = (r * cols + c) * 4; if (px[i + 3] < 128) continue;
+        const hex = fixed || '#' + [px[i], px[i + 1], px[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
+        for (let d = 0; d < depth; d++) vox.push({ x: c - (cols - 1) / 2, y: rowsN - 1 - r, z: d - (depth - 1) / 2, col: hex, glow: !!o.glow }); }
+      return vox;
+    }
+    if (o.build === 'brain') { // procedural: dois hemisférios elipsoidais com sulcos
+      const [sx, sy, sz] = o.size || [11, 8, 9], rx = sx / 2, ry = sy / 2, rz = sz / 2, cA = col(o.color || 'P'), cB = col(o.color2 || '#d9708a');
+      for (let y = 0; y < sy; y++) for (let x = 0; x < sx; x++) for (let z = 0; z < sz; z++) {
+        const X = x - (sx - 1) / 2, Y = y - (sy - 1) / 2 + 0.6, Z = z - (sz - 1) / 2;
+        if ((X / rx) ** 2 + (Y / ry) ** 2 + (Z / rz) ** 2 > 1) continue; if (Math.abs(X) < 0.6 && Y > -ry * 0.4) continue; // fenda central
+        const fold = Math.sin(Z * 1.4 + Y * 0.9) + Math.sin(Y * 1.7 - Math.abs(X) * 0.8);
+        vox.push({ x: X, y, z: Z, col: fold > 0.3 ? cB : cA, glow: false }); }
+      return vox;
+    }
+    if (o.build === 'parts') { // caixas + padrões de face; partes posteriores sobrescrevem as anteriores
+      const M = new Map(), put = (x, y, z, c, lit) => M.set(x + ',' + y + ',' + z, { x, y, z, col: col(c), lit: lit ? col(lit) : null, glow: !!lit });
+      for (const p of o.parts) {
+        if (p.b) { const [x0, x1, y0, y1, z0, z1] = p.b, st = p.step || 1;
+          for (let x = x0; x <= x1; x += st) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z += (p.zstep || 1)) put(x, y, z, p.c, p.lit); }
+        if (p.face) { const rr = p.face, mp = p.map || {}; // rows na vertical (plano z=p.z) ou deitado (plano y=p.y)
+          for (let r = 0; r < rr.length; r++) for (let k = 0; k < rr[r].length; k++) { const ch = rr[r][k]; if (ch === ' ' || ch === '.') continue;
+            const e = mp[ch] || { c: ch }, ec = typeof e === 'string' ? { c: e } : e;
+            if (p.y !== undefined) put(p.x + k, p.y, p.z + r, ec.c, ec.lit); else put(p.x + k, p.top - r, p.z, ec.c, ec.lit); } }
+      }
+      return [...M.values()];
+    }
+    if (!rows || !rows.length) throw new Error('object sem rows/src/preset');
+    const R = rows.length, Wd = Math.max(...rows.map(s => s.length)), cx = (Wd - 1) / 2;
+    if (o.build === 'lathe') {
+      const rad = Math.ceil(Wd / 2);
+      for (let r = 0; r < R; r++) { const s = rows[r].padEnd(Wd), y = R - 1 - r;
+        for (let x = -rad; x <= rad; x++) for (let z = -rad; z <= rad; z++) {
+          const d = Math.round(Math.hypot(x, z)), ch = s[Math.round(cx + d)];
+          if (ch && ch !== ' ' && ch === ch.toUpperCase()) { const e = ent(ch); vox.push({ x, y, z, col: e.c, glow: glowKeys.has(ch) }); continue; }
+          // aletas: minúsculas, só nos planos x=0 / z=0
+          if ((x === 0 || z === 0)) { const cc = s[Math.round(cx + Math.abs(x + z))]; if (cc && cc !== ' ' && cc !== cc.toUpperCase()) vox.push({ x, y, z, col: ent(cc).c, glow: false }); }
+        } }
+      return vox;
+    }
+    const depth = o.depth || 3; // extrude
+    for (let r = 0; r < R; r++) { const s = rows[r]; for (let c = 0; c < s.length; c++) { const ch = s[c]; if (ch === ' ') continue; const e = ent(ch);
+      for (let d = 0; d < depth; d++) { const face = d === 0 || d === depth - 1;
+        vox.push({ x: c - cx, y: R - 1 - r, z: d - (depth - 1) / 2, col: face ? e.c : e.inner, glow: glowKeys.has(ch) }); } } }
+    return vox;
+  }
+
+  const glc = document.getElementById('gl'), hud = document.getElementById('hud'), hg = hud.getContext('2d');
+  const renderer = new TH.WebGLRenderer({ canvas: glc, antialias: true, preserveDrawingBuffer: true });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = TH.PCFSoftShadowMap;
+  renderer.outputColorSpace = TH.SRGBColorSpace; renderer.toneMapping = TH.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  let C, scene;
+
+  // núcleo CFG-CORE (palette/fonts/texts/images/preset+overrides) → chaves internas planas
+  function flat(c) {
+    const p = c.palette || {}, tx = c.texts || {}, f = c.fonts || {}, im = c.images || {}, ov = Object.assign({}, c.overrides || {});
+    const pr = c.preset != null ? c.preset : c.object; let obj;
+    if (typeof pr !== 'string') obj = pr;
+    else if (pr === 'image' || pr === 'grid') obj = Object.assign({ mode: pr }, ov);
+    else if (pr === 'parts') obj = Object.assign({ build: 'parts' }, ov);
+    else obj = Object.keys(ov).length ? Object.assign({ preset: pr }, ov) : pr;
+    if (im.object && typeof obj === 'object') obj = Object.assign({}, obj, { src: im.object });
+    const letters = {}; for (const k in p) if (!['bg','ink','accent','accent2','muted'].includes(k)) letters[k] = p[k];
+    const o = Object.assign({}, c, { object: obj, palette: letters, F_DISPLAY: f.display || 'Archivo', F_BODY: f.body || 'JetBrains Mono' });
+    const map = { bg: 'bg', ink: 'hud_color', accent: 'hud_accent', accent2: 'glow_color', muted: 'word_color' };
+    for (const k in map) if (p[k] != null) o[map[k]] = p[k];
+    for (const k in tx) o[k] = tx[k];
+    return o;
+  }
+  async function build(cfg) {
+    const M = Object.assign({}, window.DEF, cfg || {}); if (cfg && cfg.object != null && cfg.preset == null) delete M.preset;
+    C = flat(M);
+    const W = innerWidth, H = innerHeight;
+    const stg = document.getElementById('stage'); stg.style.width = W + 'px'; stg.style.height = H + 'px';
+    renderer.setPixelRatio(1); renderer.setSize(W, H, false); glc.style.width = W + 'px'; glc.style.height = H + 'px';
+    hud.width = W; hud.height = H;
+    const VM = Math.min(W, H), port = H > W, rnd = mulberry(C.seed | 0);
+    window.DURATION = C.duration;
+    await document.fonts.load(`500 30px "${C.F_BODY}"`); await document.fonts.load(`900 200px "${C.F_DISPLAY}"`); await document.fonts.ready;
+
+    const vox = await voxelize(C);
+    const S = C.voxel_size || 0.5, gap = C.gap ?? 0.06;
+    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9, maxY = 0;
+    for (const v of vox) { minX = Math.min(minX, v.x); maxX = Math.max(maxX, v.x); minZ = Math.min(minZ, v.z); maxZ = Math.max(maxZ, v.z); maxY = Math.max(maxY, v.y); }
+    const ox = (minX + maxX) / 2, oz = (minZ + maxZ) / 2;
+    const bw = (maxX - minX + 1) * S, bd = (maxZ - minZ + 1) * S, bh = (maxY + 1) * S;
+
+    if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
+    scene = new TH.Scene(); scene.background = new TH.Color(C.bg);
+    const fovV = port ? 40 : 28, cam = new TH.PerspectiveCamera(fovV, W / H, 0.1, 400);
+    scene.add(new TH.HemisphereLight(0xffffff, 0xd8cfc0, 1.15));
+    const R0 = 0.5 * Math.hypot(bw, bh, bd);
+    const sun = new TH.DirectionalLight(0xffffff, 2.3); sun.position.set(-0.6 * R0 - 4, 1.6 * R0 + 8, 0.8 * R0 + 5); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048); const sc = R0 * 1.6 + 2;
+    Object.assign(sun.shadow.camera, { left: -sc, right: sc, top: sc, bottom: -sc, near: 0.5, far: 6 * R0 + 40 });
+    sun.shadow.radius = 4; sun.shadow.bias = -0.0006; scene.add(sun);
+    const OBJ = typeof C.object === 'string' ? (PRESETS[C.object] || {}) : Object.assign({}, PRESETS[C.object.preset] || {}, C.object);
+    const glowCol = OBJ.glow_color || C.glow_color;
+    const glowLight = new TH.PointLight(glowCol, 0, R0 * 4, 1.6); glowLight.position.set(0, bh * 0.75, R0 * 0.6); scene.add(glowLight);
+
+    // chão + linhas de eixo + palavra deitada
+    const floor = new TH.Mesh(new TH.PlaneGeometry(400, 400), new TH.MeshStandardMaterial({ color: C.bg, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    if (C.axis_lines) {
+      const line = (a, b, cl) => { const m = new TH.Mesh(new TH.BoxGeometry(1, 0.002, 0.025 * R0 / 3), new TH.MeshBasicMaterial({ color: cl }));
+        const dx = b[0] - a[0], dz = b[1] - a[1]; m.scale.x = Math.hypot(dx, dz); m.position.set((a[0] + b[0]) / 2, 0.002, (a[1] + b[1]) / 2); m.rotation.y = -Math.atan2(dz, dx); scene.add(m); };
+      const k = R0 / 3; line([-30 * k, 3 * k], [30 * k, -0.7 * k], '#e8653f'); line([-30 * k, -2.2 * k], [30 * k, -5 * k], '#6a74d6');
+    }
+    if (C.word) {
+      const tc = document.createElement('canvas'); tc.width = 2048; tc.height = 512; const to = tc.getContext('2d');
+      to.font = `900 360px "${C.F_DISPLAY}"`; to.textAlign = 'center'; to.textBaseline = 'middle';
+      const tw = to.measureText(C.word).width, fsz = Math.min(360, 360 * 1950 / tw); to.font = `900 ${fsz}px "${C.F_DISPLAY}"`;
+      to.fillStyle = C.word_color; to.fillText(C.word, 1024, 270);
+      const ttex = new TH.CanvasTexture(tc); ttex.colorSpace = TH.SRGBColorSpace; ttex.anisotropy = 8;
+      const ww = Math.max(bw, bd) * 2.6 + 2;
+      const word = new TH.Mesh(new TH.PlaneGeometry(ww, ww / 4), new TH.MeshStandardMaterial({ map: ttex, transparent: true, roughness: 1 }));
+      word.rotation.x = -Math.PI / 2; word.rotation.z = 0.3; word.position.set(bw * 0.35, 0.004, -Math.max(bd, bw) * 0.9 - ww * 0.06); word.receiveShadow = true; scene.add(word);
+    }
+
+    // voxels: InstancedMesh, cor por instância; brilho = segunda malha emissiva
+    const geo = new TH.BoxGeometry(S * (1 - gap), S * (1 - gap), S * (1 - gap));
+    const mBase = new TH.MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
+    const mGlow = new TH.MeshStandardMaterial({ roughness: 0.4, metalness: 0, emissive: new TH.Color('#ffffff'), emissiveIntensity: 0 });
+    mGlow.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor;'); };
+    const groups = [vox.filter(v => !v.glow), vox.filter(v => v.glow)];
+    const meshes = groups.map((g, i) => { if (!g.length) return null; const im = new TH.InstancedMesh(geo, i ? mGlow : mBase, g.length);
+      im.castShadow = im.receiveShadow = true; im.frustumCulled = false; const c = new TH.Color(); g.forEach((v, k) => im.setColorAt(k, c.set(v.col))); scene.add(im); return im; });
+    // ordem de montagem: camada a camada (de baixo p/ cima), dentro da camada do centro para fora, com leve jitter
+    const all = vox.map(v => ({ v, key: v.y + 0.7 * Math.hypot(v.x - ox, v.z - oz) / (1 + Math.max(maxX - minX, maxZ - minZ)) + rnd() * C.jitter }));
+    const order = all.slice().sort((a, b) => a.key - b.key); order.forEach((o, i) => { o.v.t0 = C.t_drop + C.build_span * (i / Math.max(1, order.length - 1)); });
+    const h0 = C.fall_height * Math.max(bh, 4 * S) + bh, grav = C.gravity * S * 2;
+    const e = C.bounce, tLand = Math.sqrt(2 * h0 / grav), tBuilt = C.t_drop + C.build_span + tLand * (1 + 2 * e * (1 + e + e * e)) + 0.1;
+    groups[1].forEach(v => { v.c0 = new TH.Color(v.col); v.c1 = new TH.Color(v.lit || v.col); });
+    const tc = new TH.Color(), tmp = new TH.Object3D(), center = new TH.Vector3(0, bh * 0.5, 0);
+    const dmin = (2 * Math.tan(fovV * Math.PI / 360)) * Math.min(1, W / H); // tamanho angular útil (o lado mais apertado)
+    const dist = (2 * R0 * C.frame_margin) / dmin;
+
+    // HUD
+    function drawHud(t) {
+      hg.clearRect(0, 0, W, H); if (!C.hud) return;
+      const m = 0.022 * VM, L = 0.03 * VM; hg.strokeStyle = hg.fillStyle = C.hud_color; hg.lineWidth = Math.max(1.5, VM * 0.0018);
+      [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => { hg.beginPath(); hg.moveTo(x + sx * L, y); hg.lineTo(x, y); hg.lineTo(x, y + sy * L); hg.stroke(); });
+      const fs = Math.round(VM * 0.02); hg.font = `500 ${fs}px "${C.F_BODY}"`; hg.textBaseline = 'top'; hg.textAlign = 'left';
+      hg.fillText(C.hud_left, m + L * 0.8, m + L * 0.5);
+      const fr = Math.floor(t * 25), tcs = `${C.hud_right_prefix} 00:00:${String(Math.floor(fr / 25)).padStart(2, '0')}:${String(fr % 25).padStart(2, '0')}`;
+      hg.textAlign = 'right'; hg.font = `600 ${fs}px "${C.F_BODY}"`; hg.fillText(tcs, W - m - L * 0.8, m + L * 0.5);
+      hg.textBaseline = 'bottom'; hg.textAlign = 'left'; hg.font = `500 ${fs}px "${C.F_BODY}"`; hg.fillText(C.hud_chapter, m + L * 0.8, H - m - L * 1.2);
+      hg.textAlign = 'right'; hg.fillText(`${C.hud_note} · ${vox.length} blocos`, W - m - L * 0.8, H - m - L * 1.2);
+      const y = H - m - L * 0.35, x0 = m + L * 0.8, x1 = W - m - L * 0.8, n = 60;
+      for (let k = 0; k <= n; k++) { const x = lerp(x0, x1, k / n), big = k % 5 === 0; hg.fillRect(x, y - (big ? L * 0.35 : L * 0.18), 1.5, big ? L * 0.35 : L * 0.18); }
+      hg.fillStyle = C.hud_accent || '#ef4a24'; hg.fillRect(lerp(x0, x1, clamp(t / C.duration)) - 1.5, y - L * 0.5, 3, L * 0.5);
+    }
+
+    window.seek = function (t) {
+      groups.forEach((g, gi) => { const im = meshes[gi]; if (!im) return;
+        g.forEach((v, k) => { const vis = t >= v.t0; const y = drop(t, v.t0, h0, grav, C.bounce);
+          tmp.position.set((v.x - ox) * S, (v.y + 0.5) * S + y, (v.z - oz) * S); tmp.scale.setScalar(vis ? 1 : 0.0001); tmp.updateMatrix(); im.setMatrixAt(k, tmp.matrix); });
+        im.instanceMatrix.needsUpdate = true; });
+      const gl = C.glow ? eio((t - tBuilt) / 0.6) : 0;
+      if (meshes[1]) { const g = groups[1], im = meshes[1]; g.forEach((v, k) => { if (v.lit) im.setColorAt(k, tc.copy(v.c0).lerp(v.c1, gl)); });
+        if (im.instanceColor) im.instanceColor.needsUpdate = true; } mGlow.emissiveIntensity = gl * C.glow_intensity; glowLight.intensity = gl * C.glow_intensity * 6 * R0;
+      // câmera: órbita (acelera um pouco depois de montado) + leve dolly
+      const az = (C.cam_azimuth + C.cam_orbit * (t / C.duration - 0.5) + C.spin_after * eio((t - tBuilt) / Math.max(0.5, C.duration - tBuilt))) * Math.PI / 180;
+      const el = (OBJ.elev ?? C.cam_elevation) * Math.PI / 180, d = dist * C.cam_dist * (1.04 - 0.06 * eio(t / C.duration));
+      cam.position.set(center.x + Math.sin(az) * Math.cos(el) * d, center.y + Math.sin(el) * d, center.z + Math.cos(az) * Math.cos(el) * d);
+      cam.lookAt(center); renderer.render(scene, cam); drawHud(t);
+    };
+    window.seek(0);
+  }
+  if (!window.DEF) window.DEF = await fetch('cfg.json').then(r => r.json()).catch(() => ({}));
+  await build(window.CFG || {});
+  window.READY = true;
+  window.startPlayer(() => C, build);
+})();
+</script></body></html>

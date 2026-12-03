@@ -23,6 +23,7 @@ pytestmark = pytest.mark.integration
         "received",
         "claimed",
         "render_retry",
+        "operator_revision",
         "second_revision",
         "approved_insert",
         "replaced_insert",
@@ -32,6 +33,9 @@ pytestmark = pytest.mark.integration
         "uncertain",
         "quota",
         "crop_revision",
+        "review_stream",
+        "review_credit",
+        "saved_feedback",
     ],
 )
 async def test_lab_resume_requires_a_received_stage_or_failed_local_render_and_deduplicates_dispatch(
@@ -60,7 +64,7 @@ async def test_lab_resume_requires_a_received_stage_or_failed_local_render_and_d
         original = storyboard_moments(comp, ctx)
         ctx["approved_visual_insert"] = {"start_frame": 3, "end_frame": 20, "return_blend_frames": 4}
         value.update(composition=comp.model_dump(mode="json"), recovery_context=ctx, moments=original)
-    if state == "second_revision":
+    if state in {"second_revision", "saved_feedback"}:
         value["visual_round"] = 1
     if state in {"quota", "uncertain"}:
         value = {"payload": {"input": [{"content": [{"text": '{"construction_stage":"plan"}'}]}]}}
@@ -81,12 +85,13 @@ async def test_lab_resume_requires_a_received_stage_or_failed_local_render_and_d
             text("""INSERT INTO creation_lab_runs
             (id,actor_id,tenant_id,business_id,operation_id,request_hash,format,mode,
              instruction_ciphertext,budget_usd_micros,flow_version)
-            VALUES(:run,:actor,:tenant,:business,:run,:hash,'reel','automatic',:cipher,3000000,2)"""),
+            VALUES(:run,:actor,:tenant,:business,:run,:hash,:format,'automatic',:cipher,3000000,2)"""),
             {
                 "run": run,
                 "actor": actor,
                 "tenant": seeded["t1"],
                 "business": business,
+                "format": "story_video" if state == "received" else "reel",
                 "hash": "a" * 64,
                 "cipher": requests.context.seal({"instruction": "Synthetic"}),
             },
@@ -107,10 +112,13 @@ async def test_lab_resume_requires_a_received_stage_or_failed_local_render_and_d
                     "replaced_insert",
                     "resample",
                     "quota",
+                    "review_stream",
+                    "review_credit",
+                    "saved_feedback",
                     "crop_revision",
                 }
                 else "claimed"
-                if state in {"render_retry", "final_retry"}
+                if state in {"render_retry", "final_retry", "operator_revision"}
                 else state,
             },
         )
@@ -126,12 +134,72 @@ async def test_lab_resume_requires_a_received_stage_or_failed_local_render_and_d
         )
 
     async def normalize(session, row):
-        return dict(row)
+        return {**row, "max_corrections": 1}
 
     monkeypatch.setattr(requests, "normalized", normalize)
     monkeypatch.setattr(requests, "current", requests.scope)
     with pytest.raises(AuthError, match="CREATION_LAB_RECOVERY_SOURCE_MISSING"):
         await request_resume(requests, actor, uuid4())
+    if state == "saved_feedback":
+        from app.schemas.motion_production import MotionReview
+        from app.tests.unit.test_motion_ai import review_data
+
+        prior = uuid4()
+        review_op = uuid5(prior, "visual-review")
+        report = MotionReview.model_validate(review_data(revise=True)).model_dump(mode="json")
+        async with admin.begin() as session:
+            await session.execute(text("UPDATE creation_lab_runs SET execution_event_id=:prior, "
+                "failure_code='MOTION_STORYBOARD_VISUAL_REVISION_REQUIRED' WHERE id=:run"), {"prior": prior, "run": run})
+            await session.execute(text("INSERT INTO creation_lab_effects(id,run_id,kind,state,request_hash,reserved_usd_micros) "
+                "VALUES(:id,:run,'review','received',:hash,0)"), {"id": review_op, "run": run, "hash": "a"*64})
+            for key, linked, stage, slot, payload in (
+                (prior, operation, "storyboard_recovery", "evidence", {}),
+                (uuid5(prior, "review-feedback"), None, "storyboard_recovery", "evidence",
+                 {"source": str(operation), "primary_gap": report["issues"][0]}),
+                (uuid4(), review_op, "review", "response", {"review": report}),
+            ):
+                await session.execute(text("INSERT INTO creation_lab_trace "
+                    "(id,run_id,effect_id,stage,slot,payload_ciphertext) VALUES(:id,:run,:effect,:stage,:slot,:data)"),
+                    {"id": key, "run": run, "effect": linked, "stage": stage, "slot": slot,
+                     "data": requests.context.seal({"value": payload})})
+        with pytest.raises(AuthError, match="VISUAL_REVISION_LIMIT"):
+            await request_resume(requests, actor, operation, uuid5(operation, "apply-saved-review"))
+        attempt = uuid5(operation, "apply-saved-review:round-2")
+        first = await request_resume(requests, actor, operation, attempt, authorize_second_visual_round=True)
+        assert first["state"] == "queued"
+        assert first == await request_resume(requests, actor, operation, attempt, authorize_second_visual_round=True)
+        return
+    if state in {"review_stream", "review_credit"}:
+        from app.services.creation_lab_motion_resume import resume_id
+
+        funded = state == "review_credit"
+        prior = resume_id(run, uuid5(operation, "authorized-review-retry")) if funded else operation
+        attempt = uuid5(operation, "funded-review-retry" if funded else "authorized-review-retry")
+        failure = "MOTION_AI_CREDITS_EXHAUSTED" if funded else "MOTION_AI_STREAM_INCOMPLETE"
+        review = uuid5(prior, "visual-review")
+        async with admin.begin() as session:
+            await session.execute(text(
+                "UPDATE creation_lab_runs SET execution_event_id=:prior,failure_code=:failure WHERE id=:run"
+            ), {"prior": prior, "failure": failure, "run": run})
+            await session.execute(text(
+                "INSERT INTO creation_lab_effects(id,run_id,kind,provider,state,request_hash,reserved_usd_micros) "
+                "VALUES(:id,:run,'review','openai',:state,:hash,850000)"
+            ), {"id": review, "run": run, "state": "received" if funded else "uncertain", "hash": "a"*64})
+        if funded:
+            with pytest.raises(AuthError, match="SOURCE_MISSING"):
+                await request_resume(requests, actor, operation, attempt)
+            refusal = {"error_code": failure, "raw_response_base64": base64.b64encode(
+                b'{"error":{"code":"credit_balance_exhausted"}}'
+            ).decode()}
+            async with admin.begin() as session:
+                await session.execute(text(
+                    "INSERT INTO creation_lab_trace(id,run_id,effect_id,stage,slot,payload_ciphertext) "
+                    "VALUES(:id,:run,:review,'review','response',:cipher)"
+                ), {"id": uuid4(), "run": run, "review": review, "cipher": requests.context.seal({"value": refusal})})
+        first = await request_resume(requests, actor, operation, attempt)
+        assert first["state"] == "queued"
+        assert first == await request_resume(requests, actor, operation, attempt)
+        return
     if state == "final_retry":
         from app.services.creation_lab_motion_resume import retry_approved_render
 
@@ -326,6 +394,19 @@ async def test_lab_resume_requires_a_received_stage_or_failed_local_render_and_d
             changed = (b"1111ftyp1111", *insert[1:])
             again = await request_resume(requests, actor, operation, uuid4(), approved_insert=changed)
             assert again["state"] == "queued"
+        return
+    if state == "operator_revision":
+        async with admin.begin() as session:
+            await session.execute(
+                text("UPDATE creation_lab_runs SET state='failed', failure_code='MOTION_RENDER_EXECUTION_FAILED', "
+                     "execution_event_id=:op WHERE id=:run"),
+                {"run": run, "op": operation},
+            )
+        note = "Na segunda cena, a forma cobre o texto."
+        key = uuid5(operation, "operator-storyboard-revision:" + digest(note))
+        result = await request_resume(requests, actor, operation, key, additional_visual_direction=note)
+        assert result["state"] == "queued"
+        assert result == await request_resume(requests, actor, operation, key, additional_visual_direction=note)
         return
     if state == "render_retry":
         async with admin.begin() as session:

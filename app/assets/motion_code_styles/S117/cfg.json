@@ -1,0 +1,92 @@
+{
+  "duration": 7.5,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#fbfbfc",
+    "ink": "#121212",
+    "accent": "#e8590c",
+    "muted": "#9a9a9a"
+  },
+  "fonts": {
+    "display": "Inter",
+    "body": "Inter"
+  },
+  "texts": {
+    "title": "Seus apps",
+    "title2": "não conversam entre si.",
+    "brand": "suamarca",
+    "tagline": "conecta tudo."
+  },
+  "images": {},
+  "icons": [
+    {
+      "kind": "drive",
+      "p1": [0.2, 0.62],
+      "p2": [0.08, 0.45],
+      "depth": 0.1,
+      "t_in": 0.1
+    },
+    {
+      "kind": "sheet",
+      "p1": [0.45, 0.5],
+      "p2": [0.38, 0.42],
+      "depth": 0,
+      "t_in": 0.25
+    },
+    {
+      "kind": "mail",
+      "p1": [0.64, 0.21],
+      "p2": [0.52, 0.08],
+      "depth": 0.2,
+      "t_in": 0.4
+    },
+    {
+      "kind": "calendar",
+      "p1": [0.86, 0.28],
+      "p2": [0.88, 0.16],
+      "depth": 0.3,
+      "t_in": 0.55
+    },
+    {
+      "kind": "crm",
+      "p1": [0.75, 0.58],
+      "p2": [0.6, 0.5],
+      "depth": 1,
+      "t_in": 0.7
+    },
+    {
+      "kind": "notes",
+      "p1": [1.08, 0.7],
+      "p2": [0.94, 0.66],
+      "depth": 0.4,
+      "t_in": 2.55
+    },
+    {
+      "kind": "chat",
+      "p1": [0.25, 1.1],
+      "p2": [0.26, 0.9],
+      "depth": 0.4,
+      "t_in": 2.65
+    },
+    {
+      "kind": "board",
+      "p1": [0.7, 1.1],
+      "p2": [0.62, 0.94],
+      "depth": 0.4,
+      "t_in": 2.75
+    }
+  ],
+  "pairs": [
+    [0, 1],
+    [2, 4],
+    [3, 5],
+    [6, 7],
+    [1, 4]
+  ],
+  "t_title": 0.2,
+  "t_net": 2.5,
+  "t_lines": 3.1,
+  "line_gap": 0.22,
+  "t_title2": 2.9,
+  "t_brand": 5.2
+}

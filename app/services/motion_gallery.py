@@ -114,9 +114,36 @@ _DELIVERY_RULES = (
 RULES = _BRIEF_RULES + _LEGACY_PALETTE + _DIRECTION_RULES + _LEGACY_TYPE + _DELIVERY_RULES
 
 
+def choose_reference(instruction: str, *, promo: bool = False) -> dict[str, Any]:
+    """Rank the brief against the gallery authors' intended uses, with stable ties."""
+    import math
+    import re
+    import unicodedata
+    from collections import Counter
+
+    def words(value: str) -> set[str]:
+        normalized = unicodedata.normalize("NFKD", value.casefold()).encode("ascii", "ignore").decode()
+        return {w for w in re.findall(r"[a-z0-9]+", normalized) if len(w) > 2 and w not in
+                {"para", "com", "uma", "que", "dos", "das", "por", "video", "reel", "story", "como"}}
+
+    profiles = json.loads((REFERENCE_ROOT / "profiles.json").read_text())
+    directions = json.loads((REFERENCE_ROOT / "directions.json").read_text())
+    terms = words(instruction)
+    documents = {slug: words(slug + " " + use) for slug, use in directions.items()}
+    counts = Counter(term for document in documents.values() for term in document)
+    fallback = "showreel" if promo else "barco-e-montanha"
+    scores = {slug: sum(math.log(len(documents) / counts[t]) for t in sorted(terms & document))
+              for slug, document in documents.items()}
+    for slug in documents:
+        if slug.replace("-", " ") in instruction.casefold().replace("-", " "):
+            return profiles[slug]
+    best = max(scores, key=lambda slug: (scores[slug], slug == fallback))
+    return profiles[best if scores[best] >= 2.5 else fallback]
+
+
 def reference_media(reference: dict[str, Any], *, video: bool = False) -> bytes:
     slug = reference["slug"]
-    if slug not in {"showreel", "barco-e-montanha"}:
+    if slug not in json.loads((REFERENCE_ROOT / "profiles.json").read_text()):
         raise AuthError("MOTION_MOVEMENT_REFERENCE_CHANGED", 409)
     extension, field = ("mp4", "preview_sha256") if video else ("jpg", "filmstrip_sha256")
     data = (REFERENCE_ROOT / f"{slug}.{extension}").read_bytes()
@@ -309,9 +336,7 @@ def capture_brief(
     brief["envelope"].update(
         resolve_archetype(instruction, previous_archetype, promo=brief["envelope"]["identity_id"] == PROMO)
     )
-    profiles = json.loads((REFERENCE_ROOT / "profiles.json").read_text())
-    slug = "showreel" if brief["envelope"]["identity_id"] == PROMO else "barco-e-montanha"
-    brief["motion_reference"] = profiles[slug]
+    brief["motion_reference"] = choose_reference(instruction, promo=brief["envelope"]["identity_id"] == PROMO)
     brief["retention_spine"] = deepcopy(SPINE)
     brief["registry_sha256"] = digest({"gallery": REGISTRY, "archetypes": ARCHETYPES, "spine": SPINE})
     editorial = snapshot.get("video_reel_contract", {}).get("version") == "motion-video-reel-v5"

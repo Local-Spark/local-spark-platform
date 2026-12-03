@@ -1,0 +1,25 @@
+{
+  "duration": 7.5,
+  "aspect": "auto",
+  "palette": { "bg": "#0c0a11", "ink": "#ecebf2", "accent": "#f08a4b", "accent2": "#ff2e55", "muted": "#8a8796", "term": "#141318", "card": "#24203a", "icon": "#7fe0d0" },
+  "fonts": { "display": "Inter", "body": "JetBrains Mono" },
+  "texts": {
+    "section": "00 · O CURSOR",
+    "window_title": "~/suamarca — zsh",
+    "shell_line": "~/suamarca $ claude",
+    "prompt": "faz um vídeo mostrando tudo o que você sabe fazer",
+    "cards": [
+      {"tag": "SEM", "label": "CÂMERA", "icon": "camera"},
+      {"tag": "SEM", "label": "SOFTWARE DE ANIMAÇÃO", "icon": "curve"},
+      {"tag": "SEM", "label": "TIMELINE DE EDIÇÃO", "icon": "timeline"}
+    ]
+  },
+  "images": {},
+  "t_type": 0.7,
+  "cps": 22,
+  "t_cards": 3.6,
+  "d_card_stagger": 0.32,
+  "t_slash": 5.0,
+  "d_slash_stagger": 0.22,
+  "seed": 9
+}

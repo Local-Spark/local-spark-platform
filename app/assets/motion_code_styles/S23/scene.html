@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S23 · cursor-director — UI-produto (FACTS S23, lote C).
+  Um cursor real dirige a cena: arco leve no trajeto, clique com mola rápida (dip ~13%),
+  arrasto de slider com o valor respondendo ao vivo, solta e o mundo assenta (o knob volta
+  por mola DE ONDE ESTAVA até o encaixe). Toda mudança na tela tem causa visível.
+  UI recriada (esquemática), com rótulo na tela.
+  Determinismo: tudo o que muda (toggle, ripple, selo + pulso, slider, números, minibarra,
+  cursor) é redesenhado por inteiro num único canvas a cada seek; o que é estático (cartões,
+  títulos e rótulos) é pintado/posto uma vez e nunca mais tocado. Sem will-change.
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Space Grotesk"; src: url("../_fonts/SpaceGrotesk.ttf"); font-weight: 300 700; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; }
+  .t { position: absolute; white-space: nowrap; }
+  #ptitle { left: 278px; top: 314px; font: 660 46px/1 "Inter", sans-serif; }
+  #psub { left: 278px; top: 380px; font: 460 30px/1 "Inter", sans-serif; }
+  #lab1 { left: 278px; top: 478px; font: 540 44px/1 "Inter", sans-serif; }
+  #lab2 { left: 278px; top: 664px; font: 540 44px/1 "Inter", sans-serif; }
+  #bigcap { left: 1154px; top: 628px; font: 460 34px/1 "Inter", sans-serif; }
+  #tag { left: 220px; bottom: 66px; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .14em; }
+</style></head>
+<body>
+<canvas id="bgc" width="1920" height="1080"></canvas>
+<div class="t" id="ptitle"></div><div class="t" id="psub"></div>
+<div class="t" id="lab1"></div><div class="t" id="lab2"></div>
+<div class="t" id="bigcap"></div><div class="t" id="tag"></div>
+<canvas id="dyn" width="1920" height="1080"></canvas>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.018*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 7.0,
+    paper: "#f1ede3", ink: "#23201b", accent: "#e2531f",   // card (opcional no CFG): derivado do papel se ausente
+    ptitle: "Assistente de IA — Preferências",
+    psub: "controles do modo autônomo",
+    lab_toggle: "Modo agente",
+    lab_slider: "Autonomia",
+    chip: "AGENTE ATIVO",
+    bigcap: "das tarefas sem revisão",
+    tag: "INTERFACE RECRIADA — DEMONSTRAÇÃO",
+    target_pct: 70, drag_over: 3,       // arrasta até 73 e, ao soltar, o knob volta por mola até 70
+    t_move1: 0.60, t_click: 1.50, t_move2: 2.70, t_press: 3.32, t_drag_end: 4.80, t_park: 5.32, d_park: 0.80
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const U = window.CFG || {};
+  const { clamp, lerp, inv, sp, P, spring, easeInOut, easeOut } = window.CM;
+  const $ = id => document.getElementById(id);
+  // ---- cores: TODA cor secundária derivada de paper/ink/accent pelo _kit (contraste WCAG medido);
+  // o cartão também é derivado do papel se o CFG não trouxer um
+  const KIT = window.KIT;
+  const TH = KIT.theme({ paper: C.paper, ink: C.ink, accent: C.accent });
+  const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); };
+  const mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+  const css = (c, al) => al === undefined ? "rgb(" + c.join(",") + ")" : "rgba(" + c.join(",") + "," + al + ")";
+  const PAPER = rgb(C.paper), INK = rgb(C.ink), ACC = rgb(C.accent);
+  const DARK = (0.2126 * PAPER[0] + 0.7152 * PAPER[1] + 0.0722 * PAPER[2]) / 255 < 0.5;
+  const CARD = U.card ? rgb(U.card) : (DARK ? mix(PAPER, INK, 0.07) : mix(PAPER, [255, 253, 248], 0.55));
+  const cardHex = KIT.rgb2hex(CARD);
+  const inkOnCard = KIT.ensureContrast(C.ink, cardHex, 4.5);      // texto principal sobre o cartão
+  const SHADE = DARK ? mix(PAPER, [0, 0, 0], 0.8) : INK;          // sombra: tinta no claro, papel escurecido no escuro
+  const K = {
+    card: css(CARD), soft: U.ink_soft || KIT.ensureContrast(TH.soft, cardHex, 4.5),
+    tag: TH.soft, onAccent: TH.onAccent,
+    line: css(INK, 0.14), track: css(INK, 0.16), togOff: css(INK, 0.20), togFrom: mix(CARD, INK, 0.2)
+  };
+  document.body.style.background = C.paper;
+  [["ptitle", C.ptitle, inkOnCard], ["psub", C.psub, K.soft], ["lab1", C.lab_toggle, inkOnCard], ["lab2", C.lab_slider, inkOnCard],
+   ["bigcap", C.bigcap, K.soft], ["tag", C.tag, K.tag]].forEach(([id, s, col]) => {
+    $(id).textContent = s; $(id).style.color = col; });
+
+  // geometria em coordenadas de página (1920x1080)
+  const PANEL = { x: 220, y: 260, w: 784, h: 564 }, READ = { x: 1092, y: 260, w: 612, h: 564 };
+  const TOG = { x: 822, y: 468, w: 124, h: 66 }, togC = { x: 884, y: 501 };
+  const SL = { x0: 278, y: 736, w: 668 };                       // trilho do slider (centro vertical em y)
+  const knobX = p => SL.x0 + 5 + (SL.w - 10) * p / 100;           // centro do knob
+  const CHIP = { x: 1150, y: 312, h: 62, padX: 24, f: 32, lines: [C.chip], lh: 34, base: 43 };
+  const BIG = { x: 1150, base: 592 }, MINI = { x: 1154, y: 696, w: 488, h: 10 };
+  const VAL = { right: 942, base: 704 };
+  const TARGET = clamp(C.target_pct, 0, 100), PEAK = Math.min(100, TARGET + Math.max(0, C.drag_over));
+
+  // ---- ajuste MEDIDO dos textos de UI (uma vez, depois das fontes); linhas descem se o cabeçalho crescer
+  function fitText(el, f0, fmin, maxw, lh, f2min) {       // 1 linha até fmin; senão 2 linhas equilibradas (≥ f2min)
+    let f = f0; el.style.whiteSpace = "nowrap"; el.style.width = "auto"; el.style.fontSize = f + "px";
+    while (el.scrollWidth > maxw && f > fmin) { f -= 1; el.style.fontSize = f + "px"; }
+    if (el.scrollWidth > maxw) {
+      f = Math.min(f0, fmin); el.style.whiteSpace = "normal"; el.style.width = maxw + "px"; el.style.textWrap = "balance";
+      el.style.lineHeight = lh; el.style.fontSize = f + "px";
+      while ((el.scrollWidth > maxw || el.offsetHeight > f * parseFloat(lh) * 2 + 2) && f > f2min) { f -= 1; el.style.fontSize = f + "px"; }
+    }
+    return el.offsetHeight;
+  }
+  function fit() {
+    const pt = $("ptitle"), ps = $("psub"), l1 = $("lab1"), l2 = $("lab2"), bc = $("bigcap");
+    const hT = fitText(pt, 46, 36, 672, "1.08", 32);
+    ps.style.top = Math.round(314 + hT + (hT > 50 ? 14 : 20)) + "px";
+    const hS = fitText(ps, 30, 28, 672, "1.15", 28);
+    const dY = Math.max(0, Math.round(ps.offsetTop + hS + 36 - 468));   // cabeçalho grande: linhas descem
+    TOG.y += dY; togC.y += dY; SL.y += dY; VAL.base += dY;
+    const h1 = fitText(l1, 44, 36, TOG.x - 24 - 278, "1.05", 32);
+    l1.style.top = Math.round(togC.y - h1 / 2) + "px";
+    g.font = '560 40px "JetBrains Mono"';
+    const h2 = fitText(l2, 44, 36, VAL.right - g.measureText("100%").width - 24 - 278, "1.05", 32);
+    l2.style.top = Math.round(SL.y - 6 - 22 - h2) + "px";
+    // selo: 32 -> 28 px numa linha (largura interna do cartão); senão 2 linhas de 28 px
+    const maxT = READ.w - 2 * 56 - 2 * CHIP.padX;
+    const meas = f => { g.font = "700 " + f + 'px "Inter"'; g.letterSpacing = (0.08 * f) + "px"; };
+    let f = 32; meas(f);
+    while (g.measureText(C.chip).width > maxT && f > 28) { f -= 1; meas(f); }
+    let lines = [C.chip];
+    if (g.measureText(C.chip).width > maxT) {
+      const w = C.chip.split(" "); let best = null;
+      for (let k = 1; k < w.length; k++) {
+        const a = w.slice(0, k).join(" "), b = w.slice(k).join(" ");
+        const m = Math.max(g.measureText(a).width, g.measureText(b).width);
+        if (!best || m < best.m) best = { m, lines: [a, b] };
+      }
+      if (best) lines = best.lines;
+    }
+    CHIP.f = f; CHIP.lines = lines; CHIP.lh = Math.round(f * 1.12);
+    chipW = Math.round(Math.max(...lines.map(s => g.measureText(s).width)) + 2 * CHIP.padX);
+    CHIP.h = lines.length === 1 ? 62 : Math.round(30 + CHIP.lh * lines.length);
+    CHIP.base = lines.length === 1 ? 43 : Math.round(15 + f * 0.95);
+    g.letterSpacing = "0px";
+    // legenda do número: 34 -> 28 px; senão 2 linhas e a minibarra desce
+    const hB = fitText(bc, 34, 28, MINI.w, "1.12", 28);
+    MINI.y = Math.max(696, Math.round(628 + hB + 16));
+  }
+  const PARK0 = { x: 1700, y: 924 };
+
+  const rrp = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+  // ---- camada estática (uma vez): cartões com sombra e borda, trilhos vazios
+  function paintStatic() {
+    const g = $("bgc").getContext("2d");
+    for (const b of [PANEL, READ]) {
+      g.fillStyle = K.card;
+      for (const [oy, blur, a] of [[22, 48, 0.10], [3, 6, 0.06]]) {
+        g.save(); g.shadowColor = css(SHADE, DARK ? a * 2.5 : a); g.shadowBlur = blur; g.shadowOffsetY = oy;
+        rrp(g, b.x, b.y, b.w, b.h, 20); g.fill(); g.restore();
+      }
+      rrp(g, b.x, b.y, b.w, b.h, 20); g.fill();
+      g.strokeStyle = K.line; g.lineWidth = 2; rrp(g, b.x + 1, b.y + 1, b.w - 2, b.h - 2, 19); g.stroke();
+    }
+    g.fillStyle = K.track;
+    rrp(g, SL.x0, SL.y - 6, SL.w, 12, 6); g.fill();
+    rrp(g, MINI.x, MINI.y, MINI.w, MINI.h, 5); g.fill();
+  }
+
+  const dc = $("dyn"), g = dc.getContext("2d");
+  const cursorPath = new Path2D("M2 1 L2 26 L8.4 20.2 L12.2 30 L16.4 28.2 L12.6 18.8 L21 18.2 Z");
+  let chipW = 0;
+
+  // trajeto com arco perpendicular (quíntica + sin(pi u) * 6%)
+  function leg(A, B, u) {
+    const e = easeInOut(u), dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+    const px = -dy / L, py = dx / L, a = Math.sin(Math.PI * e) * 0.06 * L;
+    return { x: A.x + dx * e + px * a, y: A.y + dy * e + py * a };
+  }
+  // dip do clique: pressiona rápido, solta mais lento
+  const dip = (t, t0, dur) => clamp(sp(t, t0, [70, 0.9])) - clamp(sp(t, t0 + dur, [28, 0.8]));
+
+  // valor do slider: função do cursor enquanto segura; ao soltar, volta por mola de onde estava
+  function value(t) {
+    if (t <= C.t_drag_end) return clamp(PEAK * easeInOut(inv(C.t_press, C.t_drag_end, t)), 0, 100);
+    const u = spring(t - C.t_drag_end, 22, 0.72);
+    const v = PEAK + (TARGET - PEAK) * u;
+    return clamp(Math.abs(v - TARGET) < 0.02 ? TARGET : v, 0, 100);
+  }
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, 1920, 1080);
+    g.lineCap = "round"; g.lineJoin = "round";
+    // ---- toggle (causado pelo clique)
+    const uT = sp(t, C.t_click, P.MORPH);
+    g.fillStyle = uT < 0.02 ? K.togOff : css(K.togFrom.map((v, k) => Math.round(lerp(v, ACC[k], clamp(uT)))));
+    rrp(g, TOG.x, TOG.y, TOG.w, TOG.h, 33); g.fill();
+    g.fillStyle = K.card; g.beginPath(); g.arc(TOG.x + 8 + 25 + uT * 58, TOG.y + 33, 25, 0, 6.2832); g.fill();
+    // ripple no ponto do clique
+    const ur = inv(C.t_click, C.t_click + 0.55, t);
+    if (ur > 0 && ur < 0.86) {
+      g.globalAlpha = 0.55 * (1 - ur / 0.86); g.strokeStyle = C.accent; g.lineWidth = 4;
+      g.beginPath(); g.arc(togC.x, togC.y, 12 + 80 * easeOut(ur), 0, 6.2832); g.stroke(); g.globalAlpha = 1;
+    }
+    // ---- selo AGENTE ATIVO: entra por máscara (consequência do clique)
+    let uC = sp(t, C.t_click + 0.10, P.MORPH); if (uC > 0.999) uC = 1;
+    if (uC > 0.001) {
+      g.save(); g.beginPath(); g.rect(CHIP.x - 4, CHIP.y - 4, (chipW + 8) * clamp(uC), CHIP.h + 8); g.clip();
+      g.fillStyle = C.accent; rrp(g, CHIP.x, CHIP.y, chipW, CHIP.h, 10); g.fill();
+      g.fillStyle = K.onAccent; g.font = "700 " + CHIP.f + 'px "Inter"'; g.letterSpacing = (0.08 * CHIP.f) + "px";
+      g.textAlign = "left"; g.textBaseline = "alphabetic";
+      CHIP.lines.forEach((ln, k) => g.fillText(ln, CHIP.x + CHIP.padX, CHIP.y + CHIP.base + k * CHIP.lh));
+      g.letterSpacing = "0px"; g.restore();
+    }
+    // pulso único no selo, causado pela soltura do slider
+    const up = inv(C.t_drag_end + 0.10, C.t_drag_end + 0.70, t);
+    if (up > 0 && up < 1) {
+      const cxp = CHIP.x + chipW / 2, cyp = CHIP.y + CHIP.h / 2, s = 1 + 0.32 * easeOut(up);
+      const w = (chipW + 12) * s, h = (CHIP.h + 12) * s;
+      g.globalAlpha = (1 - up) * 0.7; g.strokeStyle = C.accent; g.lineWidth = 4;
+      rrp(g, cxp - w / 2, cyp - h / 2, w, h, 12 * s); g.stroke(); g.globalAlpha = 1;
+    }
+    // ---- slider (preenchimento + knob), valor e leituras
+    const pct = value(t), kx = knobX(pct);
+    const fw = SL.w * pct / 100;
+    if (fw > 0.5) { g.fillStyle = C.accent; rrp(g, SL.x0, SL.y - 6, Math.max(12, fw), 12, 6); g.fill(); }
+    g.fillStyle = C.ink; g.beginPath(); g.arc(kx, SL.y, 28, 0, 6.2832); g.fill();
+    g.fillStyle = K.card; g.beginPath(); g.arc(kx, SL.y, 24, 0, 6.2832); g.fill();
+    const shown = Math.round(pct);
+    g.fillStyle = inkOnCard; g.font = '560 40px "JetBrains Mono"'; g.textAlign = "right"; g.textBaseline = "alphabetic";
+    g.fillText(shown + "%", VAL.right, VAL.base);
+    let uPop = dip(t, C.t_drag_end, 0.14); if (uPop < 0.002) uPop = 0;
+    g.font = '700 190px "Space Grotesk"'; g.textAlign = "left";
+    g.fillText(shown + "%", BIG.x, BIG.base - 8 * uPop);
+    if (pct > 0.05) { g.fillStyle = C.accent; rrp(g, MINI.x, MINI.y, Math.max(10, MINI.w * pct / 100), MINI.h, 5); g.fill(); }
+    // ---- cursor (sempre no quadro)
+    let pos;
+    const rel = { x: knobX(PEAK), y: SL.y };                            // onde o dedo soltou (≤ 100%)
+    if (t < C.t_move1) pos = PARK0;
+    else if (t < C.t_click) pos = leg(PARK0, togC, inv(C.t_move1, C.t_click - 0.06, t));
+    else if (t < C.t_move2) pos = togC;
+    else if (t < C.t_press) pos = leg(togC, { x: knobX(0), y: SL.y }, inv(C.t_move2, C.t_press - 0.05, t));
+    else if (t < C.t_drag_end) pos = { x: kx, y: SL.y };                // no arraste o valor é função do cursor
+    else if (t < C.t_park) pos = rel;
+    else pos = leg(rel, PARK0, inv(C.t_park, C.t_park + C.d_park, t));
+    const d1 = dip(t, C.t_click, 0.16), d2 = dip(t, C.t_press, C.t_drag_end - C.t_press);
+    let cs = 1 - 0.13 * clamp(d1 + d2); if (cs > 0.998) cs = 1;
+    g.save(); g.translate(pos.x, pos.y); g.scale(cs, cs); g.translate(-4, -2); g.scale(2, 2);
+    g.fillStyle = C.ink; g.fill(cursorPath);
+    g.strokeStyle = K.card; g.lineWidth = 2.4; g.lineJoin = "round"; g.stroke(cursorPath);
+    g.restore();
+  };
+
+  Promise.all([
+    document.fonts.load('660 46px "Inter"'), document.fonts.load('540 44px "Inter"'), document.fonts.load('700 32px "Inter"'),
+    document.fonts.load('460 34px "Inter"'), document.fonts.load('460 30px "Inter"'),
+    document.fonts.load('700 190px "Space Grotesk"'), document.fonts.load('560 40px "JetBrains Mono"'),
+    document.fonts.load('500 28px "JetBrains Mono"'), document.fonts.load('700 28px "Inter"')
+  ]).then(() => document.fonts.ready).then(() => {
+    fit(); paintStatic();
+    window.seek(0); window.READY = true;
+  });
+})();
+</script>
+</body></html>

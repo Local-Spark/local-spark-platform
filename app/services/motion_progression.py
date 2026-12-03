@@ -51,6 +51,41 @@ def editorial_images(scene: Any) -> frozenset[str]:
     )
 
 
+def _screen_transition(scene: Any, *, outgoing: bool) -> dict[str, tuple[float, float]]:
+    from app.services.motion_video_capabilities import state
+
+    layout = scene.video_layout
+    result = {}
+    if layout.design is None:
+        return result
+    elements = {element.id: element for element in scene.elements}
+    for layer in layout.design.layers:
+        if layer.z_index <= 10 or layer.shape != "rectangle" or layer.box.model_dump() != {
+            "x": 0, "y": 0, "width": 1, "height": 1
+        }:
+            continue
+        element = elements[layer.element_id]
+        beat = element.beats[-1 if outgoing else 0]
+        a, b = state(beat.start_state), state(beat.end_state)
+        if any(point["x"] or point["y"] or point.get("scale", 1) != 1 for point in (a, b)):
+            continue
+        if beat.end_ms - beat.start_ms >= 100:
+            result[layer.color] = a["opacity"], b["opacity"]
+    return result
+
+
+def screen_handoff(before: Any, after: Any) -> bool:
+    # The source can stay continuous beneath an editorial surface crossing the cut.
+    preceding = _screen_transition(before, outgoing=True)
+    following = _screen_transition(after, outgoing=False)
+    for color in preceding.keys() & following.keys():
+        start, left_edge = preceding[color]
+        right_edge, end = following[color]
+        if min(left_edge, right_edge) >= 0.95 and min(start, end) <= 0.05:
+            return True
+    return False
+
+
 def signature(scene: Any) -> tuple[Any, ...]:
     layout = scene.video_layout
     if layout is None or layout.edit is None:
@@ -121,7 +156,10 @@ def validate_progression(artifact: HTMLMotionComposition | MotionConstructionPla
     if plan is None:
         raise AuthError("MOTION_VIDEO_PROGRESSION_REQUIRED", 409)
     thirds = [next(s for s in plan.scenes if s.start_ms <= plan.duration_ms * n / 6 < s.end_ms) for n in (1, 3, 5)]
-    if not all(differs(signature(a), signature(b)) for a, b in zip(thirds, thirds[1:], strict=False)):
+    if not all(
+        differs(signature(a), signature(b)) or (a.end_ms == b.start_ms and screen_handoff(a, b))
+        for a, b in zip(thirds, thirds[1:], strict=False)
+    ):
         raise AuthError("MOTION_VIDEO_PROGRESSION_REQUIRED", 409)
     for index, scene in enumerate(plan.scenes):
         record = scene.scene_record

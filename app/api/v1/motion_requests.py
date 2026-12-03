@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse
 
 from app.api.deps import Actor
 from app.schemas.motion_preparation import MotionCheckpointDecision
-from app.schemas.motion_production import MotionRequest, MotionRequestRead
+from app.schemas.motion_production import MotionRequestRead, OwnerMotionRequest
 from app.schemas.motion_storyboards import StoryboardDecision, StoryboardRead
 from app.services.motion_requests import MotionRequestService
 from app.services.motion_storyboards import MotionStoryboards
@@ -30,7 +30,7 @@ async def list_motion(
 
 @motion_router.post("", response_model=MotionRequestRead, status_code=202)
 async def request_motion(
-    tenant_id: UUID, business_id: UUID, body: MotionRequest, request: Request, response: Response, actor: Actor
+    tenant_id: UUID, business_id: UUID, body: OwnerMotionRequest, request: Request, response: Response, actor: Actor
 ) -> MotionRequestRead:
     response.headers["Cache-Control"] = "no-store"
     return await MotionRequestService(request.app.state.settings, request.app.state.database).create(

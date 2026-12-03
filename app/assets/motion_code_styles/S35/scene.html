@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S35 · ascii-crt — a cena vira grade de CARACTERES: um toro 3D girando é amostrado em grade
+  e a luminância vira rampa ASCII (" .:-=+*#%@") em fósforo verde sobre terminal CRT
+  (scanlines <= 8%, curvatura de barril sutil, dim de borda). A animação acontece NA CENA-FONTE
+  (rotação do toro em função pura de t, em três lances com pausas mecânicas curtas); o pass ASCII
+  é função pura. Texto essencial vai em overlay LIMPO, nunca em ASCII. Sem glitch/RGB split.
+  O log é o do motor real desta série (engine/render.py): comando e o formato exato da saída.
+  FACTS S35 (run 2026-09-28-opus55-50-code-motion-styles).
+  CFG = { duration, phosphor ("green"|"amber"), bg, accent, kicker, title, sub, log: [linhas], log_ok, grid,
+          segs: [[t0, t1, giro], ...], t_log }
+-->
+<style>
+  @font-face { font-family: "JBMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  @font-face { font-family: "SpaceG"; src: url("../_fonts/SpaceGrotesk.ttf"); font-weight: 300 700; }
+  :root { --bg: #0a0f0b; --accent: #e4a63c; --ph: #7cec9a; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  #crt { position: absolute; inset: 0; }
+  #overlay { position: absolute; left: 1120px; top: 262px; width: 700px; }
+  #overlay .kicker { font: 600 28px/1 "JBMono", monospace; letter-spacing: .3em; color: color-mix(in srgb, var(--ph) 52%, var(--bg)); margin-bottom: 26px; white-space: nowrap; }
+  #overlay .title { font: 640 100px/1.02 "SpaceG", sans-serif; letter-spacing: -0.02em; color: color-mix(in srgb, var(--ph) 30%, #f1f2ea); white-space: nowrap; }
+  #overlay .sub { margin-top: 22px; font: 400 42px/1.25 "SpaceG", sans-serif; color: color-mix(in srgb, var(--ph) 74%, var(--bg)); text-wrap: balance; }
+  #overlay .rule { height: 3px; background: var(--accent); margin-top: 30px; transform-origin: 0 50%; }
+  #log { position: absolute; left: 1120px; top: 700px; width: 720px; font: 500 28px/1.6 "JBMono", monospace; color: color-mix(in srgb, var(--ph) 66%, var(--bg)); }
+  #log .ln { overflow: hidden; white-space: pre; padding-bottom: 2px; }
+  #log .ln span { display: inline-block; }
+  #log .ok { color: var(--accent); }
+  #scan { position: absolute; inset: 0; pointer-events: none; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,.42) 100%); }
+</style></head>
+<body>
+<canvas id="crt" width="1920" height="1080"></canvas>
+<canvas id="scan" width="1920" height="1080"></canvas>
+<div id="overlay"><div class="kicker"></div><div class="title"></div><div class="sub"></div><div class="rule"></div></div>
+<div id="log"></div>
+<div id="vig"></div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv } = window.CM;
+  const D = {
+    duration: 6.0,
+    phosphor: "green",
+    bg: "#0a0f0b", accent: "#e4a63c",   // fundo do terminal e acento (régua + linha ok); o resto deriva do fósforo
+    kicker: "MODO TERMINAL",
+    title: "Claude Code",
+    sub: "motion em código, renderizado no terminal",
+    // comando real do motor desta série (engine/render.py) e o formato exato da linha que ele imprime
+    log: ["$ python3 render.py cena.html cfg.json \\", "    saida.mp4 --fps 25 --sub 4"],
+    log_ok: null,          // null = "saida.mp4: <quadros> quadros @ 25 fps, sub=4" calculado da duração
+    grid: [150, 84],
+    segs: [[-0.45, 1.36, 2.1], [1.86, 3.34, 2.2], [3.84, 5.34, 2.0]],
+    t_log: [1.98, 3.96]
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  for (const k of ['bg', 'accent']) document.documentElement.style.setProperty('--' + k, C[k]);
+  const okLine = C.log_ok || `saida.mp4: ${Math.round(C.duration * 25)} quadros @ 25 fps, sub=4`;
+
+  document.querySelector('#overlay .kicker').textContent = C.kicker;
+  document.querySelector('#overlay .title').textContent = C.title;
+  document.querySelector('#overlay .sub').textContent = C.sub;
+  const logEl = document.getElementById('log');
+  const lines = [...C.log, okLine].map((s, i, arr) => {
+    const d = document.createElement('div'); d.className = 'ln';
+    const sp = document.createElement('span'); sp.textContent = s;
+    if (i === arr.length - 1) sp.className = 'ok';
+    d.appendChild(sp); logEl.appendChild(d);
+    return sp;
+  });
+
+  const PH = C.phosphor === "amber"
+    ? { hi: [242, 190, 92], lo: [116, 84, 32] }
+    : { hi: [124, 236, 154], lo: [42, 96, 62] };
+  // o overlay inteiro (kicker, título, sub, log) deriva do fósforo escolhido
+  document.documentElement.style.setProperty('--ph', `rgb(${PH.hi.join(',')})`);
+
+  const COLS = C.grid[0], ROWS = C.grid[1];
+  const CW = 1920 / COLS, CH = 1080 / ROWS;
+  const RAMP = " .:-=+*#%@";
+  const cv = document.getElementById('crt'), ctx = cv.getContext('2d');
+  const off = document.createElement('canvas'); off.width = 1920; off.height = 1080;
+  const octx = off.getContext('2d');
+
+  // scanlines fixas (<= 8%)
+  const sc = document.getElementById('scan'), scx = sc.getContext('2d');
+  scx.fillStyle = 'rgba(0,0,0,0.08)';
+  for (let y = 0; y < 1080; y += 3) scx.fillRect(0, y, 1920, 1);
+
+  // rotação em LANCES com pausas mecânicas curtas (imobilidade real de 16–20 quadros entre eles)
+  const cubic = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  function angle(t, mul, base) {
+    let a = base;
+    for (const [t0, t1, d] of C.segs) a += d * mul * cubic(clamp(inv(t0, t1, t)));
+    return a;
+  }
+
+  // toro clássico com z-buffer na grade de caracteres
+  const R1 = 1.0, R2 = 2.05, K2 = 5.2;
+  const zbuf = new Float32Array(COLS * ROWS);
+  const lbuf = new Float32Array(COLS * ROWS);
+  function renderTorus(t) {
+    zbuf.fill(0); lbuf.fill(-9);
+    const A = angle(t, 1.0, 0.72), B = angle(t, 0.62, 0.42);
+    const cA = Math.cos(A), sA = Math.sin(A), cB = Math.cos(B), sB = Math.sin(B);
+    const K1 = ROWS * 0.62;
+    const ASP = CW / CH;
+    const cxp = COLS * 0.30, cyp = ROWS * 0.49;
+    for (let th = 0; th < 6.283; th += 0.055) {
+      const ct = Math.cos(th), st = Math.sin(th);
+      const circx = R2 + R1 * ct, circy = R1 * st;
+      for (let ph = 0; ph < 6.283; ph += 0.017) {
+        const cp = Math.cos(ph), sp2 = Math.sin(ph);
+        const x = circx * (cB * cp + sA * sB * sp2) - circy * cA * sB;
+        const y = circx * (sB * cp - sA * cB * sp2) + circy * cA * cB;
+        const z = K2 + cA * circx * sp2 + circy * sA;
+        const ooz = 1 / z;
+        const xp = Math.round(cxp + K1 * ooz * x);
+        const yp = Math.round(cyp - K1 * ooz * y * ASP);
+        if (xp < 0 || xp >= COLS || yp < 0 || yp >= ROWS) continue;
+        const L = cp * cB * st - cA * ct * sp2 - sA * st + sB * (cA * st * sp2 - ct * sA);
+        const i = yp * COLS + xp;
+        if (ooz > zbuf[i]) { zbuf[i] = ooz; lbuf[i] = L; }
+      }
+    }
+  }
+
+  const easeOut = u => 1 - Math.pow(1 - u, 3);
+  function sps(t, t0, w, z) {
+    const d = t - t0; if (d <= 0) return 0;
+    const T = z >= 1 ? 8.5 / w : Math.log(500) / (z * w);
+    return d >= T ? 1 : CM.spring(d, w, z);
+  }
+  const kick = document.querySelector('#overlay .kicker'), tit = document.querySelector('#overlay .title'),
+        subEl = document.querySelector('#overlay .sub'), rule = document.querySelector('#overlay .rule');
+  // revelação por máscara na direção da escrita (T02) + leve subida
+  function reveal(el, t, t0, dur) {
+    const u = easeOut(clamp(inv(t0, t0 + dur, t)));
+    el.style.clipPath = `inset(-12px ${((1 - u) * 101).toFixed(2)}% -12px -12px)`;
+    el.style.transform = `translateX(${(-18 * (1 - u)).toFixed(2)}px)`;
+  }
+
+  window.seek = function (t) {
+    renderTorus(t);
+    octx.fillStyle = C.bg;
+    octx.fillRect(0, 0, 1920, 1080);
+    octx.font = `600 ${Math.ceil(CH * 1.06)}px JBMono, monospace`;
+    octx.textAlign = 'center'; octx.textBaseline = 'middle';
+    const cx2 = COLS / 2, cy2 = ROWS / 2;
+    for (let ry = 0; ry < ROWS; ry++) {
+      for (let rx = 0; rx < COLS; rx++) {
+        const L = lbuf[ry * COLS + rx];
+        if (L <= -9) continue;
+        const li = clamp((L + 1.42) / 2.84);
+        const ci = Math.min(RAMP.length - 1, Math.max(1, Math.round(li * (RAMP.length - 1))));
+        const nx = (rx - cx2) / cx2, ny = (ry - cy2) / cy2;
+        const r2 = nx * nx + ny * ny;
+        const px = (rx + 0.5) * CW + nx * r2 * 14;      // barril sutil
+        const py = (ry + 0.5) * CH + ny * r2 * 10;
+        const u = li * (1 - 0.22 * r2);                  // dim de borda
+        octx.fillStyle = `rgb(${Math.round(lerp(PH.lo[0], PH.hi[0], u))},${Math.round(lerp(PH.lo[1], PH.hi[1], u))},${Math.round(lerp(PH.lo[2], PH.hi[2], u))})`;
+        octx.fillText(RAMP[ci], px, py);
+      }
+    }
+    // composição: base + UM halo de fósforo (o único elemento que "brilha")
+    ctx.clearRect(0, 0, 1920, 1080);
+    ctx.filter = 'none';
+    ctx.drawImage(off, 0, 0);
+    ctx.globalAlpha = 0.34; ctx.filter = 'blur(9px)';
+    ctx.drawImage(off, 0, 0);
+    ctx.globalAlpha = 1; ctx.filter = 'none';
+
+    // overlay limpo, por máscara
+    reveal(kick, t, 0.16, 0.36);
+    reveal(tit, t, 0.26, 0.46);
+    reveal(subEl, t, 0.46, 0.46);
+    rule.style.transform = `scaleX(${sps(t, 0.7, 15, 0.84).toFixed(4)})`;
+    // log: cada linha sobe por máscara (nunca letra a letra)
+    const tl = [C.t_log[0], C.t_log[0] + 0.22, C.t_log[1]];
+    lines.forEach((sp, i) => {
+      const k = i < lines.length - 1 ? (i === 0 ? tl[0] : tl[1]) : tl[2];
+      const u = easeOut(clamp(inv(k, k + 0.36, t)));
+      sp.style.transform = u >= 1 ? 'none' : `translateY(${(112 * (1 - u)).toFixed(2)}%)`;
+    });
+  };
+
+  // CFG longo: título/sub/log encolhem para caber na coluna (nunca invadem o toro)
+  const textW = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+  function fit(el, maxW, minPx) {
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (textW(el) > maxW && px > minPx) { px -= 1; el.style.fontSize = px + 'px'; }
+  }
+  function layoutFit() {
+    fit(kick, 700, 18); fit(tit, 700, 48);
+    const lh = parseFloat(getComputedStyle(subEl).lineHeight);
+    let px = 42; while (subEl.getBoundingClientRect().height > lh * 2 + 2 && px > 28) { px -= 1; subEl.style.fontSize = px + 'px'; }
+    let lpx = 28; const tooWide = () => lines.some(s => s.getBoundingClientRect().width > 760);
+    while (tooWide() && lpx > 18) { lpx -= 1; logEl.style.fontSize = lpx + 'px'; }
+  }
+
+  Promise.all([
+    document.fonts.load('600 14px "JBMono"'), document.fonts.load('640 100px "SpaceG"'),
+    document.fonts.load('400 42px "SpaceG"'), document.fonts.load('500 28px "JBMono"')
+  ]).then(() => document.fonts.ready).then(() => { layoutFit(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

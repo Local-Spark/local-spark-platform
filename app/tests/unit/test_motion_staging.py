@@ -353,3 +353,76 @@ def test_legacy_graphic_hold_does_not_invent_an_action_event():
     )
     selected, total = events(comp, POLICY)
     assert not selected and total == 0
+
+
+def test_swipe_can_be_instantaneous_only_at_an_actual_page_boundary():
+    data = staged_plan().model_dump(mode="json")
+    first, following = data["motion_plan"]["scenes"]
+    boundary = following["start_ms"]
+    first["end_ms"] = boundary
+    transition = data["staging"]["moments"][0]["transition"]
+    transition.update(start_ms=boundary, end_ms=boundary)
+    plan = MotionConstructionPlan.model_validate(data)
+    context = staged_context() | {
+        "request": {"format": "carousel_motion"},
+        "carousel_sequence": {"page_starts_ms": [0, boundary]},
+    }
+    validate_staging(plan, context)
+    for changed in ({"request": {"format": "story_video"}}, {"carousel_sequence": {"page_starts_ms": [0]}}):
+        with pytest.raises(AuthError, match="MOTION_STAGING_TRANSITION_INVALID"):
+            validate_staging(plan, context | changed)
+
+
+@pytest.mark.parametrize("format_name", ["story_video", "reel"])
+def test_story_and_reel_plan_and_review_the_same_visual_handoffs(format_name):
+    from app.services.motion_video_reel import VIDEO_REEL_CONTRACT
+
+    job = staged_job()
+    ctx = {
+        **job.context,
+        "video_reel_contract": VIDEO_REEL_CONTRACT,
+        "request": {**job.context["request"], "format": format_name},
+    }
+    planned = provider().build_request(replace(job, context=ctx))
+    assert "o foco antes e depois" in planned["instructions"]
+    reviewed = provider().build_request(
+        replace(job, kind="review", context=ctx, composition=staged_composition(), frames=(frame(),))
+    )
+    assert "Se só mudam a frase" in reviewed["instructions"]
+
+
+def test_reviewed_implementation_sends_the_current_code_and_freezes_the_plan():
+    from app.adapters.motion_ai import MotionAIError
+    from app.schemas.motion_production import MotionReview
+    from app.tests.unit.test_motion_ai import review_data
+
+    from app.services.motion_materials import prepare_implementation_materials
+
+    base = staged_composition()
+    plan = staged_plan()
+    prepared = prepare_implementation_materials(plan, replace(natural_prepared(), context=staged_context()))
+    from app.services.motion_corrections import correction_scope
+    from app.tests.unit.test_motion_corrections import region
+
+    scene = plan.motion_plan.scenes[0]
+    data = review_data(current=frame(300), revise=True)
+    data["issues"][0]["localization"] = region(scene_id=scene.id, element_ids=[scene.elements[0].id])
+    review = MotionReview.model_validate(data)
+    job = replace(
+        staged_job(),
+        kind="correct",
+        construction_plan=plan,
+        context={**prepared.context, "correction_scope": correction_scope(base, review)},
+        asset_previews=prepared.asset_previews,
+        composition=base,
+        review=review,
+    )
+    payload = provider().build_request(job)
+    sent = json.loads(payload["input"][0]["content"][0]["text"])
+    assert sent["construction_stage"] == "implementation"
+    assert sent["current_composition"]["scene_init"] == base.scene_init
+    assert sent["current_composition"]["html"] == base.html
+    assert sent["plan_sha256"] == construction_plan_hash(plan)
+    changed = base.model_copy(update={"concept": "Outra direção"})
+    with pytest.raises(MotionAIError, match="MOTION_CONSTRUCTION_PLAN_CHANGED"):
+        provider().build_request(replace(job, composition=changed))

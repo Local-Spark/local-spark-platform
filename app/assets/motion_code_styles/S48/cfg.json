@@ -1,0 +1,22 @@
+{
+  "duration": 8.0,
+  "fps": 25,
+  "pal": {
+    "paper": "#F2E9D8", "paperShade": "#E3D6BC", "stripe": "#D9CDB4", "ink": "#26201A", "inkSoft": "#4A4238",
+    "track": "#7A7264", "trackLight": "#948B7A", "trackDark": "#686154",
+    "orange": "#E8632C", "orangeDark": "#B5461D", "orangeLite": "#F49B6A",
+    "slate": "#4A5C6E", "slateDark": "#333F4C"
+  },
+  "title": "A CORRIDA DOS MODELOS",
+  "sub": "hype × fato · ilustração",
+  "carA": "HYPE",
+  "carB": "FATO",
+  "rankA": "2º HYPE",
+  "rankB": "1º FATO",
+  "foto1": "FOTO 1 · ULTRAPASSAGEM",
+  "foto2": "FOTO 2 · CHEGADA",
+  "cartela": "O FATO CHEGA PRIMEIRO",
+  "f": { "freeze1": 108, "freeze2": 150, "hold": 15, "cartela": 168, "rank": 183 },
+  "brakeA": { "cruise": 0, "brake": 0.36 },
+  "brakeB": { "cruise": 0.3, "brake": 0.4 }
+}

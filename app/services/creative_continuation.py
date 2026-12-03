@@ -16,7 +16,13 @@ def continued_instruction(original: str, note: str, *, questions: list[str] | No
     return result
 
 
+LEGACY_LAB_FORMAT_QUESTION = "Você quer um post no feed, um story estático, um story em vídeo ou um reel?"
+
+LAB_FORMAT_QUESTION = "Você quer feed, story estático, story em vídeo, reel ou carrossel animado?"
+
 _FORMAT_QUESTIONS = {
+    LEGACY_LAB_FORMAT_QUESTION,
+    LAB_FORMAT_QUESTION,
     "Você quer um post no feed, um story estático ou um reel?",
     "O que você quer divulgar e em qual formato? Confirme os detalhes necessários para criar a peça.",
 }
@@ -31,6 +37,13 @@ def confirmed_reply_format(questions: list[str], note: str) -> str | None:
             char for char in unicodedata.normalize("NFKD", note.casefold()) if not unicodedata.combining(char)
         ).split()
     )
+    if questions == [LAB_FORMAT_QUESTION] and answer.rstrip(".!") in {"carrossel", "carrossel animado"}:
+        return "carousel_motion"
+    if questions[0] in {LAB_FORMAT_QUESTION, LEGACY_LAB_FORMAT_QUESTION} and answer.rstrip(".!") in {
+        "story em video",
+        "story video",
+    }:
+        return "story_video"
     match = re.fullmatch(
         r"(?:(?:pro|para o|no|um|quero um|quero|pode ser) )?"
         r"(feed|post no feed|story|story estatico|reel)"

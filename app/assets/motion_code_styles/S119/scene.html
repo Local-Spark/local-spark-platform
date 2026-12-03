@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S119 · Caderno redesenhado a marcador</title>
+<!-- S119 · marker-notebook-page-turn — caderno aberto cuja dupla de páginas é (re)desenhada traço a traço
+     em estilo marcador acrílico (cerejeira; depois campo com lago e salgueiro) e vira a página com dobra
+     de papel (página fatiada em tiras com curvatura, sombra e verso). Ilustrações geradas em código por
+     semente — cada dupla pode receber uma imagem no cfg. Tudo é função de t. -->
+<style>
+@font-face{font-family:"ISerifI";src:url("fonts/InstrumentSerif-Italic.ttf") format("truetype")}
+@font-face{font-family:"Inter";src:url("fonts/Inter.ttf") format("truetype");font-weight:100 900}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1d1c21}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="cv"></canvas>
+<script src="player.js"></script>
+<script>
+const DEFAULT = {
+ "duration": 9.0,
+ "aspect": "auto",
+ "palette": {
+  "bg": "#2b2a30",
+  "ink": "#efe6d6",
+  "accent": "#e9b23c",
+  "accent2": "#f6b9cb",
+  "muted": "#f0e8dcbf"
+ },
+ "fonts": {
+  "display": "ISerifI",
+  "body": "Inter"
+ },
+ "texts": {
+  "header": "Caderno de prompts · Sua Marca",
+  "captions": [
+   "Primavera: o prompt vira ilustração em segundos",
+   "Mesma página, novo estilo — só mudando o pedido"
+  ]
+ },
+ "images": {
+  "spreads": [
+   null,
+   null
+  ]
+ },
+ "scenes": [
+  "blossom",
+  "meadow"
+ ],
+ "bg_bottom": "#141317",
+ "paper": "#f6f0e2",
+ "t_draw": [
+  0.25,
+  4.85
+ ],
+ "draw_dur": 2.6,
+ "t_turn": [
+  3.7
+ ],
+ "turn_dur": 1.15,
+ "n_petals": 26,
+ "seed": 11
+};
+(async function () {
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  await Promise.all(['40px ISerifI', '500 20px Inter'].map(f => document.fonts.load(f)));
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const inv = (a, b, x) => clamp((x - a) / (b - a));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const sm = u => u * u * (3 - 2 * u);
+  const eio = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const loadImg = src => new Promise(r => { if (!src) return r(null); const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; };
+
+  // ---------- ilustrações: lista de operações reveláveis (coords normalizadas da dupla) ----------
+  function makeOps(kind, seed) {
+    let s = seed * 7919 + 1; const R = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    const ops = [], jit = (c, a) => c + (R() - 0.5) * a;
+    const hsl = (h, sat, l) => `hsl(${h},${sat}%,${l}%)`;
+    const band = (y0, y1, col, n, wf = 1) => { for (let i = 0; i < n; i++) { const y = lerp(y0, y1, (i + 0.5) / n);
+      const pts = []; for (let k = 0; k <= 6; k++) pts.push([lerp(-0.02, 1.02, k / 6), y + Math.sin(k * 1.7 + i) * 0.006]);
+      if (i % 2) pts.reverse(); ops.push({ t: 'stroke', pts, w: (y1 - y0) / n * 1.5 * wf, col: col(i), wt: 0.9 }); } };
+    const cloud = (cx, cy, sc) => { for (let i = 0; i < 9; i++) ops.push({ t: 'blob', x: cx + (i - 4) * 0.022 * sc + jit(0, 0.01), y: cy + (Math.abs(i - 4) * 0.008 - 0.012) * sc + jit(0, 0.01), r: (0.03 + R() * 0.02) * sc, col: '#fbfbf7', c2: '#e9eef5', wt: 0.12 }); };
+    const poly = (pts, col, wt = 1.2) => ops.push({ t: 'poly', pts, col, wt });
+    const dots = (n, area, col, w = 0.006) => { for (let i = 0; i < n; i++) { const [x, y] = area(R(), R()); if (x === null) continue; ops.push({ t: 'stroke', pts: [[x, y], [x + 0.008, y - 0.004]], w, col: col(R()), wt: 0.015 }); } };
+    // céu (comum)
+    if (kind === 'blossom') {
+      band(0.1, 0.9, i => hsl(jit(212, 6), 62, jit(64, 5)), 16);
+      ops.push({ t: 'stroke', pts: [[0.05, 0.34], [0.2, 0.33]], w: 0.012, col: '#ffffff', wt: 0.3 }); ops.push({ t: 'stroke', pts: [[0.23, 0.56], [0.4, 0.55]], w: 0.008, col: '#ffffff', wt: 0.3 });
+      cloud(0.35, 0.3, 1.5); cloud(0.68, 0.24, 1.3); cloud(0.12, 0.6, 0.9); cloud(0.6, 0.5, 0.8);
+      poly([[0.12, 0.98], [0.3, 0.62], [0.36, 0.6], [0.58, 0.98]], '#7d6a83');
+      poly([[0.0, 0.98], [0.0, 0.78], [0.12, 0.72], [0.28, 0.7], [0.38, 0.8], [0.47, 0.98]], '#2f6b3a');
+      dots(220, (a, b) => { const x = a * 0.45, y = lerp(0.74, 0.98, b); return [x, y]; }, r => hsl(jit(135, 15), 45, lerp(18, 34, r)));
+      poly([[0.62, 0.98], [0.62, 0.52], [0.98, 0.5], [0.98, 0.98]], '#edf0f2');
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) poly([[0.66 + c * 0.08, 0.6 + r * 0.12], [0.72 + c * 0.08, 0.6 + r * 0.12], [0.72 + c * 0.08, 0.69 + r * 0.12], [0.66 + c * 0.08, 0.69 + r * 0.12]], r === 2 ? '#c9d8e3' : '#8fa9a0', 0.2);
+      poly([[0.03, 0.98], [0.03, 0.9], [0.08, 0.86], [0.13, 0.9], [0.13, 0.98]], '#f2e7d2', 0.3); poly([[0.02, 0.9], [0.08, 0.85], [0.14, 0.9]], '#c87a4a', 0.2);
+      // galhos e flores
+      const branches = [[[1.02, 0.1], [0.8, 0.28], [0.6, 0.4], [0.38, 0.52], [0.18, 0.66], [0.02, 0.8]], [[1.02, 0.42], [0.86, 0.5], [0.7, 0.62], [0.56, 0.74]], [[0.86, 0.04], [0.82, 0.18], [0.74, 0.26]]];
+      branches.forEach((b, bi) => ops.push({ t: 'stroke', pts: b, w: bi ? 0.008 : 0.012, col: '#3b2228', wt: 1.2 }));
+      branches.forEach((b, bi) => { const n = bi ? 26 : 70; for (let i = 0; i < n; i++) { const u = R(), k = Math.min(b.length - 2, Math.floor(u * (b.length - 1))), f = u * (b.length - 1) - k;
+        const x = lerp(b[k][0], b[k + 1][0], f) + jit(0, 0.07), y = lerp(b[k][1], b[k + 1][1], f) + jit(0, 0.1);
+        ops.push({ t: 'flower', x, y, r: 0.012 + R() * 0.014, col: hsl(jit(345, 10), 70, jit(80, 8)), c2: hsl(340, 60, 58), wt: 0.06 }); } });
+    } else {
+      band(0.1, 0.62, i => hsl(jit(205, 6), 65, jit(70, 5)), 10);
+      cloud(0.15, 0.24, 1.4); cloud(0.5, 0.2, 1.0); cloud(0.86, 0.3, 1.3);
+      poly([[0.3, 0.62], [0.45, 0.36], [0.5, 0.35], [0.64, 0.62]], '#3f6e3c');
+      poly([[0.55, 0.62], [0.72, 0.44], [0.86, 0.46], [1.0, 0.56], [1.0, 0.62]], '#a6c76a');
+      poly([[0.0, 0.62], [0.0, 0.5], [0.12, 0.47], [0.3, 0.55], [0.36, 0.62]], '#5d8f4a');
+      band(0.6, 0.78, i => hsl(jit(176, 6), 55, jit(52, 6)), 6);
+      band(0.76, 0.98, i => hsl(jit(42, 6), 45, jit(80, 5)), 8);
+      for (let i = 0; i < 5; i++) { const x = 0.06 + i * 0.07; poly([[x, 0.62], [x, 0.57], [x + 0.035, 0.57], [x + 0.035, 0.62]], '#fbf7ef', 0.2); poly([[x - 0.005, 0.575], [x + 0.0175, 0.545], [x + 0.04, 0.575]], '#c8473b', 0.2); }
+      ops.push({ t: 'stroke', pts: [[0.62, 0.86], [0.625, 0.7], [0.615, 0.52]], w: 0.014, col: '#5b4026', wt: 0.8 });
+      for (let i = 0; i < 26; i++) { const a = R() * Math.PI, rr = 0.03 + R() * 0.07; ops.push({ t: 'blob', x: 0.62 + Math.cos(a) * rr * 1.5 * (R() < .5 ? -1 : 1), y: 0.5 - Math.sin(a) * rr * 0.8, r: 0.03 + R() * 0.025, col: hsl(jit(88, 10), 55, jit(48, 8)), c2: hsl(95, 50, 34), wt: 0.08 }); }
+      for (let i = 0; i < 90; i++) { const x = 0.62 + (R() - 0.5) * 0.26, y = 0.44 + R() * 0.08, L = 0.12 + R() * 0.16, sw = (x - 0.62) * 0.25;
+        ops.push({ t: 'stroke', pts: [[x, y], [x + sw * 0.5, y + L * 0.5], [x + sw, y + L]], w: 0.0035, col: hsl(jit(82, 12), 62, jit(56, 12)), wt: 0.035 }); }
+      for (let i = 0; i < 3; i++) { const x = 0.12 + i * 0.12, y = 0.7 + (i % 2) * 0.03; poly([[x, y], [x + 0.06, y], [x + 0.05, y + 0.018], [x + 0.01, y + 0.018]], '#f7f2e8', 0.15); poly([[x + 0.03, y], [x + 0.03, y - 0.06], [x + 0.055, y - 0.004]], '#ef7d4a', 0.15); }
+    }
+    let acc = 0; ops.forEach(o => { o.a = acc; acc += o.wt; }); ops.forEach(o => { o.a /= acc; o.b = o.a + o.wt / acc; });
+    return ops;
+  }
+  function drawOps(x, ops, p, w, h) {
+    const P = ([a, b]) => [a * w, b * h];
+    for (const o of ops) { if (p <= o.a) break; const u = clamp((p - o.a) / (o.b - o.a));
+      if (o.t === 'stroke') { // marcador: traço principal + estrias
+        let L = 0; const seg = []; for (let i = 1; i < o.pts.length; i++) { const d = Math.hypot((o.pts[i][0] - o.pts[i - 1][0]) * w, (o.pts[i][1] - o.pts[i - 1][1]) * h); seg.push(d); L += d; }
+        const path = (off) => { x.beginPath(); let left = L * u; const p0 = P(o.pts[0]); x.moveTo(p0[0], p0[1] + off);
+          for (let i = 1; i < o.pts.length && left > 0; i++) { const f = Math.min(1, left / seg[i - 1]); const a = P(o.pts[i - 1]), b = P(o.pts[i]); x.lineTo(lerp(a[0], b[0], f), lerp(a[1], b[1], f) + off); left -= seg[i - 1]; } };
+        const lw = o.w * h; x.lineCap = 'round'; x.lineJoin = 'round';
+        x.globalAlpha = 0.93; x.strokeStyle = o.col; x.lineWidth = lw; path(0); x.stroke();
+        if (lw > 6) { x.globalAlpha = 0.16; x.strokeStyle = '#ffffff'; x.lineWidth = lw * 0.12; path(-lw * 0.22); x.stroke(); x.globalAlpha = 0.1; x.strokeStyle = '#000'; path(lw * 0.3); x.stroke(); }
+        x.globalAlpha = 1;
+      } else if (o.t === 'poly') { const ys = o.pts.map(q => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        x.save(); x.beginPath(); x.rect(0, lerp(y1, y0, sm(u)) * h - 2, w, h); x.clip(); x.fillStyle = o.col; x.beginPath(); o.pts.forEach((q, i) => { const [a, b] = P(q); i ? x.lineTo(a, b) : x.moveTo(a, b); }); x.closePath(); x.fill();
+        x.globalAlpha = 0.08; x.strokeStyle = '#000'; x.lineWidth = 1; for (let k = 0; k < 18; k++) { x.beginPath(); x.moveTo(0, lerp(y0, y1, k / 18) * h); x.lineTo(w, lerp(y0, y1, k / 18) * h + 6); x.stroke(); } x.restore(); x.globalAlpha = 1;
+      } else if (o.t === 'blob' || o.t === 'flower') { const sc = sm(clamp(u * 1.4)); const [cx, cy] = P([o.x, o.y]), r = o.r * h * sc; if (r < 0.5) continue;
+        if (o.t === 'blob') { x.fillStyle = o.c2; x.beginPath(); x.arc(cx + r * 0.12, cy + r * 0.15, r, 0, 7); x.fill(); x.fillStyle = o.col; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); }
+        else { x.fillStyle = o.col; for (let k = 0; k < 5; k++) { const a = k * 1.2566 + o.x * 9; x.beginPath(); x.arc(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.55, 0, 7); x.fill(); }
+          x.fillStyle = o.c2; x.beginPath(); x.arc(cx, cy, r * 0.25, 0, 7); x.fill(); } } }
+  }
+
+  async function build(C) {
+    const PAL = C.palette || {}, TX = C.texts || {}, IM = C.images || {}, FN = C.fonts || {};
+    const FD = FN.display || 'ISerifI', FB = FN.body || 'Inter';
+    await Promise.all([`40px "${FD}"`, `500 20px "${FB}"`].map(f => document.fonts.load(f)));
+    const scenes = C.scenes || [], caps = TX.captions || [], imgs = IM.spreads || [];
+    const SP = scenes.map((sc, i) => ({ scene: sc, caption: caps[i] || '', image: imgs[i] || '' }));
+    const W = innerWidth, H = innerHeight, S = Math.min(W, H), V = H > W;
+    cv.width = W; cv.height = H;
+    // caderno: dupla 1,6:1
+    let nw = Math.min(W * (V ? 0.94 : 0.8), H * (V ? 0.5 : 0.7) * 1.6); const nh = nw / 1.6, nx = (W - nw) / 2, ny = (H - nh) / 2 - (V ? H * 0.04 : H * 0.03);
+    const band = nh * 0.075;               // faixa superior pintada
+    const spreads = await Promise.all(SP.map(async (sp, i) => ({ ...sp, img: await loadImg(sp.image), ops: makeOps(sp.scene, C.seed + i * 13), cache: null })));
+    const art = (i, p) => {               // canvas da dupla i com progresso p (cache quando p >= 1)
+      const sp = spreads[i]; if (p >= 1 && sp.cache) return sp.cache;
+      const c = mk(nw, nh), x = c.getContext('2d');
+      x.fillStyle = C.paper; x.fillRect(0, 0, nw, nh);
+      // faixa superior com estrelinhas e tracejado
+      x.save(); x.fillStyle = '#f3e9cf'; x.fillRect(0, 0, nw, band); x.strokeStyle = '#7d9cc2'; x.setLineDash([nw * 0.006, nw * 0.006]); x.lineWidth = 2; x.beginPath(); x.moveTo(nw * 0.03, band * 0.92); x.lineTo(nw * 0.97, band * 0.92); x.stroke(); x.setLineDash([]);
+      x.fillStyle = PAL.accent; [0.2, 0.42, 0.66, 0.9].forEach((q, k) => { const sx = nw * q, sy = band * (0.45 + (k % 2) * 0.1), r = band * 0.18; x.beginPath();
+        for (let j = 0; j < 8; j++) { const rr = j % 2 ? r * 0.3 : r, a = j * Math.PI / 4; x.lineTo(sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); } x.fill(); }); x.restore();
+      x.save(); x.translate(0, band); const ah = nh - band;
+      if (sp.img) { x.globalAlpha = sm(clamp(p)); const q = Math.max(nw / sp.img.width, ah / sp.img.height); x.drawImage(sp.img, (nw - sp.img.width * q) / 2, (ah - sp.img.height * q) / 2, sp.img.width * q, sp.img.height * q); x.globalAlpha = 1; }
+      else { x.beginPath(); x.rect(nw * 0.025, 0, nw * 0.95, ah * 0.97); x.clip(); x.translate(nw * 0.025, 0); drawOps(x, sp.ops, p, nw * 0.95, ah * 0.97); }
+      x.restore();
+      // granulação do papel
+      x.globalAlpha = 0.05; let s = 5; for (let k = 0; k < 1500; k++) { s = (s * 16807) % 2147483647; const px = (s % 10007) / 10007 * nw; s = (s * 16807) % 2147483647; const py = (s % 10007) / 10007 * nh; x.fillStyle = k % 2 ? '#000' : '#fff'; x.fillRect(px, py, 2, 2); } x.globalAlpha = 1;
+      if (p >= 1) sp.cache = c; return c;
+    };
+    const blank = art.bind(null);
+    const bgc = mk(W, H); { const x = bgc.getContext('2d'); const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, PAL.bg); gr.addColorStop(1, C.bg_bottom); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+      const rg = x.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, S * 0.9); rg.addColorStop(0, 'rgba(255,240,220,0.10)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = rg; x.fillRect(0, 0, W, H); }
+    const prog = (i, t) => inv(C.t_draw[i] ?? 1e9, (C.t_draw[i] ?? 1e9) + C.draw_dur, t);
+    let sd = C.seed; const R = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+    const petals = Array.from({ length: C.n_petals }, () => ({ x: 0.3 + R() * 0.7, y: R() * 0.5, sp: 0.05 + R() * 0.06, ph: R() * 6.28, r: 0.006 + R() * 0.006 }));
+
+    function spine(x0, y0) { const gr = g.createLinearGradient(x0 - nw * 0.04, 0, x0 + nw * 0.04, 0);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, 'rgba(60,40,20,0.22)'); gr.addColorStop(0.5, 'rgba(40,25,10,0.35)'); gr.addColorStop(0.55, 'rgba(60,40,20,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x0 - nw * 0.04, y0, nw * 0.08, nh); }
+
+    return function seek(t) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(bgc, 0, 0);
+      const intro = eio(inv(0, 0.6, t)); const z = lerp(0.94, 1, intro) * (1 + 0.025 * (t / C.duration));
+      g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2 + (1 - intro) * S * 0.05); g.globalAlpha = intro;
+      // cabeçalho
+      if (TX.header) { g.fillStyle = PAL.muted; g.font = `500 ${S * (V ? 0.026 : 0.02)}px "${FB}"`; g.textBaseline = 'bottom'; g.fillText(TX.header, nx, ny - S * 0.025); }
+      // capa/miolo: camadas de folhas sob a dupla
+      g.save(); g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = S * 0.05; g.shadowOffsetY = S * 0.02; g.fillStyle = '#d9cfbb'; g.beginPath(); g.roundRect(nx - nw * 0.012, ny + nh * 0.01, nw * 1.024, nh * 1.01, S * 0.01); g.fill(); g.restore();
+      // qual dupla está aberta / virando
+      let cur = 0; for (let i = 0; i < C.t_turn.length; i++) if (t >= C.t_turn[i] + C.turn_dur) cur = i + 1;
+      cur = Math.min(cur, spreads.length - 1);
+      const ti = C.t_turn.findIndex(tt => t >= tt && t < tt + C.turn_dur && C.t_turn.indexOf(tt) + 1 < spreads.length);
+      const half = nw / 2;
+      if (ti < 0) { g.drawImage(art(cur, prog(cur, t)), nx, ny); spine(nx + half, ny); }
+      else {
+        const A = art(ti, prog(ti, t)), Bc = art(ti + 1, prog(ti + 1, t)), u = eio(inv(C.t_turn[ti], C.t_turn[ti] + C.turn_dur, t));
+        g.drawImage(A, 0, 0, half, nh, nx, ny, half, nh); g.drawImage(Bc, half, 0, half, nh, nx + half, ny, half, nh); spine(nx + half, ny);
+        // sombra projetada pela folha levantada sobre a página de baixo
+        const th = Math.PI * u, N = 56, bend = 0.7 * Math.sin(th);
+        g.save(); g.globalAlpha = 0.35 * Math.sin(th); const sg = g.createLinearGradient(nx + half, 0, nx + half + half * Math.max(0.05, Math.cos(th)) * 1.1, 0);
+        sg.addColorStop(0, 'rgba(0,0,0,0.6)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; if (Math.cos(th) > 0) g.fillRect(nx + half, ny, half, nh); g.restore();
+        let px = nx + half; const xs = [px];
+        for (let k = 0; k < N; k++) { const s0 = (k + 0.5) / N, phi = th + bend * s0; px += Math.cos(phi) * half / N; xs.push(px); }
+        for (let k = 0; k < N; k++) { const s0 = (k + 0.5) / N, phi = th + bend * s0, cosp = Math.cos(phi), lift = Math.sin(phi) * s0 * nh * 0.035;
+          const xa = xs[k], xb = xs[k + 1], dx = Math.min(xa, xb), dw = Math.abs(xb - xa) + 0.8;
+          if (cosp >= 0) g.drawImage(A, half + k * half / N, 0, half / N, nh, dx, ny - lift, dw, nh + lift * 2);
+          else g.drawImage(Bc, half - (k + 1) * half / N, 0, half / N, nh, dx, ny - lift, dw, nh + lift * 2);
+          g.fillStyle = `rgba(30,20,10,${(1 - Math.abs(cosp)) * 0.38})`; g.fillRect(dx, ny - lift, dw, nh + lift * 2);
+          if (Math.abs(cosp) < 0.25) { g.fillStyle = `rgba(255,255,255,${(0.25 - Math.abs(cosp)) * 0.9})`; g.fillRect(dx, ny - lift, dw, nh + lift * 2); } }
+      }
+      // pétalas caindo na dupla da cerejeira, depois de desenhada
+      const bi = spreads.findIndex(sp => sp.scene === 'blossom' && !sp.img);
+      if (bi >= 0 && ti < 0 && cur === bi) { const pa = inv(C.t_draw[bi] + C.draw_dur * 0.8, C.t_draw[bi] + C.draw_dur + 0.4, t);
+        g.save(); g.beginPath(); g.rect(nx + nw * 0.025, ny + band, nw * 0.95, nh - band); g.clip(); g.globalAlpha = pa;
+        petals.forEach(p => { const yy = (p.y + t * p.sp) % 1, xx = p.x - t * 0.02 + Math.sin(t * 1.5 + p.ph) * 0.015; g.fillStyle = PAL.accent2;
+          g.beginPath(); g.ellipse(nx + xx * nw, ny + band + yy * (nh - band), p.r * nh, p.r * nh * 0.6, t + p.ph, 0, 7); g.fill(); }); g.restore(); }
+      // legenda da dupla atual
+      const capI = ti >= 0 ? ti + (inv(C.t_turn[ti], C.t_turn[ti] + C.turn_dur, t) > 0.5 ? 1 : 0) : cur;
+      const ca = ti >= 0 ? Math.abs(1 - 2 * inv(C.t_turn[ti], C.t_turn[ti] + C.turn_dur, t)) : inv(0.6, 1.1, t);
+      const cap = spreads[capI]?.caption; if (cap) { g.globalAlpha = ca * intro; g.fillStyle = PAL.ink; g.font = `${S * (V ? 0.045 : 0.036)}px "${FD}"`; g.textAlign = 'center'; g.textBaseline = 'top';
+        g.fillText(cap, W / 2, ny + nh + S * 0.04); g.textAlign = 'left'; }
+      // polaroide com a miniatura da próxima dupla
+      const nxt = spreads[Math.min(cur + 1, spreads.length - 1)]; const pw = nw * 0.09;
+      if (nxt && cur + 1 < spreads.length) { g.globalAlpha = intro; g.save(); g.translate(nx + nw - pw * 0.2, ny + nh - pw * 0.3); g.rotate(0.06); g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 12;
+        g.fillStyle = '#fff'; g.fillRect(-pw / 2, -pw * 0.6, pw, pw * 1.15); g.shadowColor = 'transparent'; const mini = art(cur + 1, 1); g.drawImage(mini, mini.width * 0.3, mini.height * 0.2, mini.width * 0.4, mini.height * 0.6, -pw * 0.44, -pw * 0.54, pw * 0.88, pw * 0.88); g.restore(); }
+      g.globalAlpha = 1;
+    };
+  }
+  window.MOUNT(DEFAULT, build);
+})();
+</script></body></html>

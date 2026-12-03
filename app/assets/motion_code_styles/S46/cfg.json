@@ -1,0 +1,16 @@
+{
+  "duration": 8.0,
+  "bpm": 150,
+  "ink": "#241D16",
+  "paper": "#EFE7D8",
+  "accent": "#D4552B",
+  "gold": "#D9A441",
+  "meta": "O QUE A IA JÁ FAZ · 2026",
+  "brand": "SUA MARCA",
+  "finaleText": "SUA MARCA",
+  "finaleSub": "5 verbos · 1 semana",
+  "chapters": [{"name": "CAP. 1 · LINGUAGEM", "hue": "accent"}, {"name": "CAP. 2 · AÇÃO", "hue": "ink"}],
+  "cards": [{"title": "ESCREVE", "secondary": "redige, resume e reescreve", "fig": "escreve", "beats": 4, "ch": 0}, {"title": "ENXERGA", "secondary": "lê imagem, tela e mundo", "fig": "enxerga", "beats": 4, "ch": 0}, {"title": "FALA", "secondary": "voz natural", "fig": "fala", "beats": 2, "ch": 1}, {"title": "PROGRAMA", "secondary": "do prompt ao app", "fig": "programa", "beats": 2, "ch": 1}, {"title": "DESENHA", "secondary": "imagem sob medida", "fig": "desenha", "beats": 2, "ch": 1}],
+  "finaleBeats": 6,
+  "drift": 26
+}

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S03 · pill-chip-morph — UI-produto (FACTS LOTE A).
+  "One shape, never cut": uma pílula de tinta assenta no marfim, um chip laranja gruda
+  nela com estalo de mola, e então a MESMA forma estica e vira um cartão com um gráfico
+  animando dentro. Um único elemento contínuo — width/height/border-radius/cor
+  interpolados por mola (MORPH [15, 0.84]); conteúdo que sai desfoca em ~0,12 s,
+  conteúdo que entra espera e aparece por blur ~0,26 s (12 px, escala 0,94→1);
+  a câmera reenquadra cada estado (CAM [7.5, 1], zoom 1,45 → 1,0).
+  Fit medido no DOM depois de document.fonts.ready: pílula, chip e cabeçalho do cartão crescem
+  com o texto real; o zoom da pílula cede para o grupo pílula+chip caber na tela.
+  Pílula já presente no quadro 0; chip em 40 px; `paper` pinta o fundo e `accent` pinta chip,
+  ✦ e gráfico. Holds de 15–20 quadros com molas que ASSENTAM (resíduo cortado); no fim, push-in
+  lento de 1,07× no cartão pronto em vez de cauda congelada.
+  Árvore de layout recriada a cada seek (sem herança do quadro pintado antes).
+  Função pura de t via window.seek(t).
+-->
+<style>
+  @font-face { font-family: "SpaceGrotesk"; src: url("../_fonts/SpaceGrotesk.ttf") format("truetype"); font-weight: 300 700; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f1ece1; }
+  #stage { position: absolute; inset: 0; background: #f1ece1; }
+  #kicker { position: absolute; left: 0; right: 0; top: 108px; text-align: center;
+            font: 620 30px/1 "Inter", sans-serif; letter-spacing: .3em; color: #a4998a; }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; }
+  #shape { position: absolute; box-sizing: border-box; overflow: hidden;
+           box-shadow: 0 3px 0 rgba(30,25,20,.10), 0 26px 60px rgba(30,25,20,.16); }
+  #pillTxt { position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
+             font: 620 46px/1 "SpaceGrotesk", sans-serif; letter-spacing: .01em; color: #f4efe4;
+             white-space: nowrap; }
+  #pillTxt .star { margin-left: 18px; font-size: 40px; }
+  #cardIn { position: absolute; inset: 0; }
+  #cardHead { position: absolute; left: 44px; top: 36px; font: 620 28px/1 "Inter", sans-serif;
+              letter-spacing: .08em; color: #a4998a; white-space: nowrap; }
+  #cardHead b { color: #2a251f; font-weight: 700; margin-right: 14px; letter-spacing: .02em; }
+  #chip { position: absolute; box-sizing: border-box; border-radius: 999px;
+          display: flex; align-items: center; justify-content: center;
+          font: 640 40px/1 "SpaceGrotesk", sans-serif; color: #fdf6ec; white-space: nowrap;
+          box-shadow: 0 8px 22px rgba(200,80,10,.28); }
+  svg.mini { position: absolute; left: 44px; top: 110px; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="kicker"></div>
+  <div id="world">
+    <div id="shape">
+      <div id="pillTxt"></div>
+      <div id="cardIn">
+        <div id="cardHead"></div>
+        <svg class="mini" width="792" height="410" viewBox="0 0 792 410"></svg>
+      </div>
+    </div>
+    <div id="chip"></div>
+  </div>
+</div>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv, sp, P, easeOut, logLerp } = window.CM;
+  const D = {
+    duration: 5.4,
+    kicker: "SUA MARCA · FERRAMENTA DA SEMANA",
+    pill_text: "code motion",
+    chip_text: "Opus 5.5",
+    card_head_b: "DEMO",
+    card_head: "dados ilustrativos",
+    ink: "#1c1916", paper: "#f1ece1", card: "#fbf8f1", accent: "#e8630f",
+    chart: [22, 34, 28, 46, 60, 54, 74, 88],
+    t_pill: -0.3, t_chip: 0.72, t_morph: 1.7, t_content: 2.22,   // pílula já está no quadro 0
+    t_draw: 2.55, draw_dur: 1.05, t_dot: 3.8,
+    t_push: 3.8, push: 1.07,            // push-in lento no cartão pronto até o fim (sem cauda congelada)
+    zoomA: 1.45, zoomB: 1.0
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+
+  document.getElementById('kicker').textContent = C.kicker;
+  const world = document.getElementById('world');
+  const shape = document.getElementById('shape');
+  const pillTxt = document.getElementById('pillTxt');
+  pillTxt.textContent = C.pill_text;
+  const star = document.createElement('span'); star.className = 'star'; star.textContent = '✦';
+  pillTxt.appendChild(star);
+  const cardIn = document.getElementById('cardIn');
+  const head = document.getElementById('cardHead');
+  const hb = document.createElement('b'); hb.textContent = C.card_head_b;
+  head.appendChild(hb); head.appendChild(document.createTextNode(C.card_head));
+  // cabeçalho do cartão: cores derivadas de ink/card com contraste MEDIDO (≥4,5 no rótulo, ≥7 no negrito)
+  head.style.color = KIT.ensureContrast(KIT.mix(C.ink, C.card, 0.45), C.card, 4.5);
+  hb.style.color = KIT.ensureContrast(C.ink, C.card, 7);
+  const chip = document.getElementById('chip');
+  chip.textContent = C.chip_text;
+
+  // estados geométricos da forma única (centro 960x560) — larguras finais medidas em fit()
+  const A = { w: 560, h: 118, r: 59 };                    // pílula
+  const Bs = { w: 880, h: 560, r: 24 };                   // cartão
+  const CXC = 960, CYC = 560;
+  let chW = 216, zoomA = C.zoomA, textBoxW = 560;
+  function rangeW(el) { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; }
+  function fit() {
+    // chip: largura pelo texto (fonte encolhe se passar de 400 px)
+    let cw = rangeW(chip);
+    if (cw + 60 > 400) { chip.style.fontSize = Math.max(24, Math.floor(32 * 340 / cw)) + 'px'; cw = rangeW(chip); }
+    chW = Math.max(216, Math.ceil(cw + 60));
+    // pílula: o chip cobre os últimos 0,32·chW; se o texto centrado não colide, fica centrado
+    // na pílula inteira (composição aprovada); senão a pílula cresce e o texto vai para [64, chip − 28]
+    const tw = rangeW(pillTxt);
+    const chipL = w => w - 0.32 * chW;
+    if (560 / 2 + tw / 2 + 24 <= chipL(560)) { A.w = 560; textBoxW = 560; }
+    else { const padL = 64, padR = 0.32 * chW + 28; A.w = Math.ceil(tw + padL + padR); textBoxW = A.w - padR + padL; }
+    pillTxt.style.width = textBoxW + 'px';
+    // zoom da pílula: o grupo [pílula ... ponta do chip] cabe em 80 px de margem
+    const halfRight = A.w / 2 + 0.68 * chW;
+    zoomA = Math.min(C.zoomA, 880 / halfRight, 880 / (A.w / 2));
+    // cartão: cabeçalho + chip cabem na largura
+    const hw = rangeW(head);
+    Bs.w = Math.max(880, Math.ceil(44 + hw + 40 + chW + 30));
+  }
+
+  function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+  const inkRGB = hex2rgb(C.ink), cardRGB = hex2rgb(C.card);
+
+  // mini gráfico dentro do cartão (ilustrativo — rotulado no cabeçalho)
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.querySelector('svg.mini');
+  const GW = 792, GH = 410, GT = 30, GB = 380;
+  const vals = C.chart, gn = vals.length, vmax = Math.max(...vals) * 1.12;
+  const gxs = vals.map((_, i) => 8 + (GW - 40) * (i / (gn - 1)));
+  const gys = vals.map(v => GB - (v / vmax) * (GB - GT));
+  function gel(tag, attrs) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+  [0.33, 0.66, 1].forEach(f => {
+    const y = GB - f * (GB - GT);
+    gel('line', { x1: 8, y1: y, x2: GW - 32, y2: y, stroke: '#e7e0d2', 'stroke-width': 2, 'stroke-dasharray': '2 9', 'stroke-linecap': 'round' });
+  });
+  gel('line', { x1: 8, y1: GB, x2: GW - 32, y2: GB, stroke: '#cdc4b3', 'stroke-width': 3, 'stroke-linecap': 'round' });
+  const gpath = gel('path', { d: gxs.map((x, i) => (i ? 'L' : 'M') + x + ' ' + gys[i]).join(' '),
+                              fill: 'none', stroke: C.accent, 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  const glen = gpath.getTotalLength();
+  gpath.setAttribute('stroke-dasharray', glen);
+  const gdot = gel('circle', { cx: gxs[gn - 1], cy: gys[gn - 1], r: 9, fill: C.accent });
+
+  // mola que ASSENTA: depois de `settle` s vale exatamente 1 (holds sem resíduo sub-pixel)
+  const spS = (t, t0, preset, settle) => (t - t0 >= settle ? 1 : clamp(sp(t, t0, preset)));
+  function freshTree() { const r = document.body; r.style.display = 'none'; void r.offsetHeight; r.style.display = ''; void r.offsetHeight; }
+  // cores do CFG: papel no fundo, acento no chip e na estrela
+  document.documentElement.style.background = C.paper; document.body.style.background = C.paper;
+  document.getElementById('stage').style.background = C.paper;
+  chip.style.background = C.accent;
+  star.style.color = C.accent;
+  (function () { const a = hex2rgb(C.accent); chip.style.boxShadow = `0 8px 22px rgba(${a[0]},${a[1]},${a[2]},.28)`; })();
+  window.seek = function (t) {
+    // 1) forma única: pílula → cartão por mola
+    freshTree();                      // pixel de seek(t) não depende do quadro pintado antes
+    const drop = spS(t, C.t_pill, P.MORPH, 0.62);
+    const m = spS(t, C.t_morph, P.MORPH, 0.9);
+    const w = lerp(A.w, Bs.w, m), h = lerp(A.h, Bs.h, m), r = lerp(A.r, Bs.r, m);
+    const bgc = inkRGB.map((v, k) => Math.round(lerp(v, cardRGB[k], m)));
+    Object.assign(shape.style, {
+      left: (CXC - w / 2) + 'px', top: (CYC - h / 2) + 'px',
+      width: w + 'px', height: h + 'px', borderRadius: r + 'px',
+      background: `rgb(${bgc[0]},${bgc[1]},${bgc[2]})`
+    });
+    const dropY = (1 - drop) * -46, dropS = lerp(0.92, 1, drop);
+    shape.style.transform = `translateY(${dropY.toFixed(2)}px) scale(${dropS.toFixed(4)})`;
+    shape.style.opacity = clamp(inv(C.t_pill, C.t_pill + 0.18, t)).toFixed(3);
+
+    // 2) conteúdo que sai desfoca rápido (0,12 s)
+    const out = clamp(inv(C.t_morph, C.t_morph + 0.12, t));
+    pillTxt.style.opacity = (1 - out).toFixed(3);
+    pillTxt.style.filter = `blur(${(out * 10).toFixed(2)}px)`;
+
+    // 3) conteúdo que entra espera e aparece por blur (0,26 s, 12 px, 0,94→1)
+    const cin = clamp(inv(C.t_content, C.t_content + 0.26, t));
+    const cins = spS(t, C.t_content, P.MORPH, 0.9);
+    cardIn.style.opacity = cin.toFixed(3);
+    cardIn.style.filter = `blur(${((1 - cin) * 12).toFixed(2)}px)`;
+    cardIn.style.transform = `scale(${lerp(0.94, 1, cins).toFixed(4)})`;
+
+    // 4) gráfico desenha por dashoffset; ponto final assenta por mola
+    const gu = clamp(easeOut(inv(C.t_draw, C.t_draw + C.draw_dur, t)));
+    gpath.setAttribute('stroke-dashoffset', (glen * (1 - gu)).toFixed(2));
+    gpath.setAttribute('opacity', gu > 0.001 ? '1' : '0');
+    const du = spS(t, C.t_draw + C.draw_dur - 0.1, P.FAST, 0.45);
+    const dp = spS(t, C.t_dot, P.MORPH, 0.7);
+    gdot.setAttribute('r', (9 * du + (dp >= 1 ? 0 : 4 * Math.sin(Math.PI * dp))).toFixed(2));
+    gdot.setAttribute('opacity', du > 0 ? '1' : '0');
+
+    // 5) chip: gruda com estalo; viaja para o canto do cartão durante o morph
+    const cu = spS(t, C.t_chip, P.FAST, 0.45);
+    const cop = clamp(inv(C.t_chip, C.t_chip + 0.12, t));
+    const chH = 86;
+    const right = CXC + w / 2, top = CYC - h / 2;
+    const pillAnchor = { x: right - chW * 0.32, y: CYC - chH / 2 };
+    const cardAnchor = { x: right - chW - 30, y: top + 30 };
+    const ax = lerp(pillAnchor.x, cardAnchor.x, m), ay = lerp(pillAnchor.y, cardAnchor.y, m);
+    const snapX = (1 - cu) * 120, snapS = lerp(0.6, 1, cu);
+    Object.assign(chip.style, { left: ax + 'px', top: ay + 'px', width: chW + 'px', height: chH + 'px' });
+    chip.style.transform = `translateX(${snapX.toFixed(2)}px) scale(${snapS.toFixed(4)})`;
+    chip.style.opacity = cop.toFixed(3);
+
+    // 6) câmera reenquadra cada estado (zoom em espaço log, mola criticamente amortecida)
+    const cm = spS(t, C.t_morph, P.CAM, 1.3);
+    const pu = clamp(inv(C.t_push, C.duration, t)), pe = pu * pu * (3 - 2 * pu);   // smoothstep cúbico
+    const z = logLerp(zoomA, C.zoomB, cm) * lerp(1, C.push, pe);
+    world.style.transform = `scale(${z.toFixed(5)})`;
+  };
+
+  Promise.all([
+    document.fonts.load('620 46px "SpaceGrotesk"'),
+    document.fonts.load('620 30px "Inter"')
+  ]).then(() => document.fonts.ready)
+    .then(() => { fit(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

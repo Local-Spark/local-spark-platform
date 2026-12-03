@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S49 · code-3d-extrude — código real extrudado em 3D (FACTS S49, lote E) · rodada 2.
+  Snippet VERBATIM de code-motion/engine/lib.js, linhas 8–13 (a função spring deste repo,
+  com o recuo comum de 2 espaços removido). Cada linha é uma placa CSS 3D com espessura
+  (4 cópias em Z). Abre JÁ EM ÓRBITA e as linhas ENTRAM POR GRUPO (assinatura, guardas,
+  corpo) vindas do fundo em Z — nunca digitação. Depois as placas se abrem em leque
+  (extrusão), a linha-chave SAI COMO GAVETA em Z e acende (as demais caem 20%, nunca
+  blur), com rótulo PT-BR ligado por linha medida na projeção real; troca para a segunda
+  linha-chave; o bloco fecha e pousa no ângulo-herói. Órbita ≤ 15° no total; corpo
+  28 px (≥ 24 px no lado mais distante). Título → rótulo do arquivo → bloco são
+  posicionados pelo tamanho MEDIDO (título de 2+ linhas empurra tudo para baixo).
+-->
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #title { position: absolute; left: 110px; top: 88px; max-width: 1500px; font: 650 56px/1.1 "Inter", sans-serif;
+           letter-spacing: -0.015em; }
+  #file { position: absolute; left: 112px; top: 0; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .06em; }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; perspective: 1600px; }
+  #block { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+  .lrow { position: absolute; left: 0; height: 66px; transform-style: preserve-3d; }
+  .plate { position: absolute; inset: 0; border-radius: 9px; }
+  .code { position: absolute; left: 36px; top: 0; height: 66px; white-space: pre;
+          font: 500 28px/66px "JetBrains Mono", monospace; font-feature-settings: "liga" 0, "calt" 0; }
+  .lnum { position: absolute; left: -70px; top: 0; width: 52px; text-align: right; height: 66px;
+          font: 400 28px/66px "JetBrains Mono", monospace; }
+  .mark { position: absolute; left: 0; top: 10px; bottom: 10px; width: 6px; border-radius: 3px; }
+  #callout { position: absolute; left: 0; top: 0; font: 600 32px/1.28 "Inter", sans-serif;
+             padding: 18px 24px 20px; border-radius: 10px; white-space: nowrap; }
+  #cline { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="title"></div>
+  <div id="file"></div>
+  <div id="world"><div id="block"></div></div>
+  <canvas id="cline" width="1920" height="1080"></canvas>
+  <div id="callout"><span id="ctext"></span></div>
+  <canvas id="grain" width="960" height="540"></canvas>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, spring, easeInOut } = window.CM;
+  // Snippet REAL: code-motion/engine/lib.js, linhas 8–13 (verbatim, recuo comum de 2 espaços removido).
+  const SNIPPET = [
+    "function spring(t, w = 15, z = 0.84) {",
+    "  if (t <= 0) return 0;",
+    "  if (z >= 1) { return 1 - Math.exp(-w * t) * (1 + w * t); }",
+    "  const wd = w * Math.sqrt(1 - z * z);",
+    "  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));",
+    "}"
+  ];
+  const D = {
+    duration: 7.5,
+    bg0: "#171C22", bg1: "#101419",
+    panel: "#1D242D", panelDark: "#11161C", ink: "#D6DBE0", dim: "#8A929C",
+    accent: "#E8794A", cream: "#EFE0C8",
+    title: "A mola que move tudo isso",
+    file: "code-motion/engine/lib.js · linhas 8–13",
+    firstLine: 8,
+    groups: [[0], [1, 2], [3, 4, 5]],            // assinatura · guardas · corpo
+    groupT: [-0.45, -0.1, 0.25],
+    highlights: [
+      { line: 2, t: 1.9, out: 3.9, label: "amortecimento crítico: sem oscilação" },
+      { line: 4, t: 3.9, out: 6.1, label: "resposta subamortecida em forma fechada" }
+    ],
+    // órbita em quadros-chave [t, yaw, pitch] (suave entre chaves; chaves iguais = imobilidade);
+    // durante a leitura de cada rótulo: pausa de ~16 quadros e depois deriva lenta de ~1,5°
+    orbit: [[0, -7, 6], [1.0, -4, 4], [1.4, -4, 4], [1.9, -7, 5], [2.7, -7, 5], [3.9, -5.4, 4.3, "lin"],
+            [4.5, -2, 2.5], [4.9, -2, 2.5], [6.1, -0.4, 1.8, "lin"], [6.85, 7, -3]],
+    spread: [[0, 0], [1.4, 0], [1.9, 1], [6.1, 1], [6.65, 0]],
+    zoom: [[0, 1], [6.1, 1], [6.85, 1.05]],
+    drawer: 74                                   // px em Z que a linha-chave avança (gaveta)
+    // imobilidade: ~1,0–1,4 · ~2,25–2,7 · ~4,5–4,9 · ~6,85–7,5 (s); leitura = deriva linear
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  for (const k of ['snippet']) C[k] = CFG[k] || null;
+  C.snippet = C.snippet || SNIPPET;
+  window.DURATION = C.duration;
+
+  const $ = (id) => document.getElementById(id);
+  // acento usado COMO texto: contraste garantido sobre o painel mesmo com accent trocado
+  const _hx = h => { h = h.replace('#', ''); return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); };
+  const _lum = h => { const c = _hx(h).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const _ctr = (a, b) => { const x = _lum(a) + 0.05, y = _lum(b) + 0.05; return x > y ? x / y : y / x; };
+  const _mixh = (a, b, u) => { const A = _hx(a), B = _hx(b); return '#' + A.map((v, k) => Math.round(v + (B[k] - v) * u).toString(16).padStart(2, '0')).join(''); };
+  function ensureC(fg, bg, min) {
+    if (_ctr(fg, bg) >= min) return fg;
+    const tgt = _ctr('#000000', bg) >= _ctr('#ffffff', bg) ? '#000000' : '#ffffff';
+    for (let u = 0.05; u <= 1.0001; u += 0.05) { const c = _mixh(fg, tgt, u); if (_ctr(c, bg) >= min) return c; }
+    return tgt;
+  }
+  const kwCol = ensureC(C.accent, C.panel, 4.5), dimCol = ensureC(C.dim, C.panel, 4.5);
+  $('stage').style.background = `radial-gradient(ellipse at 50% 36%, ${C.bg0} 0%, ${C.bg1} 100%)`;
+  const title = $('title'); title.textContent = C.title; title.style.color = C.cream;
+  const file = $('file'); file.textContent = C.file; file.style.color = ensureC(C.dim, C.bg0, 4.5);
+
+  // sintaxe sóbria (4 cores): base, dim (comentário), acento (palavra-chave), creme (número)
+  const KW = /\b(function|if|return|const|let|var|new|typeof)\b/g;
+  const NUM = /\b(\d+\.?\d*)\b/g;
+  function colorize(src) {
+    let h = src.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    if (h.trim().startsWith('//')) return `<span style="color:${dimCol}">${h}</span>`;
+    h = h.replace(KW, `<span style="color:${kwCol}">$1</span>`);
+    h = h.replace(NUM, `<span style="color:${C.cream}">$1</span>`);
+    return h;
+  }
+
+  const block = $('block');
+  const ROWH = 76, DEPTH = 22;
+  const rows = C.snippet.map((src, i) => {
+    const row = document.createElement('div'); row.className = 'lrow';
+    row.style.top = (i * ROWH) + 'px';
+    for (let k = 3; k >= 1; k--) {                       // espessura: 3 cópias em Z, as de trás mais escuras
+      const back = document.createElement('div'); back.className = 'plate';
+      back.style.background = k === 1 ? '#161C23' : C.panelDark;
+      back.style.transform = `translateZ(${-k * (DEPTH / 3)}px)`;
+      row.appendChild(back);
+    }
+    const front = document.createElement('div'); front.className = 'plate';
+    front.style.background = C.panel; front.style.boxShadow = 'inset 0 1px 0 rgba(214,219,224,.06)';
+    row.appendChild(front);
+    const num = document.createElement('div'); num.className = 'lnum';
+    num.textContent = String(C.firstLine + i); num.style.color = dimCol;
+    front.appendChild(num);
+    const code = document.createElement('div'); code.className = 'code';
+    code.innerHTML = colorize(src); code.style.color = C.ink;
+    front.appendChild(code);
+    const mark = document.createElement('div'); mark.className = 'mark'; mark.style.background = C.accent;
+    front.appendChild(mark);
+    block.appendChild(row);
+    return { row, front, code, mark, i };
+  });
+
+  const callout = $('callout'), ctext = $('ctext');
+  callout.style.background = '#2A1A12'; callout.style.border = `2px solid ${C.accent}`;
+  ctext.style.color = C.cream;
+  const cl = $('cline').getContext('2d');
+
+  // grão FIXO (textura discreta, alfa ≤ 7/255): re-sortear 12×/s zerava as janelas de
+  // imobilidade planejadas na órbita (qa: 0 holds ≥15 q) — a textura fica, o fervor sai
+  const g = $('grain'), gx = g.getContext('2d'), gid = gx.createImageData(960, 540);
+  {                                            // pintado UMA vez: estático, nada depende de t
+    let s = (7 * 9301 + 49297) % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) {
+      s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 7;
+    }
+    gx.putImageData(gid, 0, 0);
+  }
+  // quadros-chave com easeInOut
+  function track(keys, t, idx = 1) {
+    if (t <= keys[0][0]) return keys[0][idx];
+    for (let k = 0; k < keys.length - 1; k++) {
+      const a = keys[k], b = keys[k + 1];
+      if (t <= b[0]) {                                   // chave marcada 'lin' = deriva de velocidade constante
+        const u = clamp((t - a[0]) / (b[0] - a[0]));
+        return lerp(a[idx], b[idx], b[b.length - 1] === 'lin' ? u : u * u * (3 - 2 * u));
+      }
+    }
+    return keys[keys.length - 1][idx];
+  }
+
+  let BW = 0, CXB = 960, CYB = 540;
+  function layout() {
+    // título -> rótulo -> bloco, pelo tamanho MEDIDO
+    const tb = title.getBoundingClientRect();
+    file.style.top = (tb.bottom + 16) + 'px';
+    const fb = file.getBoundingClientRect();
+    let maxW = 0;
+    for (const r of rows) maxW = Math.max(maxW, r.code.scrollWidth);
+    BW = Math.ceil(maxW + 36 + 44);
+    // reserva a faixa do rótulo ACIMA do bloco (sempre cabe, mesmo com título de 2–3 linhas)
+    ctext.textContent = C.highlights.reduce((m, h) => h.label.length > m.length ? h.label : m, '');
+    const chh = callout.offsetHeight;
+    const top = Math.max(338, fb.bottom + 34 + chh + 44);
+    const H = rows.length * ROWH - (ROWH - 66);
+    block.style.width = BW + 'px'; block.style.height = H + 'px';
+    block.style.left = ((1920 - BW) / 2 + 30) + 'px'; block.style.top = top + 'px';
+    for (const r of rows) r.row.style.width = BW + 'px';
+    CXB = (1920 - BW) / 2 + 30 + BW / 2; CYB = top + H / 2;
+    $('world').style.perspectiveOrigin = `${CXB}px ${CYB}px`;
+    block.style.transformOrigin = `${BW / 2}px ${H / 2}px`;
+  }
+
+  window.seek = function (t) {
+    const yaw = track(C.orbit, t, 1), pitch = track(C.orbit, t, 2);
+    const zs = track(C.zoom, t, 1);
+    block.style.transform = `scale(${zs.toFixed(5)}) rotateX(${pitch.toFixed(3)}deg) rotateY(${yaw.toFixed(3)}deg)`;
+    const spread = track(C.spread, t, 1);
+    // highlight ativo (um por vez) e gaveta
+    let hl = null;
+    for (const h of C.highlights) if (t >= h.t && t < h.out) hl = h;
+    rows.forEach((r) => {
+      // entrada por grupo: do fundo em Z, mola rápida sem quique
+      let gi = 0; C.groups.forEach((gg, k) => { if (gg.includes(r.i)) gi = k; });
+      const ue = clamp(spring(t - C.groupT[gi], 16, 1));
+      const zIn = lerp(-320, 0, ue);
+      const z = (r.i - (rows.length - 1) / 2) * 24 * spread;
+      // gaveta: sai na entrada do highlight, volta na saída
+      let dz = 0, dxp = 0;
+      for (const h of C.highlights) if (h.line === r.i) {
+        const o = clamp(spring(t - h.t, 18, 0.9)) - clamp(spring(t - (h.out - 0.05), 20, 1));
+        dz = C.drawer * o; dxp = 22 * o;
+      }
+      r.row.style.transform = `translate3d(${dxp.toFixed(2)}px, 0, ${(z + zIn + dz).toFixed(2)}px)`;
+      r.row.style.opacity = clamp((t - C.groupT[gi]) / 0.18 + 0.001).toFixed(3);
+      const isOn = hl && hl.line === r.i;
+      const uOn = hl ? clamp(inv(hl.t, hl.t + 0.25, t)) : 0;
+      r.front.style.background = isOn
+        ? `color-mix(in srgb, ${C.panel} ${(100 - 22 * uOn).toFixed(1)}%, ${C.accent} ${(22 * uOn).toFixed(1)}%)` : C.panel;
+      r.code.style.opacity = !hl ? '1' : (isOn ? '1' : (1 - 0.2 * uOn).toFixed(3));   // demais caem 20%
+      // marca no gutter: fica nas linhas-chave depois que elas foram explicadas
+      const done = C.highlights.find(h => h.line === r.i && t >= h.out);
+      r.mark.style.opacity = (isOn ? uOn : (done ? clamp((t - done.out) / 0.3) : 0)).toFixed(3);
+    });
+    // rótulo ligado à linha ativa — posição MEDIDA na projeção real da placa
+    cl.clearRect(0, 0, 1920, 1080);
+    if (hl) {
+      const op = clamp(inv(hl.t + 0.12, hl.t + 0.3, t)) * (1 - clamp(inv(hl.out - 0.2, hl.out, t)));
+      const uc = clamp(sp(t, hl.t + 0.12, P.SLOW));
+      const rb = rows[hl.line].front.getBoundingClientRect();
+      const cb = rows[hl.line].code.getBoundingClientRect();
+      ctext.textContent = hl.label;
+      const cw = callout.offsetWidth, chh = callout.offsetHeight;
+      // o rótulo fica FORA do bloco (acima p/ linhas da metade de cima, abaixo p/ as de baixo) e a
+      // linha de ligação desce/sobe num x onde as linhas atravessadas NÃO têm texto (medido)
+      const upper = hl.line < rows.length / 2;
+      const crossed = rows.filter(r => upper ? r.i < hl.line : r.i > hl.line);
+      let clearX = Math.max(...crossed.map(r => r.code.getBoundingClientRect().right), rb.left + 60) + 36;
+      if (clearX > cb.right - 30) clearX = cb.right - 30;
+      const edgeRows = rows.map(r => r.front.getBoundingClientRect());
+      const blockTop = Math.min(...edgeRows.map(q => q.top)), blockBot = Math.max(...edgeRows.map(q => q.bottom));
+      const ax = clearX, ay = upper ? rb.top + 2 : rb.bottom - 2;
+      const by = upper ? blockTop - 34 - chh : blockBot + 34;
+      const bx = Math.max(60, Math.min(1880 - cw, ax - 40));
+      const ex = ax, ey = upper ? by + chh : by;
+      callout.style.opacity = op.toFixed(3);
+      callout.style.transform = `translate(${bx.toFixed(1)}px, ${(by + lerp(16, 0, uc)).toFixed(1)}px)`;
+      cl.globalAlpha = op; cl.strokeStyle = C.accent; cl.lineWidth = 2.5;
+      cl.beginPath(); cl.moveTo(ax, ay); cl.lineTo(ex, ey + lerp(16, 0, uc)); cl.stroke();
+      cl.fillStyle = C.accent; cl.beginPath(); cl.arc(ax, ay, 5, 0, 6.283); cl.fill();
+      cl.globalAlpha = 1;
+    } else callout.style.opacity = '0';
+  };
+
+  await Promise.all([
+    document.fonts.load('500 28px "JetBrains Mono"'), document.fonts.load('400 28px "JetBrains Mono"'),
+    document.fonts.load('650 56px "Inter"'), document.fonts.load('600 32px "Inter"')
+  ]);
+  await document.fonts.ready;
+  layout();
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

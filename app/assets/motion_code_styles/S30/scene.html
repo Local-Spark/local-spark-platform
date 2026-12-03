@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S30 · colorama-wipe — transição (FACTS S30, lote C; registry HyperFrames `colorama-wipe`).
+  O "shiny wipe" do After Effects recriado determinístico, como ENTRADA do título:
+  UMA frente inclinada (~12°) atravessa o quadro com momento (rápida no início, assenta no fim);
+  à frente dela não há nada; dentro da banda o título aparece desfocado e passa por um mapa de
+  3 matizes da paleta (vinho → laranja → dourado, mapeado à posição na banda); atrás dela,
+  assenta em tipo limpo. A mesma frente revela o subtítulo (limpo, sem cor) — "junto".
+  Depois: fio dourado sob o título, micro push-in de câmera e holds. Uma passada só.
+  Título ajustado à largura (1 ou 2 linhas equilibradas) e subtítulo posicionado pelo título.
+  Canvas redesenhado por inteiro em cada seek(t).
+-->
+<style>
+  @font-face { font-family: "Fraunces"; src: url("../_fonts/Fraunces.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 540px; }
+  #cv { position: absolute; left: 0; top: 0; }
+  #kicker { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap;
+            font: 600 36px/1 "JetBrains Mono", monospace; letter-spacing: .3em; }
+  #sub { position: absolute; left: 260px; width: 1400px; text-align: center; text-wrap: balance;
+         font: 460 44px/1.3 "Inter", sans-serif; }
+  #rule { position: absolute; height: 5px; transform-origin: 0 50%; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<div id="cam"><div id="kicker"></div><div id="rule"></div><div id="sub"></div></div>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.018*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 5.0,
+    paper: "#221418", ink: "#f0e9dc",
+    hues: ["#8a1c2b", "#e0521f", "#d9a441"],   // vinho → laranja → dourado (nunca arco-íris)
+    kicker: "O NOVO MODELO DA ANTHROPIC",
+    title: "OPUS 5.5",
+    sub: "o modelo por trás da onda de motion em código",
+    title_size: 300, title_maxw: 1640,
+    t_pass: [0.30, 1.50],          // uma passada (~1,2 s)
+    tilt: 12, band: 0.16, feather: 0.15, blur: 13,
+    t_rule: [2.25, 2.75], t_push: [3.55, 4.35], push: 1.025
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  // tolera cfg no formato antigo desta cena (band em %, tilt como ângulo CSS, feather em %)
+  if (typeof C.band !== "number" || !(C.band > 0 && C.band < 1)) C.band = D.band;
+  if (!(C.feather > 0)) C.feather = D.feather; else if (C.feather >= 1) C.feather = C.feather / 100;
+  if (C.tilt > 45) C.tilt = C.tilt - 90;
+  if (!Array.isArray(C.t_pass) || C.t_pass.length !== 2) C.t_pass = D.t_pass;
+  const { clamp, inv, spring, easeInOut } = window.CM;
+  const $ = id => document.getElementById(id);
+  const W = 1920, H = 1080;
+  document.body.style.background = C.paper;
+  // cores secundárias derivadas de paper/ink pelo _kit (contraste WCAG medido nos textos);
+  // fio = matiz de `hues` com maior contraste sobre o papel
+  const KIT = window.KIT;
+  const TH = KIT.theme({ paper: C.paper, ink: C.ink, accent: C.hues[1] });
+  const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); };
+  const INK = rgb(C.ink), PAPER = rgb(C.paper), inkA = al => "rgba(" + INK.join(",") + "," + al + ")";
+  const RULE = C.hues.slice().sort((p1, p2) => KIT.contrast(p2, C.paper) - KIT.contrast(p1, C.paper))[0];
+  $("kicker").textContent = C.kicker; $("kicker").style.color = TH.soft;
+  $("sub").textContent = C.sub; $("sub").style.color = KIT.mix(TH.soft, TH.label, 0.4);
+  $("rule").style.background = RULE;
+  const cv = $("cv"), cx = cv.getContext("2d");
+  const th = C.tilt * Math.PI / 180, cosT = Math.cos(th), sinT = Math.sin(th);
+  let L = null;                                       // layout medido
+
+  function layout() {
+    const m = document.createElement("canvas").getContext("2d");
+    const measure = (s, fs) => { m.font = '640 ' + fs + 'px "Fraunces"'; return m.measureText(s); };
+    let lines = [C.title], fs = C.title_size;
+    let w = measure(C.title, fs).width;
+    fs = Math.min(fs, Math.floor(fs * C.title_maxw / w));
+    if (fs < 150 && C.title.indexOf(" ") > 0) {       // longo demais: 2 linhas equilibradas
+      const words = C.title.split(" "); let best = null;
+      for (let k = 1; k < words.length; k++) {
+        const a = words.slice(0, k).join(" "), b = words.slice(k).join(" ");
+        const d = Math.abs(measure(a, 100).width - measure(b, 100).width);
+        if (!best || d < best.d) best = { a, b, d };
+      }
+      lines = [best.a, best.b]; fs = C.title_size;
+      const wm = Math.max(measure(lines[0], fs).width, measure(lines[1], fs).width);
+      fs = Math.min(fs, Math.floor(fs * C.title_maxw / wm), 230);
+    }
+    const mm = measure("ÁgH", fs), asc = measure("H", fs).actualBoundingBoxAscent, desc = mm.actualBoundingBoxDescent;
+    const pitch = Math.round(fs * 1.02);
+    const titleH = asc + (lines.length - 1) * pitch + desc * 0.6;
+    // subtítulo: largura fixa, quebra equilibrada, <= 2 linhas (reduz até 40 px)
+    const sub = $("sub"); let sfs = 44; sub.style.fontSize = sfs + "px";
+    while (sub.getBoundingClientRect().height > sfs * 1.3 * 2 + 2 && sfs > 40) { sfs -= 1; sub.style.fontSize = sfs + "px"; }
+    const subH = sub.getBoundingClientRect().height;
+    // kicker MEDIDO: espaçamento .3em → .1em, corpo 36 → 28; se ainda não couber, 2 linhas equilibradas
+    const kick = $("kicker");
+    let kls = 0.3, kf = 36;
+    const kap = () => { kick.style.letterSpacing = kls.toFixed(2) + "em"; kick.style.fontSize = kf + "px"; };
+    kap();
+    while (kick.scrollWidth > 1760 && kls > 0.1) { kls -= 0.02; kap(); }
+    while (kick.scrollWidth > 1760 && kf > 28) { kf -= 1; kap(); }
+    if (kick.scrollWidth > 1760) {
+      kick.style.whiteSpace = "normal"; kick.style.left = "260px"; kick.style.right = "260px";
+      kick.style.textWrap = "balance"; kick.style.lineHeight = "1.3";
+    }
+    const kickH = Math.max(36, kick.getBoundingClientRect().height), gapK = 58, gapS = 64;
+    const blockH = kickH + gapK + titleH + gapS + subH;
+    const top = Math.round(520 - blockH / 2);
+    $("kicker").style.top = top + "px";
+    const base0 = top + kickH + gapK + asc;               // linha de base da 1ª linha do título
+    const baselines = lines.map((_, i) => Math.round(base0 + i * pitch));
+    const tTop = base0 - asc, tBot = baselines[baselines.length - 1] + desc * 0.6;
+    sub.style.top = Math.round(tBot + gapS) + "px";
+    const widths = lines.map(s => measure(s, fs).width), tw = Math.max(...widths);
+    const x0 = 960 - tw / 2, x1 = 960 + tw / 2;
+    // fio dourado sob o título (largura do título)
+    const rule = $("rule"); rule.style.left = Math.round(x0) + "px"; rule.style.width = Math.round(tw) + "px";
+    rule.style.top = Math.round(tBot + gapS * 0.42) + "px";
+    const sr = sub.getBoundingClientRect();
+    L = { lines, fs, baselines, tTop, tBot, x0, x1, tw, yc: (tTop + tBot) / 2,
+          sub: { x: sr.left, y: sr.top, w: sr.width, h: sr.height } };
+    // coordenada ao longo da frente: u = x cosθ + (y - yc) sinθ ; banda em px = fração da largura do título
+    L.bandW = Math.max(160, C.band * Math.max(tw, 900));
+    L.fe = C.feather * Math.max(tw, 900);
+    const uMin = x0 * cosT + (tTop - L.yc) * sinT, uMax = Math.max(x1, sr.left + sr.width) * cosT + (Math.max(tBot, sr.top + sr.height) - L.yc) * sinT;
+    L.uStart = uMin - L.fe - 20; L.uEnd = uMax + L.bandW + L.fe + 40;
+    // cópia desfocada (alfa) do título, feita uma vez
+    const bl = document.createElement("canvas"); bl.width = W; bl.height = H;
+    const bx = bl.getContext("2d"); bx.filter = "blur(" + C.blur + "px)"; bx.fillStyle = C.ink;   // só o alfa conta (recolorido por source-in)
+    bx.font = '640 ' + fs + 'px "Fraunces"'; bx.textAlign = "center"; bx.textBaseline = "alphabetic";
+    lines.forEach((s, i) => bx.fillText(s, 960, baselines[i]));
+    L.blur = bl;
+    L.tmp = document.createElement("canvas"); L.tmp.width = W; L.tmp.height = H;
+  }
+
+  // gradiente ao longo de u (perpendicular à frente inclinada), com paradas em u absolutos
+  function gradU(ctx, uA, uB, stops) {
+    const g = ctx.createLinearGradient(uA * cosT, L.yc + uA * sinT, uB * cosT, L.yc + uB * sinT);
+    for (const [u, col] of stops) g.addColorStop(clamp((u - uA) / (uB - uA)), col);
+    return g;
+  }
+  function drawClean(ctx, dx) {
+    ctx.font = '640 ' + L.fs + 'px "Fraunces"'; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = C.ink;
+    L.lines.forEach((s, i) => ctx.fillText(s, 960 + dx, L.baselines[i]));
+  }
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    // câmera: micro push-in (ponto fixo no centro do título). O canvas aplica a escala no desenho
+    // (tipo redesenhado nítido); a camada DOM recebe a mesma escala com a mesma origem.
+    // push em dois tempos: um degrau curto quando o fio chega (responde ao fio e recorta a
+    // leitura em janelas reais) + o push final — total continua = C.push
+    const smp = u => u * u * (3 - 2 * u);
+    const lnP = Math.log(C.push);
+    const lnz = 0.4 * lnP * smp(inv(C.t_rule[0], C.t_rule[0] + 0.24, t))
+              + 0.6 * lnP * smp(inv(C.t_push[0], C.t_push[0] + Math.min(0.5, C.t_push[1] - C.t_push[0]), t));
+    const up = lnz > 1e-9 ? 1 : 0;
+    const sc = Math.exp(lnz);
+    $("cam").style.transformOrigin = "960px " + Math.round(L.yc) + "px";
+    $("cam").style.transform = up <= 0 ? "none" : "scale(" + sc.toFixed(5) + ")";
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.clearRect(0, 0, W, H);
+    if (up > 0) cx.setTransform(sc, 0, 0, sc, 960 * (1 - sc), L.yc * (1 - sc));
+    // passada: frente com momento (rápida no início) + título que desliza e assenta
+    const p = inv(C.t_pass[0], C.t_pass[1], t);
+    const f = L.uStart + (L.uEnd - L.uStart) * (1 - Math.pow(1 - p, 2.2));
+    let dx = -64 * (1 - clamp(spring(t - C.t_pass[0], 7.5, 1))); if (Math.abs(dx) < 0.05) dx = 0;
+    const B = L.bandW, fe = L.fe;
+    if (p <= 0) {
+      // nada do título antes da passada
+    } else if (p < 1) {
+      const tc = L.tmp.getContext("2d");
+      // 1) tipo limpo atrás da banda (borda suave sob a cauda da banda)
+      tc.setTransform(1, 0, 0, 1, 0, 0); tc.globalCompositeOperation = "source-over"; tc.clearRect(0, 0, W, H);
+      drawClean(tc, dx);
+      tc.globalCompositeOperation = "destination-in";            // máscaras: só o alfa conta
+      tc.fillStyle = gradU(tc, f - B - fe * 0.2, f - B * 0.45, [[f - B - fe * 0.2, inkA(1)], [f - B * 0.45, inkA(0)]]);
+      tc.fillRect(0, 0, W, H);
+      cx.drawImage(L.tmp, 0, 0);
+      // 2) banda: título desfocado colorido pelo mapa de matizes, só dentro da banda
+      tc.globalCompositeOperation = "source-over"; tc.clearRect(0, 0, W, H);
+      tc.drawImage(L.blur, dx, 0);
+      tc.globalCompositeOperation = "source-in";
+      tc.fillStyle = gradU(tc, f - B, f, [[f - B, C.hues[2]], [f - B * 0.5, C.hues[1]], [f, C.hues[0]]]);
+      tc.fillRect(0, 0, W, H);
+      tc.globalCompositeOperation = "destination-in";
+      tc.fillStyle = gradU(tc, f - B - fe, f + fe, [[f - B - fe, inkA(0)], [f - B, inkA(1)], [f, inkA(1)], [f + fe, inkA(0)]]);
+      tc.fillRect(0, 0, W, H);
+      cx.drawImage(L.tmp, 0, 0);
+    } else {
+      drawClean(cx, dx);
+    }
+    // subtítulo revelado pela MESMA frente (limpo, sem cor): visível onde u < f - 0,55 B
+    const sub = $("sub"), g = f - B * 0.55, S = L.sub;
+    const xAt = y => (g - (y - L.yc) * sinT) / cosT - S.x;       // x local da linha de corte na altura y
+    if (p <= 0) { sub.style.visibility = "hidden"; }
+    else {
+      sub.style.visibility = "visible";
+      // borda vertical em pixel inteiro (sem aresta antialias dependente de histórico); a inclinação
+      // de 12° sobre a altura do subtítulo seria de ~12 px — imperceptível
+      const xc = Math.round(xAt(S.y + S.h / 2));
+      if (xc > S.w + 40) sub.style.clipPath = "none";
+      else sub.style.clipPath = "inset(-20px " + Math.max(0, Math.round(S.w - xc)) + "px -20px -40px)";
+    }
+    // fio dourado: cresce da esquerda depois que o tipo assentou
+    const ur = easeInOut(inv(C.t_rule[0], C.t_rule[1], t));
+    $("rule").style.transform = "scaleX(" + ur.toFixed(4) + ")";
+    $("rule").style.visibility = ur <= 0 ? "hidden" : "visible";
+  };
+
+  Promise.all([
+    document.fonts.load('640 300px "Fraunces"'), document.fonts.load('460 44px "Inter"'),
+    document.fonts.load('600 36px "JetBrains Mono"')
+  ]).then(() => document.fonts.ready).then(() => { layout(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

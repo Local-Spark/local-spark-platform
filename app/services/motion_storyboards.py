@@ -25,6 +25,7 @@ from app.services.motion_movement import movement_hash
 from app.services.motion_payloads import MotionPayloads
 from app.services.motion_plan import validate_motion_plan
 from app.services.motion_protocols import MotionModelProvider, MotionRenderer
+from app.services.motion_render_profile import render_profile
 from app.services.motion_requests import MotionRequestService
 from app.services.motion_storyboard_frames import StoryboardMoment, storyboard_moments, storyboard_upload_name
 from app.services.motion_temporal import evidence_manifest
@@ -34,6 +35,11 @@ from app.services.visual_pending_changes import VisualPendingChanges
 from app.services.visual_pending_scripts import apply_pending_script_changes
 from app.services.whatsapp_materials import WhatsAppMaterialsService
 from app.workflows.contracts import BusinessEvent
+
+
+def require_visual_revision_round(row, visual_round):
+    if visual_round >= min(2, row.get("max_corrections", 0)):
+        raise AuthError("MOTION_STORYBOARD_VISUAL_REVISION_LIMIT", 409)
 
 
 class MotionStoryboards:
@@ -185,9 +191,7 @@ class MotionStoryboards:
     ):
         from app.services.motion_construction import implement_motion, implement_prepared_plan, plan_motion
 
-        limit = min(2, row.get("max_corrections", 0))
-        if visual_round >= limit:
-            raise AuthError("MOTION_STORYBOARD_VISUAL_REVISION_LIMIT", 409)
+        require_visual_revision_round(row, visual_round)
         reserve = effects.requests.settings.motion_ai_reservation_usd_micros
         implementation_only = bool(
             (prepared.context.get("creative_brief") or {}).get("motion_reference")
@@ -202,7 +206,13 @@ class MotionStoryboards:
             packet = composition.model_dump(mode="json", exclude={"html", "scene_init"})
             packet.setdefault("illustrations", [])
             plan = MotionConstructionPlan.model_validate(packet)
-            working, corrected = await implement_prepared_plan(effects, provider, revision_row, token, working, plan)
+            if "implementation_materials" in working.context:
+                from app.services.motion_materials import restore_implementation_previews
+
+                working = restore_implementation_previews(plan, working)
+            working, corrected = await implement_prepared_plan(
+                effects, provider, revision_row, token, working, plan, base_composition=composition
+            )
         else:
             if prepared.context.get("video_audio_edl"):
                 from app.services.motion_direction_loop import direction_replan_input
@@ -258,10 +268,7 @@ class MotionStoryboards:
             scene_init,
             prepared.assets,
             prepared.audio,
-            720,
-            1280,
-            30,
-            prepared.duration_ms,
+            **render_profile(prepared.context, prepared.duration_ms),
             sample_times_ms=tuple(int(m["requested_ms"]) for m in moments),
             movement_runtime_sha256=movement_hash(prepared.context),
             element_runtime_sha256=elements_hash(prepared.context),
@@ -295,8 +302,24 @@ class MotionStoryboards:
 
             if provider is None:
                 raise AuthError("MOTION_STORYBOARD_REVIEW_PROVIDER_REQUIRED", 409)
+            from app.services.motion_storyboard_recapture import VerifiedRecaptureRenderer
+
+            recapture = None
+            if isinstance(renderer, VerifiedRecaptureRenderer):
+                recapture = {
+                    "matching_frames": renderer.expected,
+                    "independent_browser_captures": 2,
+                    "sample_order": "chronological",
+                    "composition_sha256": digest(composition.model_dump(mode="json")),
+                }
+            from app.services.motion_cut_evidence import supplement_cut_frames
+            review_frames = await supplement_cut_frames(
+                row, token, prepared, composition, rendered, effects,
+                renderer.renderer if isinstance(renderer, VerifiedRecaptureRenderer) else renderer, operation
+            )
             feedback = await review_storyboard(
-                row, token, prepared, composition, rendered, effects, provider, operation
+                row, token, prepared, composition, review_frames, effects, provider, operation,
+                recapture_evidence=recapture,
             )
             if feedback is not None:
                 return await self.revise_storyboard(
@@ -304,7 +327,7 @@ class MotionStoryboards:
                     token,
                     prepared,
                     composition,
-                    renderer,
+                    renderer.renderer if isinstance(renderer, VerifiedRecaptureRenderer) else renderer,
                     effects,
                     provider,
                     illustrations,

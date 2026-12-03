@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S29 · carousel-3d-reflection — 3D-CSS-WebGL (FACTS S29, lote C).
+  Páginas REAIS de notícia num carrossel 3D em arco com reflexo no chão. O card frontal fica
+  nítido e de frente; os vizinhos viram painéis inclinados (36° por slot) que recuam, desfocam
+  (blur ∝ ângulo²) e escurecem; cards de costas somem. O piso espelha cada card com fade
+  (opacidade ≤ 25%). Giro com PARADAS de leitura (smoothstep por slot, sem cauda).
+  Renderização: a geometria é a mesma de um CSS 3D (perspective 1750, rotateY por card,
+  translateZ do anel), mas projetada em CANVAS dentro de seek(t) — o CSS 3D do Chromium
+  rasteriza as camadas por tiles de forma assíncrona e dependia do histórico de seeks.
+  Como a rotação é só em Y, cada coluna vertical do card tem profundidade única: a projeção
+  perspectiva é EXATA desenhando o card coluna a coluna (1 px de tela por coluna). No repouso o
+  card frontal cai pixel a pixel sobre a textura (textura na escala do repouso, posição inteira).
+  Rótulo veículo · data, contador e tradução (páginas em inglês) desenhados no mesmo canvas.
+  Cards: páginas do pacote ANTHROPIC-PENTAGONO-V3 (capturas 2× de 26–27/09/2026), recortes 16:9.
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #bg { position: absolute; inset: 0; }
+  #floor { position: absolute; left: 260px; right: 260px; top: 700px; height: 300px; border-radius: 50%; }
+  #cv { position: absolute; left: 0; top: 0; }
+  #kicker { position: absolute; left: 120px; top: 88px; font: 600 30px/1 "JetBrains Mono", monospace; letter-spacing: .22em; }
+  #title { position: absolute; left: 118px; top: 140px; font: 700 50px/1.15 "Inter", sans-serif; letter-spacing: -0.015em;
+           white-space: nowrap; }
+</style></head>
+<body>
+<div id="bg"></div>
+<div id="floor"></div>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<div id="kicker"></div><div id="title"></div>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.018*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 7.8,
+    paper: "#1b1e24", ink: "#ece7db", accent: "#e2531f",
+    kicker: "COBERTURA — ANTHROPIC × PENTÁGONO",
+    title: "cinco páginas, sete meses de briga",
+    cards: [
+      { img: "assets/card_g1_0226.png",        lab: "g1 · 26/02/2026" },
+      { img: "assets/card_cnn0309.png",        lab: "CNN Brasil (Reuters) · 09/03/2026" },
+      { img: "assets/card_infomoney.png",      lab: "InfoMoney · 27/03/2026" },
+      { img: "assets/card_forbesbr_0828.png",  lab: "Forbes Brasil · 28/08/2026" },
+      { img: "assets/card_cnn0925.png",        lab: "CNN Brasil · 25/09/2026" }
+    ],
+    stops: [0.8, 2.55, 4.3, 6.05],   // um slot por batida
+    spin_dur: 0.8,
+    t_in: 0.5,                       // abertura: o anel assenta girando (nada de quadro parado >20 q)
+    step: 36, radius: 1700, setback: 420, persp: 1750,
+    blur_max: 6, dim: 0.5
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const { clamp, inv } = window.CM;
+  const KIT = window.KIT;
+  const $ = id => document.getElementById(id);
+  // ---- cores: TODA cor secundária derivada de paper/ink/accent pelo _kit (contraste WCAG medido
+  // nos textos; fundo/sombras derivados sem garantia por não serem texto)
+  const TH = KIT.theme({ paper: C.paper, ink: C.ink, accent: C.accent });
+  const accText = KIT.ensureContrast(C.accent, C.paper, 4.5);     // acento usado COMO texto
+  const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); };
+  const mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+  const css = (c, al) => al === undefined ? "rgb(" + c.join(",") + ")" : "rgba(" + c.join(",") + "," + al + ")";
+  const PAPER = rgb(C.paper), INK = rgb(C.ink);
+  const lum = c => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
+  const DARK = lum(PAPER) < 0.5;
+  const SHADE = mix(PAPER, [0, 0, 0], 0.8);                       // base de sombra (papel escurecido, nunca preto puro)
+  const K = {
+    bgCenter: css(mix(PAPER, INK, 0.05)), bgEdge: css(mix(PAPER, SHADE, DARK ? 0.25 : 0.10)),
+    floor: css(SHADE, DARK ? 0.5 : 0.22), floor0: css(SHADE, 0),
+    cardShadow: css(SHADE, DARK ? 0.45 : 0.30), cardBorder: css(INK, 0.12), count: TH.soft
+  };
+  document.body.style.background = C.paper;
+  $("bg").style.background = "radial-gradient(ellipse at 50% 38%, " + K.bgCenter + " 0%, " + C.paper + " 60%, " + K.bgEdge + " 100%)";
+  $("floor").style.background = "radial-gradient(ellipse at 50% 50%, " + K.floor + " 0%, " + K.floor0 + " 62%)";
+  $("kicker").textContent = C.kicker; $("kicker").style.color = accText;
+  $("title").textContent = C.title; $("title").style.color = TH.label;
+
+  const N = C.cards.length, STEP = C.step, P = C.persp, R = C.radius, SB = C.setback;
+  const OX = 960, OY = 432;                      // origem da perspectiva (50% 40%)
+  let RY = 470;                                  // centro do anel (desce só se o título precisar de 2 linhas)
+  const s0 = P / (P + SB);                       // escala do card frontal em repouso = texel por unidade
+  const cv = $("cv"), ctx = cv.getContext("2d");
+  const layer = document.createElement("canvas"); layer.width = 1920; layer.height = 1080;
+  const lx = layer.getContext("2d");
+  for (const g of [ctx, lx]) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; }
+
+  const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+
+  // ---------- texturas (uma vez): face com borda e sombra; reflexo invertido com fade embutido
+  function texture(x0, y0, wL, hL, paint) {
+    const tw = Math.ceil(wL * s0), th = Math.ceil(hL * s0);
+    const c = document.createElement("canvas"); c.width = tw; c.height = th;
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    g.setTransform(s0, 0, 0, s0, -x0 * s0, -y0 * s0);            // unidade local -> texel
+    paint(g);
+    return { c, tw, th, x0, y0, x1: x0 + tw / s0, y1: y0 + th / s0 };
+  }
+  function faceTex(img) {                        // face 1066×602 (borda 3 px) + margens da sombra
+    return texture(-643, -411, 1286, 852, g => {
+      g.save(); g.shadowColor = K.cardShadow; g.shadowBlur = 70 * s0; g.shadowOffsetY = 30 * s0;
+      g.fillStyle = C.paper; rr(g, -533, -301, 1066, 602, 12); g.fill(); g.restore();
+      g.save(); rr(g, -530, -298, 1060, 596, 9); g.clip(); g.drawImage(img, -530, -298, 1060, 596); g.restore();
+      g.strokeStyle = K.cardBorder; g.lineWidth = 3; rr(g, -531.5, -299.5, 1063, 599, 10.5); g.stroke();
+    });
+  }
+  function reflTex(img) {                        // reflexo em y ∈ [316, 912]; só os 46% visíveis
+    return texture(-532, 316, 1064, 282, g => {
+      g.save(); rr(g, -530, 316, 1060, 596, 12); g.clip();
+      g.translate(0, 316 + 912); g.scale(1, -1);                  // espelho vertical
+      g.drawImage(img, -530, 316, 1060, 596); g.restore();
+      g.globalCompositeOperation = "destination-in";            // fade: 0,18·0,9 no topo -> 0 a 46%
+      const gr = g.createLinearGradient(0, 316, 0, 316 + 0.46 * 596);
+      gr.addColorStop(0, css(PAPER, 0.18 * 0.9)); gr.addColorStop(1, css(PAPER, 0));   // máscara: só o alfa conta
+      g.fillStyle = gr; g.fillRect(-532, 316, 1064, 282);
+    });
+  }
+
+  // deslocamento subpixel da cena inteira: o card frontal em repouso cai em pixel inteiro (após o layout)
+  let OXs = OX, OYs = OY;
+  function align() {
+    const L0 = OX + (-643) * s0, T0 = OY + (RY - OY - 411) * s0;
+    OXs = OX + (Math.round(L0) - L0); OYs = OY + (Math.round(T0) - T0);
+  }
+  function fitTitle() {                          // 50 -> 40 px em 1–2 linhas MEDIDAS (kit); títulos de 86+ chars
+    const ti = $("title"), maxW = 1920 - 118 * 2; //  caem para 3 linhas de 40 px e o anel desce — nunca sobre os cards
+    let r = KIT.fitText(ti, maxW, 1, 40, { startPx: 50 });
+    if (!r.fits || r.lines > 1) {
+      ti.style.whiteSpace = "normal"; ti.style.width = maxW + "px"; ti.style.textWrap = "balance";
+      r = KIT.fitText(ti, maxW, 2, 40, { startPx: 50 });
+      if (!r.fits) KIT.fitText(ti, maxW, 3, 40, { startPx: 42 });
+      const bottom = 140 + ti.getBoundingClientRect().height;
+      RY = 470 + Math.max(0, Math.ceil(bottom + 24 - 188));
+    }
+  }
+
+  // projeção exata coluna a coluna de um quad no plano do card (rotateY por al graus)
+  function quad(g, T, al) {
+    const a = al * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const K = P + R + SB - R * c;
+    if (c * K - R * s * s <= 1e-6) return null;                   // de costas: some
+    const X = x => OXs + P * (x * c + R * s) / (K + x * s);
+    const inv1 = sx => { const u = sx - OXs; return (P * R * s - u * K) / (u * s - P * c); };
+    let xa = X(T.x0), xb = X(T.x1); if (xa > xb) { const q = xa; xa = xb; xb = q; }
+    const c0 = Math.max(0, Math.floor(xa)), c1 = Math.min(1919, Math.ceil(xb) - 1);
+    let top = 1e9, bot = -1e9;
+    for (let sx = c0; sx <= c1; sx++) {
+      const xm = inv1(sx + 0.5);
+      if (xm < T.x0 || xm > T.x1) continue;
+      const xl = inv1(sx), xr = inv1(sx + 1);
+      const u0 = Math.max(0, (Math.min(xl, xr) - T.x0) * s0), u1 = Math.min(T.tw, (Math.max(xl, xr) - T.x0) * s0);
+      if (u1 - u0 < 1e-4) continue;
+      const sc = P / (K + xm * s);
+      const y0 = OYs + (RY - OY + T.y0) * sc, y1 = OYs + (RY - OY + T.y1) * sc;
+      g.drawImage(T.c, u0, 0, u1 - u0, T.th, sx, y0, 1, y1 - y0);
+      if (y0 < top) top = y0; if (y1 > bot) bot = y1;
+    }
+    return c1 >= c0 ? { x: c0, y: Math.floor(top), w: c1 - c0 + 1, h: Math.ceil(bot) - Math.floor(top) } : null;
+  }
+
+  // giro: um slot por batida, smoothstep (velocidade zero nas paradas, sem cauda).
+  // Abertura: o anel chega girando (−0,35 slot) e assenta em t_in — a cena JÁ NASCE em movimento
+  // e a 1ª janela de leitura fica entre t_in e stops[0] (≤ 20 quadros parados).
+  const smooth = u => u * u * (3 - 2 * u);
+  function theta(t) {
+    let th = -STEP * 0.35 * (1 - smooth(inv(0, C.t_in, t)));
+    for (const s of C.stops) th += STEP * smooth(inv(s, s + C.spin_dur, t));
+    return th;
+  }
+  const norm = d => { d = ((d % 360) + 360) % 360; return d > 180 ? d - 360 : d; };
+
+  // ---------- textos do card ativo (medidos uma vez; desenhados no canvas)
+  const LAB = { font: '650 36px "Inter"', y: 990 };
+  const TR = { font: '460 40px "Inter"', tag: '600 28px "JetBrains Mono"', maxw: 1560, lh: 50 };
+  let trLines = [];
+  function layoutTexts() {
+    trLines = C.cards.map(cd => {
+      if (!cd.tr) return null;
+      ctx.font = TR.tag; ctx.letterSpacing = "4.48px"; const tagW = ctx.measureText("TRADUÇÃO").width + 16;
+      ctx.letterSpacing = "0px"; ctx.font = TR.font;
+      const q = "“" + cd.tr + "”", words = q.split(" ");
+      const w = s => ctx.measureText(s).width;
+      if (tagW + w(q) <= TR.maxw) return { tagW, lines: [q] };
+      let best = null;
+      for (let k = 1; k < words.length; k++) {
+        const a = words.slice(0, k).join(" "), b = words.slice(k).join(" ");
+        const m = Math.max(tagW + w(a), w(b));
+        if (!best || m < best.m) best = { m, lines: [a, b] };
+      }
+      return { tagW, lines: best.lines };
+    });
+  }
+  function drawTexts(i) {
+    ctx.save();
+    ctx.textBaseline = "alphabetic"; ctx.fillStyle = TH.label; ctx.textAlign = "center";
+    ctx.font = LAB.font; ctx.letterSpacing = "0px"; ctx.fillText(C.cards[i].lab, 960, LAB.y);
+    ctx.font = '560 30px "JetBrains Mono"'; ctx.letterSpacing = "5.4px"; ctx.textAlign = "right";
+    ctx.fillStyle = K.count;
+    ctx.fillText(String(i + 1).padStart(2, "0") + "/" + String(N).padStart(2, "0"), 1805, LAB.y);
+    const tl = trLines[i];
+    if (tl) {
+      ctx.letterSpacing = "0px"; ctx.font = TR.font; ctx.textAlign = "left"; ctx.fillStyle = TH.label;
+      const n = tl.lines.length, yb = LAB.y - 58 - (n - 1) * TR.lh;
+      tl.lines.forEach((ln, k) => {
+        const lw = ctx.measureText(ln).width + (k === 0 ? tl.tagW : 0);
+        let x = Math.round(960 - lw / 2);
+        if (k === 0) {
+          ctx.font = TR.tag; ctx.letterSpacing = "4.48px"; ctx.fillStyle = accText;
+          ctx.fillText("TRADUÇÃO", x, yb - 6); x += tl.tagW;
+          ctx.font = TR.font; ctx.letterSpacing = "0px"; ctx.fillStyle = TH.label;
+        }
+        ctx.fillText(ln, x, yb + k * TR.lh);
+      });
+    }
+    ctx.restore();
+  }
+
+  let faces = [], refls = [];
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    const th = theta(t);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = "none";
+    ctx.clearRect(0, 0, 1920, 1080);
+    const order = [];
+    for (let i = 0; i < N; i++) {
+      const al = norm(i * STEP - th), a = Math.abs(al) / STEP;
+      order.push({ i, al, a, depth: R * Math.cos(al * Math.PI / 180) });
+    }
+    order.sort((p, q) => p.depth - q.depth);                     // de trás para a frente
+    for (const pass of ["refl", "face"]) {
+      for (const o of order) {
+        if (o.a > 2.4) continue;
+        const k = Math.round((1 - (1 - C.dim) * clamp(o.a)) * 50) / 50;
+        const b = pass === "face" ? Math.round(Math.min(1.3, o.a * o.a) * C.blur_max * 4) / 4 : 0;
+        const T = pass === "face" ? faces[o.i] : refls[o.i];
+        if (b < 0.3 && k >= 1) { quad(ctx, T, o.al); continue; }   // card da frente: direto, sem filtro
+        lx.setTransform(1, 0, 0, 1, 0, 0); lx.clearRect(0, 0, 1920, 1080);
+        const bb = quad(lx, T, o.al);
+        if (!bb) continue;
+        const pad = Math.ceil(3 * b) + 2;
+        const x = Math.max(0, bb.x - pad), y = Math.max(0, bb.y - pad);
+        const w = Math.min(1920, bb.x + bb.w + pad) - x, h = Math.min(1080, bb.y + bb.h + pad) - y;
+        ctx.filter = (b >= 0.3 ? "blur(" + b + "px) " : "") + (k < 1 ? "brightness(" + k + ")" : "");
+        ctx.drawImage(layer, x, y, w, h, x, y, w, h);
+        ctx.filter = "none";
+      }
+    }
+    // rótulo só com o carrossel (quase) parado: nunca dois rótulos no mesmo quadro
+    const act = clamp(Math.round(th / STEP), 0, N - 1);
+    if (Math.abs(th / STEP - Math.round(th / STEP)) < 0.12) drawTexts(act);
+  };
+
+  const imgs = C.cards.map(cd => { const im = new Image(); im.src = cd.img; return im; });
+  Promise.all(imgs.map(im => im.decode()).concat([
+    document.fonts.load('700 50px "Inter"'), document.fonts.load('650 36px "Inter"'), document.fonts.load('460 40px "Inter"'),
+    document.fonts.load('600 30px "JetBrains Mono"'), document.fonts.load('560 30px "JetBrains Mono"'),
+    document.fonts.load('600 28px "JetBrains Mono"')
+  ])).then(() => document.fonts.ready).then(() => {
+    fitTitle(); align();
+    faces = imgs.map(faceTex); refls = imgs.map(reflTex);
+    layoutTexts(); window.seek(0); window.READY = true;
+  });
+})();
+</script>
+</body></html>

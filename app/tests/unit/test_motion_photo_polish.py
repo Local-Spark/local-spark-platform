@@ -330,6 +330,14 @@ def test_handoff_valid_and_v4_replay_keeps_exact_executor(monkeypatch, tmp_path)
     assert '"continuity":' in previous
     new = polish_scene_init(comp, CONTEXT, comp.scene_init)
     assert new.index("PhotoTimingV1") < new.index(comp.scene_init)
+    carousel = {
+        **CONTEXT,
+        "request": {"format": "carousel_motion"},
+        "carousel_sequence": {"page_starts_ms": [0, 5000, 10000]},
+    }
+    cuts = polish_scene_init(comp, carousel, comp.scene_init)
+    assert '"page_cuts": [5000, 10000]' in cuts
+    assert "plan.page_cuts.includes(ms)" in cuts and "plan.page_cuts" not in new
     fake = tmp_path / "bad-timing.js"
     fake.write_text("changed")
     monkeypatch.setattr("app.services.motion_photo_polish.TIMING_PATH", fake)

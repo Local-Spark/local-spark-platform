@@ -1,0 +1,20 @@
+{
+  "duration": 9.0,
+  "paper": "#232830",
+  "ink": "#e9e4d8",
+  "accent": "#e0622a",
+  "kicker": "ESSA SEMANA EM IA",
+  "next_label": "e não para aí",
+  "stations": [
+    { "label": "MODELOS",   "sub": "versões novas no ar",    "icon": "layers" },
+    { "label": "AGENTES",   "sub": "já agem sozinhos",       "icon": "cycle" },
+    { "label": "REGULAÇÃO", "sub": "regras começam a valer", "icon": "scale" }
+  ],
+  "close_title": "",
+  "close_sub": "numa semana só",
+  "t_first": 2.0,
+  "every": 2.2,
+  "w_spring": [13, 0.88],
+  "parallax": 0.6,
+  "draw_dur": 0.55
+}

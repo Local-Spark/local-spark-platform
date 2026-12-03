@@ -29,10 +29,34 @@ const VIDEO_GUARD_FAILURES = new Set([
   'MOTION_VIDEO_KIT_OVERLAY_REQUIRED', 'MOTION_VIDEO_TEXT_NOT_EXECUTED',
   'MOTION_VIDEO_READABLE_ACTION_OVERLAY_REQUIRED', 'MOTION_VIDEO_UNPLANNED_OVERLAY'
 ]);
+const PHOTO_GUARD_FAILURES = new Set([
+  'MOTION_PHOTO_BRAND_LAYOUT_REQUIRED',
+  'MOTION_PHOTO_BRAND_PLATE_FORBIDDEN',
+  'MOTION_PHOTO_CLOSING_MOTION_NOT_EXECUTED',
+  'MOTION_PHOTO_CONTINUITY_NOT_EXECUTED',
+  'MOTION_PHOTO_COVER_REQUIRED',
+  'MOTION_PHOTO_CTA_READABILITY_REQUIRED',
+  'MOTION_PHOTO_DECORATION_FORBIDDEN',
+  'MOTION_PHOTO_DOM_ASSET_REQUIRED',
+  'MOTION_PHOTO_DOM_BINDING_REQUIRED',
+  'MOTION_PHOTO_ENERGY_NOT_EXECUTED',
+  'MOTION_PHOTO_FRAME_REQUIRED',
+  'MOTION_PHOTO_FULL_BLEED_REQUIRED',
+  'MOTION_PHOTO_LAYOUT_CHANGED',
+  'MOTION_PHOTO_LOCAL_SCRIM_REQUIRED',
+  'MOTION_PHOTO_POLISH_STYLE_REQUIRED',
+  'MOTION_PHOTO_SEEK_REQUIRED',
+  'MOTION_PHOTO_TEXT_READABILITY_REQUIRED',
+  'MOTION_PHOTO_TIME_INVALID',
+  'MOTION_PHOTO_TYPOGRAPHY_NOT_EXECUTED',
+  'MOTION_PHOTO_VISIBLE_REQUIRED'
+]);
 function failureCode(error) {
   if (error instanceof RenderFault) return error.code;
   if (typeof error?.message !== 'string') return 'MOTION_RENDER_EXECUTION_FAILED';
+  if (error.name === 'TimeoutError') return 'MOTION_RENDER_BROWSER_TIMEOUT';
   const firstLine = error.message.split('\n', 1)[0].replace(/^page\.evaluate: (?:Error: )?/, '');
+  if (/^MOTION_PHOTO_[A-Z_]{1,64}$/.test(firstLine) && PHOTO_GUARD_FAILURES.has(firstLine)) return firstLine;
   return VIDEO_GUARD_FAILURES.has(firstLine) ? firstLine : 'MOTION_RENDER_EXECUTION_FAILED';
 }
 function read(file, maximum, digest) {
@@ -230,7 +254,7 @@ async function render() {
           await document.fonts.ready;
           for (const image of document.querySelectorAll('img')) await image.decode();
         }));
-        const png = await page.screenshot({type:'png', animations:'allow', timeout:10000});
+        const png = await page.screenshot({type:'png', animations:'allow', timeout:30000});
         total += png.length;
         if (png.length > 8 * 1024 * 1024 || total > MAX_EVIDENCE) fail('MOTION_RENDER_EVIDENCE_LIMIT');
         const pts = (index / 30).toFixed(6);

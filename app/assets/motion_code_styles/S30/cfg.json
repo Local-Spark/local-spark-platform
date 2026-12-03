@@ -1,0 +1,32 @@
+{
+  "duration": 5.0,
+  "paper": "#221418",
+  "ink": "#f0e9dc",
+  "hues": [
+    "#8a1c2b",
+    "#e0521f",
+    "#d9a441"
+  ],
+  "kicker": "O NOVO MODELO DA ANTHROPIC",
+  "title": "OPUS 5.5",
+  "sub": "o modelo por trás da onda de motion em código",
+  "title_size": 300,
+  "title_maxw": 1640,
+  "t_pass": [
+    0.3,
+    1.5
+  ],
+  "tilt": 12,
+  "band": 0.16,
+  "feather": 0.15,
+  "blur": 13,
+  "t_rule": [
+    2.25,
+    2.75
+  ],
+  "t_push": [
+    3.55,
+    4.35
+  ],
+  "push": 1.025
+}

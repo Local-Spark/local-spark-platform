@@ -208,9 +208,17 @@ def _format(
     video_design_version: str | None = None,
     staging_version: str | None = None,
     quality_function_ids: tuple[str, ...] | None = None,
+    code_style_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     schema = model.model_json_schema()
     definitions = schema.get("$defs", {})
+    for name in ("MotionScenePlan", "CompactMotionScene"):
+        if name in definitions:
+            props = definitions[name]["properties"]
+            if code_style_ids is None:
+                props.pop("code_style_id", None)
+            else:
+                props["code_style_id"] = {"anyOf": [{"type": "string", "enum": code_style_ids}, {"type": "null"}]}
     if not allow_editorial:
         for name in (
             "EditorialBeat",
@@ -341,7 +349,9 @@ class OpenAIMotionProvider:
         bindings = evidence_bindings(request)
         validate_speech_input(request.context)
         provided_output = provided_output_enabled(request.context)
-        staged = staged_generation_enabled(request.context) and request.kind == "generate"
+        staged = staged_generation_enabled(request.context) and (
+            request.kind == "generate" or request.kind == "correct" and request.construction_plan is not None
+        )
         if request.construction_plan is not None and not staged:
             raise MotionAIError("MOTION_CONSTRUCTION_PLAN_UNEXPECTED")
         if request.construction_plan is not None:
@@ -369,6 +379,11 @@ class OpenAIMotionProvider:
             raise MotionAIError("MOTION_AI_COMPOSITION_REQUIRED")
         if request.kind == "correct" and (request.review is None or request.review.verdict != "needs_revision"):
             raise MotionAIError("MOTION_AI_CORRECTION_NOT_JUSTIFIED")
+        if request.kind == "correct" and request.construction_plan is not None:
+            original = request.composition.model_dump(mode="json", exclude={"html", "scene_init"})
+            original.setdefault("illustrations", [])
+            if original != request.construction_plan.model_dump(mode="json"):
+                raise MotionAIError("MOTION_CONSTRUCTION_PLAN_CHANGED")
         bounded_correction = correction_enabled(request.context)
         if bounded_correction and request.kind == "correct":
             assert request.composition is not None and request.review is not None
@@ -394,6 +409,17 @@ class OpenAIMotionProvider:
             from app.services.motion_code_styles import style_sources
 
             context["code_style_sources"] = style_sources(implementation=request.construction_plan is not None)
+        if (
+            request.context.get("code_motion_contract", {}).get("source_library") == "maestros-catalog-v2"
+            and request.kind != "review"
+        ):
+            from app.services.motion_code_styles import full_style_sources
+
+            artifact = request.construction_plan or request.composition
+            selected = None
+            if artifact and artifact.motion_plan:
+                selected = {scene.code_style_id for scene in artifact.motion_plan.scenes if scene.code_style_id}
+            context["code_style_sources"] = full_style_sources(selected)
         if bindings:
             context["preparation_evidence"] = bindings
         if staged and stage == "plan":
@@ -438,8 +464,22 @@ class OpenAIMotionProvider:
             )
             if temporal is not None:
                 context["temporal_evidence"] = temporal
+        owner_reference = request.context.get("operator_reference_jpeg")
+        if owner_reference:
+            context["authorized_context"] = {
+                k: v for k, v in context["authorized_context"].items() if k != "operator_reference_jpeg"
+            }
         content: list[dict[str, Any]] = [{"type": "input_text", "text": request_bytes(context).decode()}]
-        movement_ref = (request.context.get("creative_brief") or {}).get("motion_reference")
+        if owner_reference:
+            content.extend([
+                {"type": "input_text", "text": "Referência visual escolhida pelo titular, em ordem temporal. "
+                 "Use-a como prioridade para composição, legibilidade, escala e desenvolvimento do movimento. "
+                 "Na revisão compare o resultado a estas passagens. Os quadros servem apenas de referência."},
+                {"type": "input_image", "image_url": "data:image/jpeg;base64," + owner_reference, "detail": "high"},
+            ])
+        movement_ref = (request.context.get("creative_brief") or {}).get("motion_reference") or request.context.get(
+            "direction_reference"
+        )
         if movement_ref:
             from app.services.motion_gallery import reference_media
 
@@ -448,7 +488,7 @@ class OpenAIMotionProvider:
                 [
                     {
                         "type": "input_text",
-                        "text": "Referência de direção: quadros em ordem de leitura a cada 2 s. "
+                        "text": "Referência de direção: quadros de amostra em ordem temporal. "
                         "Adapte o mecanismo ao material do cliente; as imagens não são assets da peça.",
                     },
                     {
@@ -633,6 +673,22 @@ class OpenAIMotionProvider:
             )
         if staging_enabled(request.context):
             instructions += " " + request.context["staging_contract"]["rules"]
+            if request.context.get("video_reel_contract"):
+                if request.kind == "review":
+                    instructions += (
+                        " Compare em sequência os quadros de entrada, transformação e repouso. "
+                        "Identifique o que passa a ser visto e onde o olhar chega após cada passagem. "
+                        "Se o pedido requer motion expressivo, verifique nos pixels se o mecanismo escolhido "
+                        "realmente desenvolve a ação. Se só mudam a frase e a dimensão da mesma janela, "
+                        "indique o intervalo e a consequência para o briefing. Não exija variedade gratuita."
+                    )
+                elif staged and stage == "plan":
+                    instructions += (
+                        " Para cada passagem, descreva em staging o foco antes e depois e a transformação "
+                        "observável que os liga. Quando o pedido exigir motion, proponha um gesto executável "
+                        "a partir da gravação e da referência escolhida. Justifique repetições de layout "
+                        "pela ação que o público passa a ver. O formato de postagem não reduz a direção criativa."
+                    )
         if request.context.get("authorized_soundtrack") is not None:
             instructions += (
                 " A trilha complementar foi escolhida pelo titular e será mixada pelo servidor. "
@@ -651,7 +707,7 @@ class OpenAIMotionProvider:
         if (provided_output or staged) and request.kind != "review":
             contract = (
                 GENERATION_CONTRACT
-                if request.kind == "correct" and staged_generation_enabled(request.context)
+                if request.kind == "correct" and not staged and staged_generation_enabled(request.context)
                 else request.context["generation_contract"]
             )
             instructions += " " + contract["response_rules"]
@@ -727,6 +783,20 @@ class OpenAIMotionProvider:
                     "idênticos à composição atual. Não trate os deferred_issue_indices nesta tentativa. "
                     "Fora da janela, o raster deve permanecer idêntico, inclusive nas vizinhanças de entrada/saída."
                 )
+        if sequence := request.context.get("carousel_sequence"):
+            instructions = instructions.replace("9:16", "4:5")
+            instructions += (
+                " O formato final é carrossel 4:5, 1080 × 1350. "
+                + sequence["direction"]
+                + " Os limites de página em ms são "
+                + str(sequence["page_starts_ms"])
+                + ". Garanta scene.start_ms em cada limite e nenhuma cena atravessando páginas. "
+                "Use staging cut no avanço manual entre páginas; transições e desenvolvimento dentro de cada página. "
+                "Na revisão confira legibilidade e loop por página, e continuidade quando o leitor avança. "
+                "Quando uma página pede detalhe de textura, determine nos pixels qual região da foto deve "
+                "ganhar destaque. Um marcador gráfico precisa ajudar a distinguir algo que o enquadramento "
+                "sozinho não mostraria; verifique se ele compete com o produto ou cobre o detalhe."
+            )
         output_limit = self._output_limit
         if request.kind == "review" and not request.context.get("design_system_contract"):
             output_limit = min(output_limit, 8000)
@@ -769,6 +839,10 @@ class OpenAIMotionProvider:
                     allow_video_design=design_schema_enabled(request.context),
                     video_design_version=pinned_design_version(request.context),
                     staging_version=request.context.get("staging_contract", {}).get("version"),
+                    code_style_ids=[item["id"] for item in context["code_style_sources"]["styles"]]
+                    if context.get("code_style_sources", {}).get("version") == "maestros-catalog-v2"
+                    and context["code_style_sources"]["styles"]
+                    else None,
                     quality_function_ids=tuple(
                         item["id"] for item in request.context["quality_contract"]["requirements"]
                     )
@@ -849,8 +923,13 @@ class OpenAIMotionProvider:
                         "X-Client-Request-Id": str(request.operation_id),
                     },
                 ) as response:
-                    if self.delta_observer is not None and not request.single_response:
-                        from app.adapters.responses_stream import read_responses_stream
+                    if (
+                        self.delta_observer is not None
+                        and not request.single_response
+                        and response.status_code == 200
+                        and "text/event-stream" in response.headers.get("content-type", "")
+                    ):
+                        from app.adapters.responses_stream import ResponsesStreamError, read_responses_stream
 
                         try:
                             raw = await read_responses_stream(
@@ -858,20 +937,31 @@ class OpenAIMotionProvider:
                                 lambda delta: self.delta_observer(request.operation_id, delta),
                                 maximum=MAX_RESPONSE_BYTES,
                             )
-                        except ValueError:
-                            raise MotionAIError("MOTION_AI_STREAM_INCOMPLETE") from None
+                        except ResponsesStreamError as exc:
+                            request_id = response.headers.get("x-request-id")
+                            raise MotionAIError(str(exc), provider_request_id=request_id) from None
                     else:
                         raw = bytearray()
                         async for chunk in response.aiter_bytes(chunk_size=65536):
                             if len(raw) + len(chunk) > MAX_RESPONSE_BYTES:
                                 raise MotionAIError("MOTION_AI_RESPONSE_TOO_LARGE", raw_response=bytes(raw))
                             raw.extend(chunk)
-                        if response.status_code != 200:
-                            raise MotionAIError("MOTION_AI_HTTP_FAILED", raw_response=bytes(raw))
+
                     request_id = response.headers.get("x-request-id")
         except httpx.HTTPError:
             raise MotionAIError("MOTION_AI_UNCERTAIN") from None
         response_bytes = bytes(raw)
+        try:
+            envelope = json.loads(response_bytes)
+        except (ValueError, UnicodeDecodeError):
+            envelope = None
+        error = envelope.get("error") if isinstance(envelope, dict) else None
+        if isinstance(error, dict) and error.get("code") == "credit_balance_exhausted":
+            raise MotionAIError(
+                "MOTION_AI_CREDITS_EXHAUSTED", raw_response=response_bytes, provider_request_id=request_id
+            )
+        if response.status_code != 200:
+            raise MotionAIError("MOTION_AI_HTTP_FAILED", raw_response=response_bytes, provider_request_id=request_id)
         usage: dict[str, int] = {}
         estimate = None
         try:
@@ -910,7 +1000,9 @@ class OpenAIMotionProvider:
             if request.kind == "review":
                 review = decode_review(request, texts[0])
                 validate_review(request, review)
-            elif staged_generation_enabled(request.context) and request.kind == "generate":
+            elif staged_generation_enabled(request.context) and (
+                request.kind == "generate" or request.kind == "correct" and request.construction_plan is not None
+            ):
                 if request.construction_plan is None:
                     construction_plan = decode_construction_plan(texts[0], request.context)
                 else:

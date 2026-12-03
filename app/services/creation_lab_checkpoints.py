@@ -77,6 +77,7 @@ class LabCheckpoints:
             await self.execution.guard(
                 session, actor, self.run_id, "admin.creation_lab.checkpoint.read", read_only=True
             )
+            await session.execute(text("SET LOCAL statement_timeout = '60s'"))
             rows = (
                 (
                     await session.execute(
@@ -95,7 +96,7 @@ class LabCheckpoints:
             payload = (
                 None
                 if row["expired"] or not row["payload_ciphertext"]
-                else self.requests.context.open(row["payload_ciphertext"])["value"]
+                else (await asyncio.to_thread(self.requests.context.open, row["payload_ciphertext"]))["value"]
             )
             if payload is not None:
                 # Do not put executable HTML or base64 assets into the UI. Full payload remains in authenticated trace.
@@ -104,6 +105,8 @@ class LabCheckpoints:
                     for k, v in payload.items()
                     if k not in {"resolved_images", "illustrations", "baseline_evidence"}
                 }
+                if "operator_reference_jpeg" in (payload.get("context") or {}):
+                    payload["context"] = {k: v for k, v in payload["context"].items() if k != "operator_reference_jpeg"}
                 for key in ("artifact", "composition"):
                     if key in payload and isinstance(payload[key], dict):
                         payload[key] = {k: v for k, v in payload[key].items() if k not in {"html", "scene_init"}}
@@ -112,6 +115,11 @@ class LabCheckpoints:
                         {k: v for k, v in frame.items() if k not in {"object_key", "data"}}
                         for frame in payload["frames"]
                     ]
+                    context = payload.get("context") or {}
+                    if sequence := context.get("carousel_sequence"):
+                        adjusted = context["request"].get("carousel_page")
+                        for frame in payload["frames"]:
+                            frame["page_position"] = adjusted or 1 + frame["at_ms"] // sequence["page_duration_ms"]
             result.append(
                 {
                     "stage": row["stage"],
@@ -149,11 +157,13 @@ class LabCheckpoints:
             if row["state"] != "awaiting_approval":
                 raise AuthError("MOTION_CHECKPOINT_NOT_WAITING", 409)
             if body.decision == "approve":
+                await session.execute(text("SET LOCAL statement_timeout = '60s'"))
                 value = await session.scalar(
                     text("SELECT payload_ciphertext FROM creation_lab_trace WHERE id=:id AND run_id=:run"),
                     {"id": checkpoint["trace_id"], "run": self.run_id},
                 )
-                if not value or self.requests.context.open(value)["value"].get("questions"):
+                await session.execute(text("SET LOCAL statement_timeout = '10s'"))
+                if not value or (await asyncio.to_thread(self.requests.context.open, value))["value"].get("questions"):
                     raise AuthError("CREATION_LAB_REPLY_REQUIRED", 409)
                 await self.requests.current(session, await self.requests.normalized(session, row))
             trace = uuid5(self.run_id, f"decision:{stage}")
@@ -199,6 +209,7 @@ class LabCheckpoints:
             row = await self.execution.guard(session, actor, self.run_id, "admin.creation_lab.checkpoint.resume")
             if str(row["tenant_id"]) != event.tenant_id or str(row["business_id"]) != event.business_id:
                 raise AuthError("CREATION_LAB_EVENT_MISMATCH", 409)
+            await session.execute(text("SET LOCAL statement_timeout = '60s'"))
             cp = (
                 (
                     await session.execute(
@@ -210,6 +221,7 @@ class LabCheckpoints:
                 .mappings()
                 .one_or_none()
             )
+            await session.execute(text("SET LOCAL statement_timeout = '10s'"))
             if cp is None or cp["decision"] != "approve":
                 raise AuthError("MOTION_CHECKPOINT_NOT_APPROVED", 409)
             if retry:

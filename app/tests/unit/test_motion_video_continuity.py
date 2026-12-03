@@ -312,3 +312,39 @@ def test_designed_video_and_brand_share_stacking_context_across_capture_passes()
     assert 'position:relative;isolation:auto' in actual
     assert '<div style="isolation:isolate">' in actual
     assert maybe_normalize_video_html(actual, gapped_plan()) == actual
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_visual_only_scene_has_no_extra_canvas_around_hidden_text(index):
+    plan = gapped_plan()
+    html = '<html><head></head><body><main><div>Texto da cena seguinte</div></main></body></html>'
+    assert "display:contents" not in maybe_normalize_video_html(html, plan)
+    plan["scenes"][index]["video_layout"]["text_element_ids"] = []
+    fixed = maybe_normalize_video_html(html, plan)
+    assert "body>main:only-of-type:not([id]):not([class]){display:contents}" in fixed
+    assert maybe_normalize_video_html(fixed, plan) == fixed
+
+
+def test_font_alias_matches_only_the_declared_kit_file():
+    html = """<html><head><style>@font-face{font-family:Label;src:url('assets/DejaVuSerif.ttf')}</style></head>
+    <body><p style="font-family:Label,serif">Olá</p></body></html>"""
+    context = {"creative_brief": {"typography": {"display": "DejaVu Serif"}}}
+    aligned = maybe_normalize_video_html(html, gapped_plan(), context)
+    assert "font-family:DejaVu Serif,serif" in aligned
+    assert "font-family:DejaVu Serif;src:" in aligned
+    assert "font-family:Label,serif" in maybe_normalize_video_html(
+        html.replace("DejaVuSerif.ttf", "Other.ttf"), gapped_plan(), context
+    )
+
+
+def test_custom_viewbox_keeps_full_canvas_paper_and_spares_inset_artwork():
+    from app.services.motion_video_continuity import maybe_normalize_video_html
+
+    paper = {"element_id": "paper", "shape": "rectangle", "box": {"x": 0, "y": 0, "width": 1, "height": 1}}
+    cup = {**paper, "element_id": "cup", "box": {**paper["box"], "width": 0.5}}
+    plan = {"scenes": [{"video_layout": {"design": {"layers": [paper, cup]}}}]}
+    html = maybe_normalize_video_html("<html><head></head><body></body></html>", plan)
+    rule = 'svg[id="paper"]>rect:first-child{width:100%;height:100%}'
+    assert rule in html
+    assert 'svg[id="cup"]' not in html
+    assert maybe_normalize_video_html(html, plan).count(rule) == 1

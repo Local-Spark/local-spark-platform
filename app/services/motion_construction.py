@@ -105,8 +105,8 @@ async def plan_motion(
         raise AuthError("MOTION_CHECKPOINT_STAGED_REQUIRED", 409)
     from app.services.motion_preflight import run_preflight
 
-    run_preflight(effects.requests.settings, prepared.context)
     require_quality_readiness(prepared.context)
+    run_preflight(effects.requests.settings, prepared.context)
     reserve = effects.requests.settings.motion_ai_reservation_usd_micros
     required = reserve if prepared.context.get("request", {}).get("review_checkpoints") else 3 * reserve
     if prepared.context.get("photo_motion", {}).get("planning_policy") == "photo-production-v1":
@@ -400,6 +400,8 @@ async def implement_prepared_plan(
     prepared: PreparedMotionInput,
     plan: MotionConstructionPlan,
     implementation_operation: UUID | None = None,
+    *,
+    base_composition: HTMLMotionComposition | None = None,
 ) -> tuple[PreparedMotionInput, HTMLMotionComposition]:
     """Reuse verified material bytes when only the executed design needs revision."""
     import asyncio
@@ -408,9 +410,19 @@ async def implement_prepared_plan(
 
     validate_planned_type(plan, prepared.context)
     cards = await asyncio.to_thread(composition_cards, plan, prepared)
-    job = replace(construction_job(row, prepared), construction_plan=plan, composition_cards=tuple(cards))
+    job = replace(construction_job(row, prepared), construction_plan=plan, composition_cards=tuple(cards),
+                  composition=base_composition)
     if implementation_operation is not None:
         job = replace(job, operation_id=implementation_operation)
+    if base_composition is not None:
+        from app.schemas.motion_production import MotionReview
+        from app.services.motion_corrections import correction_enabled, correction_scope
+
+        review = MotionReview.model_validate(prepared.context["direction_feedback"]["review"])
+        ctx = dict(prepared.context)
+        if correction_enabled(ctx):
+            ctx["correction_scope"] = correction_scope(base_composition, review)
+        job = replace(job, kind="correct", review=review, context=ctx, single_response=True)
     generated = await effects.model(row, token, provider, job)
     if generated.composition is None:
         raise AuthError("MOTION_GENERATION_RESULT_INVALID", 409)

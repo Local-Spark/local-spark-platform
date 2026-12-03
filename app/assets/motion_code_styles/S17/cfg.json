@@ -1,0 +1,64 @@
+{
+  "duration": 5.84,
+  "kicker": "o mesmo fato, em 4 veículos · 25/09/2026",
+  "sheets": [
+    {
+      "img": "assets/timesbr_0925_head.png",
+      "w": 1180,
+      "x": 760,
+      "y": 330,
+      "in": -9,
+      "rot": -1.6,
+      "tag": "Times Brasil · 25/09/2026",
+      "tag_pos": "top-left"
+    },
+    {
+      "img": "assets/infomoney_0925_head.png",
+      "w": 1180,
+      "x": 1130,
+      "y": 430,
+      "in": 0.12,
+      "rot": 1.2,
+      "tag": "InfoMoney (Bloomberg) · 25/09/2026",
+      "tag_pos": "top-right"
+    },
+    {
+      "img": "assets/swissinfo_0925_head.png",
+      "w": 880,
+      "x": 560,
+      "y": 642,
+      "in": 0.72,
+      "rot": -1.0,
+      "tag": "SWI swissinfo.ch (AFP) · 25/09/2026",
+      "tag_pos": "bottom-left"
+    },
+    {
+      "img": "assets/g1_0925_head.png",
+      "w": 1240,
+      "x": 1000,
+      "y": 640,
+      "in": 1.9,
+      "rot": 0,
+      "tag": "g1 · 25/09/2026",
+      "tag_pos": "bottom-right",
+      "marks": [
+        {
+          "x": 72,
+          "y": 286,
+          "w": 725,
+          "h": 84,
+          "t": 4.56,
+          "dur": 0.6
+        }
+      ]
+    }
+  ],
+  "push_in": 3.02,
+  "push_dur": 1.2,
+  "push_scale": 1.045,
+  "wine": "#4a1a20",
+  "wine_dark": "#2a0d11",
+  "cream": "#f4ede1",
+  "sheet": "#fcfaf5",
+  "mark": "#ffd23f"
+}

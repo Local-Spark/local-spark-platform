@@ -1,0 +1,248 @@
+{
+ "duration": 10.0,
+ "aspect": "auto",
+ "palette": {
+  "bg": "#f4f2f7",
+  "ink": "#141218",
+  "accent": "#8a5cf6",
+  "accent2": "#6a2fd6",
+  "muted": "rgba(190,160,250,.20)"
+ },
+ "fonts": {
+  "display": "Inter",
+  "body": "Inter"
+ },
+ "texts": {
+  "clock": "9:41",
+  "app_labels": [
+   "Clip",
+   "Agente",
+   "Painel",
+   "Tarefas",
+   "Agenda",
+   "Notas",
+   "Ideias",
+   "Web",
+   "Mensagens",
+   "E-mail",
+   "Música",
+   "Câmera"
+  ],
+  "screens": [
+   {},
+   {
+    "title": "Agente Maestro",
+    "items": [
+     {
+      "text": "Resume a aula de ontem em 3 pontos",
+      "me": true
+     },
+     {
+      "text": "1. Agente = modelo + ferramentas. 2. Teste antes de escalar. 3. Meça tudo."
+     },
+     {
+      "text": "Agora vira um roteiro de 1 min",
+      "me": true
+     }
+    ],
+    "callouts": [
+     {
+      "text": "Pergunte em português",
+      "y": 0.22
+     },
+     {
+      "text": "Resposta em segundos",
+      "y": 0.31
+     }
+    ]
+   },
+   {
+    "callouts": [
+     {
+      "text": "Painel da comunidade ao vivo",
+      "y": 0.35
+     }
+    ]
+   },
+   {
+    "title": "Hoje",
+    "items": [
+     "Gravar o REF-C",
+     "Revisar o roteiro",
+     "Publicar os cortes"
+    ],
+    "button": "Tudo pronto"
+   }
+  ]
+ },
+ "images": {
+  "screens": [
+   null,
+   null,
+   "assets/sample-screenshot.png",
+   null
+  ],
+  "app_icons": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "screen_ink": "#141218",
+ "phone": {
+  "t_in": 0.15,
+  "t_out": null,
+  "height_land": 0.76,
+  "height_port": 0.56,
+  "x_land": 0.5,
+  "scale": 1,
+  "tilt_in": 0.55,
+  "float": 0.03,
+  "body": "#121014",
+  "rim": "#3a3640"
+ },
+ "home": {
+  "wallpaper": [
+   "#b9a2ff",
+   "#f3b9d3",
+   "#ffd9b8"
+  ],
+  "cols": 4,
+  "dock": 4,
+  "label_color": "#ffffff",
+  "apps": [
+   {
+    "glyph": "play",
+    "color": [
+     "#8a5cf6",
+     "#6a2fd6"
+    ]
+   },
+   {
+    "glyph": "robot",
+    "color": [
+     "#1f1a2e",
+     "#3d3357"
+    ]
+   },
+   {
+    "glyph": "chart",
+    "color": [
+     "#3bb39a",
+     "#1f8a74"
+    ]
+   },
+   {
+    "glyph": "check",
+    "color": [
+     "#f29a6b",
+     "#e0603c"
+    ]
+   },
+   {
+    "glyph": "calendar",
+    "color": [
+     "#ffffff",
+     "#f1edf9"
+    ],
+    "glyph_color": "#e25a8a"
+   },
+   {
+    "glyph": "doc",
+    "color": [
+     "#f7d774",
+     "#f2b84b"
+    ]
+   },
+   {
+    "glyph": "spark",
+    "color": [
+     "#e25a8a",
+     "#b83a6e"
+    ]
+   },
+   {
+    "glyph": "globe",
+    "color": [
+     "#4b8ff0",
+     "#2a62c9"
+    ]
+   },
+   {
+    "glyph": "chat",
+    "color": [
+     "#4cd964",
+     "#28b04a"
+    ]
+   },
+   {
+    "glyph": "mail",
+    "color": [
+     "#4b8ff0",
+     "#2a62c9"
+    ]
+   },
+   {
+    "glyph": "music",
+    "color": [
+     "#ff5a6e",
+     "#e0304a"
+    ]
+   },
+   {
+    "glyph": "camera",
+    "color": [
+     "#6b6b75",
+     "#3f3f47"
+    ]
+   }
+  ]
+ },
+ "callout_side": "right",
+ "callout_delay": 0.7,
+ "callout_gap": 0.45,
+ "callout_numbers": true,
+ "callout_scale": 1,
+ "screens": [
+  {
+   "kind": "home",
+   "t": 0,
+   "tap": 1
+  },
+  {
+   "kind": "ui",
+   "ui": "chat",
+   "t": 2.3,
+   "transition": "launch",
+   "app": 1
+  },
+  {
+   "kind": "image",
+   "t": 5.2,
+   "transition": "slide",
+   "fit": "width",
+   "scroll": [
+    0.5,
+    2.4,
+    1
+   ]
+  },
+  {
+   "kind": "ui",
+   "ui": "list",
+   "t": 7.8,
+   "transition": "slide",
+   "app": 3,
+   "progress": false
+  }
+ ]
+}

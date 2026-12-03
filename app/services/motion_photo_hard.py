@@ -107,6 +107,14 @@ def guarded_photo_scene_init(composition: HTMLMotionComposition, context: dict[s
             if moment.transition is not None and moment.transition.next_scene_id == final.id:
                 handoff_end = moment.transition.end_ms
     validate_photo_layout(composition, handoff_end=handoff_end)
+    if context.get("request", {}).get("format") == "carousel_motion":
+        from app.services.motion_render_profile import render_profile
+
+        profile = render_profile(context, plan.duration_ms)
+        # Historical Reel guards are hash-pinned. Bind only their viewport assertion
+        # to the carousel encoder, keeping every other DOM check intact.
+        ratio = f"{profile['width']}/{profile['height']}".encode()
+        source = source.replace(b"innerWidth/innerHeight-9/16", b"innerWidth/innerHeight-" + ratio)
     scenes = []
     for scene in plan.scenes:
         photos = [e for e in scene.elements if (e.asset_id or "").startswith("assets/photo-")]

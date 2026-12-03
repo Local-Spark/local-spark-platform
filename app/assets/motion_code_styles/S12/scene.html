@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S12 · stat-hero-countup — dados-infográfico (FACTS S12, lote B).
+  UM número-herói conta de 0 até o valor REAL da fonte em ~1,45 s desacelerando (quíntico out) e SEGURA.
+  Contagem por rolos (number-wheel): cada coluna é uma fita 0–9 com vai-um mecânico, larguras fixas
+  (dígito não dança); o valor exibido é sempre o do proxy v(t) e termina exatamente no alvo.
+  Uma barra de proporção fecha EM SINCRONIA com a contagem (mesma curva). O rótulo (o significado) só
+  entra DEPOIS do assentamento, por máscara na direção da escrita; depois a fonte, depois um push-in log.
+  Dado real: awesome-opus-5-5-videos (README, coleta até 26/09/2026) — "motion graphics / UI (350)".
+  Tudo é função de t via window.seek(t). Configuração em window.CFG.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "JetBrainsMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f2ede2; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  /* kicker em CHIP no acento (não em texto solto): diferencia o 1º segundo do S11, que abre
+     com kicker mono cru na mesma posição */
+  #kicker { position: absolute; left: 150px; top: 124px; font: 600 30px/1.2 "JetBrainsMono", monospace;
+            letter-spacing: .18em; white-space: nowrap; padding: 13px 20px 14px; border-radius: 9px; }
+  #num { position: absolute; left: 132px; white-space: nowrap; font-family: "Archivo", sans-serif;
+         font-weight: 800; font-stretch: 100%; line-height: 1; }
+  .col { position: relative; display: inline-block; overflow: hidden; vertical-align: top; }
+  .strip { position: absolute; left: 0; top: 0; width: 100%; }
+  .cell { display: block; text-align: center; }
+  .fix { display: inline-block; vertical-align: top; }
+  #label { position: absolute; font-family: "Archivo", sans-serif; }
+  #label .b { display: block; font-weight: 760; letter-spacing: -0.012em; line-height: 1.16; }
+  #label .r { display: block; font-weight: 440; line-height: 1.28; margin-top: .42em; }
+  #bar { position: absolute; left: 150px; height: 14px; border-radius: 7px; }
+  #fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 7px; transform-origin: 0 50%; }
+  #barend { position: absolute; font: 500 28px/1.25 "JetBrainsMono", monospace; letter-spacing: .04em; white-space: nowrap; }
+  #source { position: absolute; left: 150px; top: 948px; font: 500 28px/1.25 "JetBrainsMono", monospace;
+            letter-spacing: .03em; white-space: nowrap; }
+  #grain { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="kicker"></div>
+  <div id="num"></div>
+  <div id="label"><span class="b" id="lb"></span><span class="r" id="lr"></span></div>
+  <div id="bar"><div id="fill"></div></div>
+  <div id="barend"></div>
+  <div id="source"></div>
+</div>
+<canvas id="grain" width="960" height="540"></canvas>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, easeInOut, logLerp, rand } = window.CM;
+  const D = {
+    duration: 5.56,
+    kicker: "OPUS 5.5 · O QUE AS PESSOAS ESTÃO CRIANDO",
+    value: 350, decimals: 0, thousands: ".", decimal: ",", prefix: "", suffix: "",
+    label_bold: "vídeos de motion graphics e UI",
+    label_rest: "o estilo nº 1",
+    bar_of: 1119,                        // total da barra (mesma fonte); 0 = sem barra
+    bar_label: "",                       // vazio = automático: "<valor> = <pct>% de <bar_of>" no ponto de parada
+    source: "fonte: awesome-opus-5-5-videos (GitHub) · coleta até 26/09/2026",
+    count_in: 0.08, count_dur: 1.32,     // contagem (1,2–1,6 s, desacelerando)
+    label_in: 2.08,                      // rótulo DEPOIS do assentamento
+    source_in: 3.12,                     // fonte + fim da barra (junto com o push)
+    push_in: 3.12, push_dur: 2.00, push_scale: 1.06,
+    hero_px: 530,
+    paper: "#f2ede2", ink: "#1d1914", accent: "#d4541c", accent_ink: "#9a3d12", muted: "#7c7263"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  document.documentElement.style.background = C.paper; document.body.style.background = C.paper;
+  // cores secundárias derivadas do CFG (nenhuma cor fixa fora da paleta)
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mix = (a, b, u, al = 1) => { const A = hex(a), B = hex(b);
+    return `rgba(${Math.round(A[0] + (B[0] - A[0]) * u)},${Math.round(A[1] + (B[1] - A[1]) * u)},${Math.round(A[2] + (B[2] - A[2]) * u)},${al})`; };
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+
+  await document.fonts.load(`800 ${C.hero_px}px Archivo`);
+  await document.fonts.load('760 60px Archivo'); await document.fonts.load('440 40px Archivo');
+  await document.fonts.load('600 30px JetBrainsMono'); await document.fonts.load('500 28px JetBrainsMono');
+  await document.fonts.ready;
+
+  // ---------- textos ----------
+  // kicker-chip: nunca vaza da área útil (fit por MEDIDA REAL via kit.fitText + aperto de
+  // tracking) e o texto escolhe entre paper/ink pelo CONTRASTE MEDIDO sobre o fundo do chip
+  // (kit.contrast, WCAG) — em tema trocado o lado claro/escuro certo vence
+  const kick = $('kicker');
+  kick.textContent = C.kicker;
+  kick.style.background = C.accent_ink;
+  const kfit = KIT.fitText(kick, 1614, 1, 20, { startPx: 30 });
+  if (!kfit.fits) { let kls = 0.18;
+    while (kick.scrollWidth > 1614 && kls > 0.04) { kls -= 0.02; kick.style.letterSpacing = kls.toFixed(2) + 'em'; } }
+  const kPick = KIT.contrast(C.paper, C.accent_ink) >= KIT.contrast(C.ink, C.accent_ink) ? C.paper : C.ink;
+  const kPx = parseFloat(getComputedStyle(kick).fontSize);
+  kick.style.color = KIT.ensureContrast(kPick, C.accent_ink, kPx >= 24 ? 3.0 : 4.5);
+  $('source').textContent = C.source; $('source').style.color = KIT.ensureContrast(C.muted, C.paper, 4.5);
+  // fonte: fit por medida real (1 linha dentro da área útil; texto 2× encolhe, nunca vaza)
+  { const sf = KIT.fitText($('source'), 1620, 1, 20, { startPx: 28 }); if (!sf.fits) { $('source').style.whiteSpace = 'normal'; KIT.fitText($('source'), 1620, 2, 20, { startPx: 24 }); } }
+  $('barend').style.color = C.muted;   // texto definido junto da barra (usa a fração real)
+  $('lb').textContent = C.label_bold; $('lr').textContent = C.label_rest;
+  $('lb').style.color = C.ink; $('lr').style.color = mix(C.ink, C.paper, 0.28);
+
+  // ---------- número: formato EXATO da fonte (sem arredondar), colunas de largura fixa ----------
+  const target = Number(C.value);
+  const scale = Math.pow(10, C.decimals);
+  const tInt = Math.round(target * scale);                  // unidades inteiras (ex.: 350 ou 12345 = 123,45)
+  const fmt = n => {                                          // string formatada de um inteiro de unidades
+    let s = String(n).padStart(C.decimals + 1, '0');
+    let ip = C.decimals ? s.slice(0, -C.decimals) : s, dp = C.decimals ? s.slice(-C.decimals) : '';
+    ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, C.thousands);
+    return ip + (dp ? C.decimal + dp : '');
+  };
+  const finalStr = fmt(tInt);
+  const num = $('num');
+  let px = C.hero_px;
+  const meas = document.createElement('canvas').getContext('2d');
+  const numMaxW = C.bar_of ? 1000 : 1620;                     // área do número (a coluna do rótulo fica à direita)
+  let dw, sepW, preW, sufW;
+  const measureAll = () => {
+    meas.font = `800 ${px}px Archivo`;
+    dw = 0; for (let d = 0; d <= 9; d++) dw = Math.max(dw, meas.measureText(String(d)).width);
+    dw *= 1.02;
+    sepW = meas.measureText(C.thousands || '.').width * 1.05;
+    meas.font = `700 ${px * 0.46}px Archivo`;
+    preW = C.prefix ? meas.measureText(C.prefix).width + px * 0.04 : 0;
+    sufW = C.suffix ? meas.measureText(C.suffix).width + px * 0.04 : 0;
+  };
+  const widthOf = () => { let w = preW + sufW; for (const ch of finalStr) w += /\d/.test(ch) ? dw : sepW; return w; };
+  measureAll();
+  while (widthOf() > numMaxW && px > 120) { px *= 0.96; measureAll(); }
+  num.style.fontSize = px + 'px';
+  num.style.color = C.ink;
+  const cellH = Math.round(px * 1.0);
+  // colunas: da esquerda para a direita; peso posicional de cada dígito (em unidades)
+  const cols = []; let pos = [...finalStr].filter(ch => /\d/.test(ch)).length - 1;
+  if (C.prefix) { const s = document.createElement('span'); s.className = 'fix'; s.textContent = C.prefix;
+    Object.assign(s.style, { fontSize: (px * 0.46) + 'px', fontWeight: 700, width: preW + 'px', lineHeight: cellH + 'px' }); num.appendChild(s); }
+  for (const ch of finalStr) {
+    if (/\d/.test(ch)) {
+      const col = document.createElement('span'); col.className = 'col';
+      col.style.width = dw + 'px'; col.style.height = cellH + 'px';
+      const strip = document.createElement('span'); strip.className = 'strip';
+      const cells = [];
+      for (let k = 0; k <= 10; k++) { const c = document.createElement('span'); c.className = 'cell';
+        c.style.height = cellH + 'px'; c.style.lineHeight = cellH + 'px'; c.textContent = String(k % 10);
+        strip.appendChild(c); cells.push(c); }
+      col.appendChild(strip); num.appendChild(col);
+      cols.push({ kind: 'd', p: pos--, strip, cells });
+    } else {
+      const s = document.createElement('span'); s.className = 'fix'; s.textContent = ch;
+      Object.assign(s.style, { width: sepW + 'px', textAlign: 'center', lineHeight: cellH + 'px', height: cellH + 'px' });
+      num.appendChild(s);
+      cols.push({ kind: 's', p: pos + 1, el: s });   // separador vale a partir do dígito à sua esquerda
+    }
+  }
+  if (C.suffix) { const s = document.createElement('span'); s.className = 'fix'; s.textContent = C.suffix;
+    Object.assign(s.style, { fontSize: (px * 0.46) + 'px', fontWeight: 700, width: sufW + 'px', lineHeight: cellH + 'px' }); num.appendChild(s); }
+
+  // ---------- layout: número à esquerda, rótulo alinhado ao topo das maiúsculas, barra embaixo ----------
+  const baseline = 700;
+  const capTop = baseline - px * 0.686;
+  meas.font = `800 ${px}px Archivo`;
+  const fm = meas.measureText('0');                           // métricas da fonte usadas pelo layout da linha
+  const A = fm.fontBoundingBoxAscent, Dd = fm.fontBoundingBoxDescent;
+  num.style.top = Math.round(baseline - ((cellH - (A + Dd)) / 2 + A)) + 'px';   // linha de base do dígito em y = baseline
+  const numW = widthOf();
+  const label = $('label');
+  const lx = C.bar_of ? Math.max(132 + numW + 70, 1060) : 150;
+  const lw = 1770 - lx;
+  Object.assign(label.style, { left: lx + 'px', width: lw + 'px' });
+  // rótulo: ajuste por medida REAL do DOM (altura disponível até a barra)
+  let lbPx = 64, lrPx = 46;
+  const availH = (C.bar_of ? 780 : 900) - capTop;
+  const applyLabel = () => { $('lb').style.fontSize = lbPx + 'px'; $('lr').style.fontSize = lrPx + 'px'; };
+  applyLabel();
+  while (label.getBoundingClientRect().height > availH && lrPx > 40) { lbPx *= 0.96; lrPx = Math.max(40, lrPx * 0.96); applyLabel(); }
+  while (label.getBoundingClientRect().height > availH && lbPx > 44) { lbPx *= 0.96; applyLabel(); }
+  label.style.top = Math.round(capTop - lbPx * 0.16) + 'px';
+  if (!C.bar_of) label.style.top = (baseline + 60) + 'px';
+
+  // barra de proporção (mesma fonte do número)
+  const bar = $('bar'), fill = $('fill'), barend = $('barend');
+  const BAR_Y = 806, BAR_W = 1620;
+  Object.assign(bar.style, { top: BAR_Y + 'px', width: BAR_W + 'px', background: mix(C.ink, C.ink, 0, 0.09) });
+  fill.style.background = C.accent; fill.style.width = BAR_W + 'px';
+  const frac = C.bar_of ? clamp(target / C.bar_of) : 0;
+  if (!C.bar_of) { bar.style.display = 'none'; barend.style.display = 'none'; }
+  // rótulo da fração NO PONTO DE PARADA do preenchimento ("350 = 31% de 1.119"), com risca no ponto;
+  // números derivados dos próprios dados do CFG (value / bar_of), nunca digitados à mão.
+  // Sem barra (bar_of = 0), nem rótulo nem risca existem — nada flutua sozinho.
+  const fmtInt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, C.thousands);
+  let notch = null;
+  if (C.bar_of) {
+    barend.textContent = C.bar_label || `${finalStr} = ${Math.round(frac * 100)}% de ${fmtInt(C.bar_of)}`;
+    const stopX = 150 + BAR_W * frac;
+    barend.style.top = (BAR_Y + 36) + 'px';
+    barend.style.left = Math.round(Math.min(1770 - barend.getBoundingClientRect().width, stopX + 16)) + 'px';
+    notch = document.createElement('div');
+    notch.style.cssText = `position:absolute;left:${(stopX - 2).toFixed(1)}px;top:${BAR_Y - 8}px;width:4px;height:30px;border-radius:2px;background:${C.ink};transform-origin:50% 0;`;
+    $('stage').appendChild(notch);
+  }
+
+  // ---------- grão fixo ----------
+  { const g = $('grain'), gx = g.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.61 + 5) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 7; }
+    gx.putImageData(id, 0, 0); }
+
+  // ---------- odômetro: posição de cada fita com vai-um mecânico ----------
+  function colPos(p, v) {                       // v em unidades (contínuo); p = peso posicional
+    const P = Math.pow(10, p);
+    const whole = Math.floor(v / P);
+    if (p === 0) return { k: v % 10, lead: false };           // unidades: contínuo
+    const lower = v - whole * P;                               // valor das colunas de baixo
+    const roll = clamp(lower - (P - 1));                       // gira só no último "1" das de baixo
+    return { k: (whole % 10) + roll, lead: whole === 0 };
+  }
+  const maskReveal = (el, u) => {               // máscara na direção da escrita (esq -> dir)
+    const e = clamp(u);
+    el.style.clipPath = e >= 1 ? 'none' : `inset(-20px ${((1 - e) * 100).toFixed(3)}% -20px -20px)`;
+    el.style.visibility = e <= 0 ? 'hidden' : 'visible';
+  };
+  const qs = x => Math.round(x * 4) / 4;          // posições em 1/4 px (estável entre seeks)
+  const ease3 = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  // perfil de câmera: acelera em 12%, cruza, freia nos últimos 50% (sem caudas quase paradas no início)
+  const trap = (u, a = 0.12, d = 0.5) => { const v = 1 / (1 - a / 2 - d / 2);
+    return u < a ? v * u * u / (2 * a) : (u < 1 - d ? v * (a / 2 + u - a) : 1 - v * (1 - u) * (1 - u) / (2 * d)); };
+
+  window.seek = function (t) {
+    const u = clamp(inv(C.count_in, C.count_in + C.count_dur, t));
+    const e = 1 - Math.pow(1 - u, 3);            // cúbico out: desacelera e para exatamente no alvo (cauda curta)
+    const v = tInt * e;
+    for (const c of cols) {
+      if (c.kind === 'd') {
+        const { k, lead } = colPos(c.p, v);
+        // só as DUAS células na janela do rolo ficam visíveis (as demais estariam sob o
+        // overflow do .col de qualquer forma — assim nenhuma caixa de texto cruza a borda
+        // do quadro); zero à esquerda não aparece enquanto a coluna não começou
+        const wi = Math.floor(k + 1e-9);
+        for (let ci = 0; ci < c.cells.length; ci++) {
+          let vis = ci === wi || ci === wi + 1;
+          if (vis && lead && c.p > C.decimals && c.cells[ci].textContent === '0') vis = false;
+          c.cells[ci].style.visibility = vis ? 'visible' : 'hidden';
+        }
+        c.strip.style.transform = `translateY(${qs(-k * cellH)}px)`;
+      } else {
+        const isDec = C.decimals > 0 && c.el.textContent === C.decimal;
+        const lead = !isDec && Math.floor(v / Math.pow(10, c.p)) === 0;
+        c.el.style.visibility = lead ? 'hidden' : 'visible';
+      }
+    }
+    // barra fecha junto (mesma curva)
+    fill.style.transform = `scaleX(${(frac * e).toFixed(5)})`;
+    // rótulo depois do assentamento
+    const lu = clamp(inv(C.label_in, C.label_in + 0.40, t));                 // velocidade de escrita constante
+    maskReveal(label, lu);
+    label.style.transform = `translateX(${qs(lerp(14, 0, lu))}px)`;
+    // fonte e rótulo da fração no ponto de parada (risca desce junto)
+    const su = clamp(inv(C.source_in, C.source_in + 0.40, t));
+    maskReveal($('source'), su); maskReveal(barend, su);
+    if (notch) { notch.style.transform = `scaleY(${su.toFixed(4)})`;
+      notch.style.visibility = su > 0 ? 'visible' : 'hidden'; }
+    // push-in medido: zoom log, ponto fixo no centro do número
+    const pu = trap(clamp(inv(C.push_in, C.push_in + C.push_dur, t)));     // acelera rápido, freia longo
+    const s = logLerp(1, C.push_scale, pu);
+    const ax = 132 + numW / 2, ay = baseline - px * 0.34;
+    stage.style.transform = `translate(${(ax - ax * s).toFixed(3)}px, ${(ay - ay * s).toFixed(3)}px) scale(${s.toFixed(5)})`;
+    // re-anexa a árvore de layout: todo elemento é repintado inteiro neste seek, então o raster parcial do
+    // Chromium nunca corta a borda antisserrilhada de uma forma parada — o pixel não depende do seek anterior
+    document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

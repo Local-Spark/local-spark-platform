@@ -20,6 +20,8 @@ async def storyboard_gallery(requests: LabMotionRequests, actor: UUID) -> dict[s
             await requests.execution.guard(
                 session, actor, requests.run_id, "admin.creation_lab.storyboard.read", read_only=True
             )
+            if include_payload:
+                await session.execute(text("SET LOCAL statement_timeout = '60s'"))
             payload = ",t.payload_ciphertext" if include_payload else ""
             row = (
                 (
@@ -55,7 +57,8 @@ async def storyboard_gallery(requests: LabMotionRequests, actor: UUID) -> dict[s
     current = await checkpoint(include_payload=False)
     if (original["trace_id"], original["content_sha256"]) != (current["trace_id"], current["content_sha256"]):
         raise AuthError("MOTION_STORYBOARD_BYTES_CHANGED", 409)
-    reference = (payload["value"].get("context", {}).get("creative_brief") or {}).get("motion_reference")
+    context = payload["value"].get("context", {})
+    reference = (context.get("creative_brief") or {}).get("motion_reference") or context.get("direction_reference")
     extra = {}
     if reference:
         from app.services.motion_gallery import reference_media

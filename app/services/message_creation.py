@@ -18,7 +18,7 @@ from app.services.creation_lab_drafts import ZERO, CreationLabDrafts
 from app.services.creation_lab_execution import CreationLabExecution
 from app.services.creation_lab_motion_requests import LabMotionRequests
 from app.services.creative_catalog_resolution import CatalogIntent, resolve_catalog_context
-from app.services.creative_continuation import confirmed_reply_format, copied_format_reply
+from app.services.creative_continuation import LAB_FORMAT_QUESTION, confirmed_reply_format, copied_format_reply
 from app.services.motion_context import MotionContext, digest
 
 MESSAGE_FORMATS = ("photo", "story", "reel")
@@ -164,6 +164,7 @@ class MessageCreation:
             confirmed_format = (
                 copied_format_reply(message_text(self.cipher, row)) if not row.get("parent_run_id") else None
             )
+            revision = None
             if row.get("parent_run_id"):
                 continuation = await session.scalar(
                     text(
@@ -174,7 +175,12 @@ class MessageCreation:
                 )
                 if continuation:
                     reply = self.cipher.open(continuation)["value"]
-                    confirmed_format = confirmed_reply_format(reply.get("questions", []), reply.get("note", ""))
+                    revision = reply.get("carousel_revision")
+                    confirmed_format = (
+                        "carousel_motion"
+                        if revision
+                        else confirmed_reply_format(reply.get("questions", []), reply.get("note", ""))
+                    )
         image_requests = LabImageRequests(self.settings, self.database, self.run, administrative=row["origin"] == "lab")
         image_runner = LabImageRunner(image_requests)
 
@@ -194,12 +200,21 @@ class MessageCreation:
                     await authorize(session)
                     yield session
 
+        eligible_formats = (
+            (*MESSAGE_FORMATS, "story_video", "carousel_motion") if row["origin"] == "lab" else MESSAGE_FORMATS
+        )
+
+        carousel_pages = None
+
         class Interpreter:
             async def interpret(self, message, candidates):
+                nonlocal carousel_pages
                 provider = JevIntentProvider(outer.settings.typesafe_api_key, outer.settings.intent_ai_model)
                 operation = uuid5(outer.run, "message-intent")
-                format_options = {"confirmed_format": confirmed_format} if confirmed_format else {}
-                payload = provider.prepare(message, candidates, list(MESSAGE_FORMATS), **format_options)[0]
+                format_options = {"confirmed_format": confirmed_format} if confirmed_format in eligible_formats else {}
+                if row["origin"] == "lab":
+                    format_options["choose_carousel_pages"] = True
+                payload = provider.prepare(message, candidates, list(eligible_formats), **format_options)[0]
                 reserve = (64000 * outer.settings.intent_ai_input_rate_usd_micros + 999999) // 1000000
                 await outer.execution.claim(
                     actor,
@@ -217,7 +232,7 @@ class MessageCreation:
                 answer = await provider.interpret(
                     message,
                     candidates,
-                    list(MESSAGE_FORMATS),
+                    list(eligible_formats),
                     operation,
                     response_observer=image_runner.observer(row, token, operation),
                     **format_options,
@@ -230,6 +245,7 @@ class MessageCreation:
                     asdict(answer),
                     (answer.input_tokens * outer.settings.intent_ai_input_rate_usd_micros + 999999) // 1000000,
                 )
+                carousel_pages = answer.carousel_pages
                 return CatalogIntent(
                     answer.decision,
                     answer.offering_id,
@@ -291,12 +307,38 @@ class MessageCreation:
             from app.services.message_creation_format import message_format
 
             fmt = message_format(message, resolution.format, kind)
-            if fmt not in MESSAGE_FORMATS:
+            if fmt not in eligible_formats:
+                question = (
+                    LAB_FORMAT_QUESTION
+                    if row["origin"] == "lab"
+                    else "Você quer um post no feed, um story estático ou um reel?"
+                )
+                await image_runner.pause(row, token, "catalog", {"questions": [question]})
+                return "awaiting_reply"
+            motion = fmt in LabMotionRequests.formats
+            if fmt == "carousel_motion":
+                if revision:
+                    carousel_pages = len(revision["pages"])
+                    row["carousel_revision"] = revision
+                if carousel_pages is None or kind == "video":
+                    await image_runner.pause(
+                        row,
+                        token,
+                        "catalog",
+                        {
+                            "questions": [
+                                "Para o carrossel animado, escolha de três a cinco páginas e use uma foto autorizada."
+                            ]
+                        },
+                    )
+                    return "awaiting_reply"
+                row["carousel_pages"] = carousel_pages
+            if fmt == "story_video" and kind != "video":
                 await image_runner.pause(
-                    row, token, "catalog", {"questions": ["Você quer um post no feed, um story estático ou um reel?"]}
+                    row, token, "catalog", {"questions": ["Envie a gravação que deseja editar para o Story."]}
                 )
                 return "awaiting_reply"
-            if fmt != "reel" and kind == "video":
+            if not motion and kind == "video":
                 await image_runner.pause(
                     row,
                     token,
@@ -310,7 +352,7 @@ class MessageCreation:
                 return "awaiting_reply"
             requests = (
                 LabMotionRequests(self.settings, self.database, self.run, administrative=row["origin"] == "lab")
-                if fmt == "reel"
+                if motion
                 else image_requests
             )
             body = LabStart(operation_id=self.run, source_attachment_id=materials[0]["id"] if kind == "video" else None)
@@ -321,13 +363,17 @@ class MessageCreation:
                     text("UPDATE creation_lab_runs SET format=:format WHERE id=:run"), {"format": fmt, "run": self.run}
                 )
                 await requests._admission(session, row["tenant_id"], row["business_id"])
-                if fmt == "reel":
+                if motion:
                     # Café UI often sends $2–$3; plan_motion admits 3× reservation before generate.
                     row = await requests.ensure_reel_budget(session, row)
                 try:
                     snapshot = await requests.build_snapshot(session, row, body)
                 except AuthError as exc:
-                    if exc.code not in {"MOTION_PHOTOS_REQUIRED", "MOTION_PHOTO_DURATION_REQUIRED"}:
+                    if exc.code not in {
+                        "MOTION_PHOTOS_REQUIRED",
+                        "MOTION_PHOTO_DURATION_REQUIRED",
+                        "MOTION_CAROUSEL_PAGE_DURATION_REQUIRED",
+                    }:
                         raise
                     # Leave this transaction before pause acquires its execution lock.
                     raise _PhotoInputRequired(exc.code) from exc
@@ -359,18 +405,18 @@ class MessageCreation:
                 await self.execution.event(
                     session, self.run, uuid5(self.run, "context-ready"), "run.context_ready", trace
                 )
-                if fmt == "reel":
+                if motion:
                     await session.execute(
                         text("UPDATE creation_lab_runs SET state='queued',execution_token=NULL WHERE id=:run"),
                         {"run": self.run},
                     )
             translated = replace(event, event_id=str(uuid5(self.run, "motion.requested")))
-            if fmt == "reel":
+            if motion:
                 from app.services.creation_lab_motion_output import LabMotionOrchestrator
                 from app.services.motion_runtime import build_motion_runner
 
                 productive = build_motion_runner(
-                    self.settings,
+                    requests.settings,
                     self.database,
                     self.database,
                     requests=requests,
@@ -385,6 +431,12 @@ class MessageCreation:
                 if str(exc) == "MOTION_PHOTOS_REQUIRED"
                 else "Qual duração você quer para o reel? Podemos criar uma peça de 5 a 60 segundos."
             )
+            if fmt == "carousel_motion":
+                question = (
+                    "Envie uma foto autorizada para o carrossel."
+                    if str(exc) == "MOTION_PHOTOS_REQUIRED"
+                    else "Qual a duração de cada página do carrossel, de 5 a 8 segundos?"
+                )
             await image_runner.pause(row, token, "catalog", {"questions": [question]})
             return "awaiting_reply"
         except BaseException as exc:

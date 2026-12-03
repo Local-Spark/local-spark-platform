@@ -1,0 +1,38 @@
+{
+  "duration": 5.28,
+  "bg": "ivory",
+  "paper": "#ebe2cf",
+  "ink": "#3d3222",
+  "marker": "#ffd23f",
+  "highlight": {
+    "para": 1,
+    "phrase": "0 after effects",
+    "t": 1.3
+  },
+  "accent": "#8a5a20",
+  "kicker": "REPERCUSSÃO · X",
+  "author": "zero",
+  "handle": "@twoclipping",
+  "paragraphs": [
+    "opus 5.5 is f*cking cracked at motion design",
+    "this entire video is code, 0 after effects",
+    "im open sourcing the prompt template for these motion designs",
+    "steal it to recreate these ↓"
+  ],
+  "show_more": "Mostrar mais",
+  "date_line": "24 set 2026",
+  "metrics": {
+    "replies": 253,
+    "reposts": 678,
+    "likes": 11818,
+    "views": 963796
+  },
+  "translation": {
+    "label": "TRADUÇÃO · TRECHO MARCADO",
+    "text": "“este vídeo inteiro é código, 0 After Effects”"
+  },
+  "source_line": "x.com/twoclipping · post de 24/09/2026 · métricas de 28/09/2026",
+  "t_metrics": 1.44,
+  "t_views": 2.46,
+  "t_src": 4.18
+}

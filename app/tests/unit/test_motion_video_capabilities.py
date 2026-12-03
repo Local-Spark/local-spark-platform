@@ -708,3 +708,30 @@ def test_dense_sample_times_stay_within_renderer_cap_for_unlocked_video():
     assert times and len(times) <= 64 and times == tuple(sorted(set(times)))
     mid = (comp.motion_plan.scenes[0].start_ms + comp.motion_plan.scenes[0].end_ms) // 2
     assert any(abs(t - mid) <= 40 for t in times)
+
+
+@pytest.mark.parametrize("occluder_width,travel,accepted", [(0.02, 50, True), (1.0, 50, False), (0.02, 0, False)])
+def test_foreground_enter_and_hold_across_beats(occluder_width, travel, accepted):
+    data = case()
+    first, second = data["motion_plan"]["scenes"]
+    for scene in (first, second):
+        scene["video_layout"]["design"]["version"] = "video-design-v2"
+    layout = second["video_layout"]
+    layout["mode"] = "cover"
+    layout["design"]["viewport"] = first["video_layout"]["design"]["viewport"]
+    stroke, face = layout["design"]["layers"]
+    stroke.update(z_index=15, box=dict(x=0, y=0, width=occluder_width, height=1))
+    face.update(z_index=14, shape="ellipse", box=dict(x=0, y=0.3, width=0.5, height=0.2))
+    obj = next(e for e in second["elements"] if e["id"] == face["element_id"])
+    beat = obj["beats"][0]
+    visible = json.dumps(dict(x=0, y=0, opacity=1))
+    obj["beats"] = [
+        {**beat, "end_ms": 3280, "start_state": json.dumps(dict(x=travel, y=0, opacity=0)), "end_state": visible},
+        {**beat, "start_ms": 3280, "start_state": visible, "end_state": visible},
+    ]
+    plan = artifact(data).motion_plan
+    if accepted:
+        validate_development(plan, unlocked=True)
+    else:
+        with pytest.raises(AuthError, match="EDITORIAL_DEVELOPMENT_REQUIRED"):
+            validate_development(plan, unlocked=True)

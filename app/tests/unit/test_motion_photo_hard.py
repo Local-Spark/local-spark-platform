@@ -199,6 +199,10 @@ def test_guard_pin_exact_plan_and_no_audio_or_html_mutation(monkeypatch, tmp_pat
     comp = artifact(hard_case())
     before = comp.model_dump(mode="json")
     code = guarded_photo_scene_init(comp, {"photo_intent_contract": PHOTO_INTENT_CONTRACT})
+    carousel = guarded_photo_scene_init(comp, {"photo_intent_contract": PHOTO_INTENT_CONTRACT,
+                                             "request": {"format": "carousel_motion", "carousel_pages": 3}})
+    assert "innerWidth/innerHeight-1080/1350" in carousel
+    assert "innerWidth/innerHeight-9/16" in code
     assert code.startswith(comp.scene_init)
     assert hashlib.sha256(GUARD_V2_PATH.read_bytes()).hexdigest() == PHOTO_INTENT_CONTRACT["dom_guard_sha256"]
     assert '"handoff_end": 10000' in code and '"id": "photo1"' in code

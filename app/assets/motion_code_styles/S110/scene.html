@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!-- S110 · axonometric-poster-sheet — pôster técnico: a axonometria se desenha traço a traço,
+     cotas/chamadas bilíngues (JP + PT) entram na ficha, carimbo vermelho fecha. Canvas 2D, determinístico. -->
+<style>
+@font-face{font-family:"Archivo";src:url("fonts/Archivo.ttf");font-weight:100 900}
+@font-face{font-family:"JBM";src:url("fonts/JetBrainsMono.ttf");font-weight:100 900}
+@font-face{font-family:"Fraunces";src:url("fonts/Fraunces.ttf");font-weight:100 900}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#1e1c19}
+</style></head><body>
+<script src="player.js"></script>
+<script>
+const DEFAULTS = /*CFG*/{
+  "duration": 8.0,
+  "aspect": "auto",
+  "palette": { "bg": "#1e1c19", "ink": "#24211c", "accent": "#c8432f", "accent2": "#3a352c", "muted": "#6b6354",
+               "paper": "#ece4d2", "muted2": "#5b5446", "face_l": "#e2d8c2", "face_r": "#d3c7ad", "face_t": "#f1eadb" },
+  "fonts": { "display": "Fraunces", "body": "Archivo", "mono": "JBM" },
+  "texts": {
+    "header_serif": "Planta", "header": "FÁBRICA DE AGENTES", "sheet_no": "FOLHA A-01",
+    "title_serif": "Vista", "title": "AXONOMETRIA",
+    "callouts": [
+      { "tag": "04", "label": "ORQUESTRADOR", "sub": "1 MODELO-MAESTRO" },
+      { "tag": "03", "label": "MEMÓRIA", "sub": "CONTEXTO vídeo longo" },
+      { "tag": "02", "label": "AGENTES", "sub": "12 TRABALHADORES" },
+      { "tag": "01", "label": "FERRAMENTAS", "sub": "MCP · APIs" }
+    ],
+    "base_callout": { "tag": "00", "label": "DADOS", "sub": "BASE DE CONHECIMENTO" },
+    "dimension": "84,0 m",
+    "scale_labels": ["0", "50", "100 m"],
+    "footer_big": "IA",
+    "footer_title": "FÁBRICA DE AGENTES · SUA MARCA",
+    "footer_lines": ["MAESTRO + 12 AGENTES · 4 CAMADAS · 1 BASE", "CONSTRUÍDA EM 2026 · ESCALA 1:200"],
+    "stamp": "M"
+  },
+  "images": {},
+  "tiers": [
+    { "w": 1.00, "d": 0.80, "h": 0.30, "kind": "base",  "rows": 6 },
+    { "w": 0.70, "d": 0.56, "h": 0.20, "kind": "block", "rows": 2 },
+    { "w": 0.56, "d": 0.44, "h": 0.17, "kind": "block", "rows": 2 },
+    { "w": 0.42, "d": 0.32, "h": 0.15, "kind": "block", "rows": 1 },
+    { "w": 0.28, "d": 0.22, "h": 0.16, "kind": "roof",  "rows": 0 }
+  ],
+  "callout_tiers": [4, 3, 2, 1],
+  "t_frame": 0.0, "t_header": 0.4, "t_draw": 0.9, "d_draw": 2.6, "t_fill": 2.0,
+  "t_callouts": 3.5, "d_callout_gap": 0.32, "t_footer": 4.6, "t_stamp": 5.9,
+  "seed": 3
+};
+HUNT.boot(DEFAULTS, async (C0, cv, W, H) => {
+  const { clamp, inv, lerp, eo, eio, back, spring, rng } = HUNT;
+  // núcleo CFG-CORE → nomes internos
+  const pal = Object.assign({}, DEFAULTS.palette, C0.palette || {}), tx = Object.assign({}, DEFAULTS.texts, C0.texts || {}),
+        fn = Object.assign({}, DEFAULTS.fonts, C0.fonts || {});
+  const ct = C0.callout_tiers || DEFAULTS.callout_tiers;
+  const C = Object.assign({}, C0, tx, { draw_dur: C0.d_draw, callout_gap: C0.d_callout_gap,
+    callouts: tx.callouts.map((c, i) => Object.assign({ tier: ct[i] ?? Math.max(1, (C0.tiers || []).length - 1 - i) }, c)) });
+  const P = { desk: pal.bg, paper: pal.paper, ink: pal.ink, line: pal.accent2, red: pal.accent, muted: pal.muted, muted2: pal.muted2,
+              face_l: pal.face_l, face_r: pal.face_r, face_t: pal.face_t };
+  const g = cv.getContext('2d'), R = rng(C.seed);
+  const JP = `"${fn.display}",Georgia,serif`, BODY = `"${fn.body}"`, MONO = `"${fn.mono}"`;
+  await document.fonts.load(`800 40px ${BODY}`); await document.fonts.load(`500 20px ${MONO}`); await document.fonts.load(`700 40px ${JP}`);
+  const U = Math.min(W, H) / 1080, portrait = H > W;
+  // folha
+  const SM = Math.min(W, H) * .045, S = { x: SM, y: SM, w: W - 2 * SM, h: H - 2 * SM };
+  const pad = 26 * U, inX = S.x + pad, inW = S.w - 2 * pad;
+  const headH = (portrait ? 230 : 170) * U, footH = (portrait ? 330 : 200) * U;
+  const D = { x: inX, y: S.y + pad + headH, w: inW, h: S.h - 2 * pad - headH - footH };
+  const F = { x: inX, y: D.y + D.h, w: inW, h: footH };
+  // ---- geometria isométrica ----
+  const c30 = Math.cos(Math.PI / 6), s30 = .5;
+  // ajuste ao quadro: bbox da projeção unitária → cabe na área de desenho abaixo da faixa de etiquetas
+  let scale = 1, ox = 0, oy = 0, BW = 0;
+  const pr = (x, y, z) => [ox + (x - z) * c30 * scale, oy + (x + z) * s30 * scale - y * scale];
+  // tiers empilhados (centrados em x=z=0)
+  let y0 = 0; const T = C.tiers.map((t, i) => { const o = Object.assign({ y0, i }, t); y0 += t.h; return o; });
+  const segs = []; // {a,b,tier,order}
+  T.forEach(t => {
+    const hw = t.w / 2, hd = t.d / 2, yb = t.y0, yt = t.y0 + t.h;
+    const inset = t.kind === 'base' ? .09 : t.kind === 'roof' ? hw * .82 : 0;  // base inclinada / telhado
+    const q = (s, k) => [s * (hw - k), s];
+    const bot = [[-hw, yb, -hd], [hw, yb, -hd], [hw, yb, hd], [-hw, yb, hd]];
+    const ti = inset, top = [[-hw + ti, yt, -hd + ti * .8], [hw - ti, yt, -hd + ti * .8], [hw - ti, yt, hd - ti * .8], [-hw + ti, yt, hd - ti * .8]];
+    t.bot = bot; t.top = top;
+    const L = []; // visíveis: frente-esquerda (z=+hd) e frente-direita (x=+hw)
+    L.push([bot[3], bot[2]], [bot[2], bot[1]], [bot[3], top[3]], [bot[2], top[2]], [bot[1], top[1]]);
+    L.push([top[0], top[1]], [top[1], top[2]], [top[2], top[3]], [top[3], top[0]]);
+    // fiadas / janelas
+    for (let r = 1; r <= t.rows; r++) {
+      const u = r / (t.rows + 1), yy = lerp(yb, yt, u), k = lerp(0, ti, u);
+      L.push([[-hw + k, yy, hd - k * .8], [hw - k, yy, hd - k * .8]], [[hw - k, yy, hd - k * .8], [hw - k, yy, -hd + k * .8]]);
+    }
+    if (t.kind === 'block') { const n = Math.max(3, Math.round(t.w * 9));
+      for (let j = 1; j < n; j++) { const xx = -hw + t.w * j / n; L.push([[xx, yb + t.h * .25, hd], [xx, yt - t.h * .25, hd]]); }
+      const m = Math.max(2, Math.round(t.d * 9)); for (let j = 1; j < m; j++) { const zz = -hd + t.d * j / m; L.push([[hw, yb + t.h * .25, zz], [hw, yt - t.h * .25, zz]]); } }
+    if (t.kind === 'roof') { const cy = yt + t.h * .55; L.push([top[1], [0, cy, 0]], [top[2], [0, cy, 0]], [top[3], [0, cy, 0]], [[0, cy, 0], [0, cy + t.h * .35, 0]]); t.apex = [0, cy, 0]; }
+    L.forEach(l => segs.push({ a: l[0], b: l[1], tier: t.i }));
+  });
+  segs.forEach((s, i) => s.order = i / segs.length);
+  { const pts = []; T.forEach(t => { pts.push(...t.bot, ...t.top); if (t.apex) pts.push([0, t.apex[1] + t.h * .35, 0]); });
+    const P2 = pts.map(p => pr(...p)), xs = P2.map(p => p[0]), ys = P2.map(p => p[1]);
+    const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
+    const LB = 130 * U, BB = 50 * U, aw = D.w * (portrait ? .86 : .62), ah = D.h - LB - BB;
+    scale = Math.min(aw / bw, ah / bh);
+    const cxw = D.x + D.w / 2; BW = bw * scale;
+    ox = cxw - (Math.min(...xs) + bw / 2) * scale; oy = D.y + LB + 10 * U - Math.min(...ys) * scale; }
+  // chamadas: âncora no meio da face direita de cada tier
+  // âncora na face voltada para o lado da etiqueta; x da guia = borda externa do tier (fora da silhueta acima)
+  const side = k => (k % 2 ? 1 : -1);
+  const anchor = (i, sd) => { const t = T[i]; if (t.kind === 'roof') return pr(sd > 0 ? t.w * .18 : -t.w * .18, t.y0 + t.h * .5, sd > 0 ? -t.d * .1 : t.d * .25);
+    return sd > 0 ? pr(t.w / 2, t.y0 + t.h * .55, -t.d * .1) : pr(-t.w * .1, t.y0 + t.h * .55, t.d / 2); };
+  const edgeX = (i, sd) => { const t = T[i]; return sd > 0 ? pr(t.w / 2, 0, -t.d / 2)[0] : pr(-t.w / 2, 0, t.d / 2)[0]; };
+  const papergrain = document.createElement('canvas'); papergrain.width = Math.ceil(W / 2); papergrain.height = Math.ceil(H / 2);
+  { const x = papergrain.getContext('2d'), id = x.createImageData(papergrain.width, papergrain.height);
+    for (let i = 0; i < id.data.length; i += 4) { const v = R() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 16; } x.putImageData(id, 0, 0); }
+
+  const line = (a, b, u) => { const p = pr(...a), q = pr(...b); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(lerp(p[0], q[0], u), lerp(p[1], q[1], u)); g.stroke(); };
+  const poly = (pts, fill) => { g.beginPath(); pts.forEach((p, i) => { const q = pr(...p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.fillStyle = fill; g.fill(); };
+  const typed = (s, u) => s.slice(0, Math.round(s.length * clamp(u)));
+
+  function building(t) {
+    const fa = eo(inv(C.t_fill, C.t_fill + 1.4, t));
+    T.forEach(tt => {
+      const ft = clamp(fa * T.length - tt.i * .6);
+      if (ft > 0) { g.globalAlpha = ft;
+        poly([tt.bot[3], tt.bot[2], tt.top[2], tt.top[3]], P.face_l);
+        poly([tt.bot[2], tt.bot[1], tt.top[1], tt.top[2]], P.face_r);
+        if (tt.kind === 'roof') { poly([tt.top[3], tt.top[2], tt.apex], P.face_l); poly([tt.top[2], tt.top[1], tt.apex], P.face_r); }
+        else poly(tt.top, P.face_t);
+        g.globalAlpha = 1; }
+      g.strokeStyle = P.line; g.lineCap = 'round';
+      segs.forEach(s => { if (s.tier !== tt.i) return;
+        const u = clamp((t - C.t_draw - s.order * C.draw_dur * .82) / (C.draw_dur * .18)); if (u <= 0) return;
+        g.lineWidth = (s.a[1] === s.b[1] && tt.rows && s.a[1] !== tt.y0 ? 1.1 : 1.8) * U; line(s.a, s.b, eo(u)); });
+    });
+    // cotas: linha de dimensão da base
+    const u = eo(inv(C.t_draw + C.draw_dur * .5, C.t_draw + C.draw_dur, t)); if (u > 0) {
+      const b = T[0], a1 = pr(-b.w / 2, 0, b.d / 2 + .12), a2 = pr(b.w / 2, 0, b.d / 2 + .12);
+      g.strokeStyle = P.red; g.lineWidth = 1.3 * U; g.globalAlpha = u;
+      g.beginPath(); g.moveTo(a1[0], a1[1]); g.lineTo(lerp(a1[0], a2[0], u), lerp(a1[1], a2[1], u)); g.stroke();
+      [a1, a2].forEach(p => { g.beginPath(); g.moveTo(p[0] - 5 * U, p[1] + 8 * U); g.lineTo(p[0] + 5 * U, p[1] - 8 * U); g.stroke(); });
+      g.save(); g.translate((a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2 + 26 * U); g.rotate(Math.atan2(a2[1] - a1[1], a2[0] - a1[0]));
+      g.fillStyle = P.red; g.font = `500 ${Math.round(15 * U)}px ${MONO}`; g.textAlign = 'center'; g.fillText(C.dimension, 0, 0); g.restore(); g.globalAlpha = 1;
+    }
+  }
+  function callouts(t) {
+    const n = C.callouts.length, topY = D.y + 50 * U;
+    C.callouts.forEach((c, k) => {
+      const t0 = C.t_callouts + k * C.callout_gap, u = inv(t0, t0 + .5, t); if (u <= 0) return;
+      const sd = side(k), A = anchor(c.tier, sd), ly = topY + 70 * U;
+      // slots: do mesmo lado, a âncora mais funda fica mais por fora (guias não se cruzam)
+      const same = C.callouts.map((cc, j) => [j, cc.tier]).filter(([j]) => side(j) === sd).sort((a, b) => b[1] - a[1]);
+      const rank = same.findIndex(([j]) => j === k), gap = Math.max(250 * U, BW * .3);
+      const cx = D.x + D.w / 2 + sd * (portrait ? Math.min(BW * .22 + rank * gap * .9, D.w * .4) : BW * .3 + rank * gap);
+      g.strokeStyle = P.ink; g.lineWidth = 1.2 * U;
+      const pts = [[cx, ly + 28 * U], [cx, A[1]], [A[0], A[1]]];
+      const L1 = Math.abs(A[1] - pts[0][1]), L2 = Math.abs(A[0] - cx) + .01;
+      const d = eo(inv(t0 + .15, t0 + .75, t)) * (L1 + L2);
+      g.beginPath(); g.moveTo(...pts[0]);
+      if (d <= L1) g.lineTo(cx, pts[0][1] + (A[1] - pts[0][1]) * d / L1);
+      else { g.lineTo(...pts[1]); const v = (d - L1) / L2; g.lineTo(lerp(cx, A[0], v), A[1]); }
+      g.stroke();
+      if (d >= L1 + L2 - .5) { g.fillStyle = P.ink; g.beginPath(); g.arc(A[0], A[1], 4 * U, 0, 7); g.fill(); }
+      g.globalAlpha = eo(u); g.fillStyle = P.ink; g.textAlign = 'center';
+      const fs = (portrait ? 30 : 34) * U;
+      g.font = `600 ${Math.round(fs)}px ${JP}`; g.fillText(c.tag, cx, ly - 22 * U + (1 - eo(u)) * 14 * U);
+      g.font = `800 ${Math.round(12.5 * U)}px ${BODY}`; g.letterSpacing = `${1.5 * U}px`; g.fillText(c.label, cx, ly + 2 * U);
+      g.font = `500 ${Math.round(10.5 * U)}px ${MONO}`; g.fillStyle = P.muted; g.letterSpacing = '0px'; g.fillText(typed(c.sub, inv(t0 + .2, t0 + .8, t)), cx, ly + 20 * U);
+      g.globalAlpha = 1;
+    });
+    // chamada inferior (base)
+    const b = C.base_callout, t0 = C.t_callouts + n * C.callout_gap, u = inv(t0, t0 + .5, t); if (u > 0) {
+      const A = pr(-T[0].w * .3, T[0].h * .4, T[0].d / 2), bx = portrait ? D.x + D.w * .12 : D.x + D.w * .12, by = D.y + D.h * .93;
+      const d = eo(inv(t0 + .1, t0 + .6, t)); g.strokeStyle = P.ink; g.lineWidth = 1.2 * U;
+      g.beginPath(); g.moveTo(bx + 40 * U, by - 30 * U); g.lineTo(lerp(bx + 40 * U, A[0], d), lerp(by - 30 * U, A[1], d)); g.stroke();
+      g.globalAlpha = eo(u); g.fillStyle = P.ink; g.textAlign = 'left';
+      g.font = `600 ${Math.round(30 * U)}px ${JP}`; g.fillText(b.tag, bx, by);
+      g.font = `800 ${Math.round(12.5 * U)}px ${BODY}`; g.fillText(b.label + '  ·  ' + b.sub, bx + 74 * U, by - 4 * U); g.globalAlpha = 1;
+    }
+  }
+  function frame(t) {
+    const u = eio(inv(C.t_frame, C.t_frame + .9, t));
+    g.strokeStyle = P.ink; g.lineWidth = 2 * U;
+    const per = (x, y, w, h, v) => { const L = 2 * (w + h); let d = L * v; g.beginPath(); g.moveTo(x, y);
+      const pts = [[x + w, y], [x + w, y + h], [x, y + h], [x, y]]; let px = x, py = y;
+      for (const [qx, qy] of pts) { const s = Math.hypot(qx - px, qy - py); if (d >= s) { g.lineTo(qx, qy); d -= s; px = qx; py = qy; } else { g.lineTo(px + (qx - px) * d / s, py + (qy - py) * d / s); break; } } g.stroke(); };
+    per(S.x + 8 * U, S.y + 8 * U, S.w - 16 * U, S.h - 16 * U, u);
+    g.lineWidth = 1 * U; per(S.x + 14 * U, S.y + 14 * U, S.w - 28 * U, S.h - 28 * U, u);
+    const v = eo(inv(C.t_frame + .5, C.t_frame + 1.2, t));
+    g.globalAlpha = v; g.beginPath(); g.moveTo(F.x, F.y); g.lineTo(F.x + F.w * v, F.y); g.stroke(); g.globalAlpha = 1;
+  }
+  function header(t) {
+    const u = inv(C.t_header, C.t_header + .6, t); if (u <= 0) return;
+    const y = S.y + pad + 44 * U;
+    g.fillStyle = P.ink; g.globalAlpha = eo(u); g.textAlign = 'left';
+    g.font = `600 ${Math.round(24 * U)}px ${JP}`; g.fillText(C.header_serif, inX + 8 * U, y);
+    const hw = g.measureText(C.header_serif).width;
+    g.font = `500 ${Math.round(15 * U)}px ${MONO}`; g.letterSpacing = `${3 * U}px`; g.fillText(typed(C.header, inv(C.t_header + .2, C.t_header + .9, t)), inX + 24 * U + hw, y - 2 * U);
+    g.textAlign = 'right'; g.fillText(C.sheet_no, inX + inW - 8 * U, y - 2 * U); g.letterSpacing = '0px';
+    const v = inv(C.t_header + .35, C.t_header + 1.0, t), ty = y + (portrait ? 92 : 78) * U;
+    g.textAlign = 'left'; g.globalAlpha = eo(v);
+    g.font = `700 ${Math.round((portrait ? 66 : 58) * U)}px ${JP}`; g.fillText(C.title_serif, inX + 8 * U, ty + (1 - eo(v)) * 18 * U);
+    const tw = g.measureText(C.title_serif).width;
+    g.font = `800 ${Math.round(20 * U)}px ${BODY}`; g.letterSpacing = `${4 * U}px`; g.fillText(typed(C.title, inv(C.t_header + .7, C.t_header + 1.3, t)), inX + 30 * U + tw, ty - 4 * U); g.letterSpacing = '0px';
+    g.globalAlpha = 1; g.fillStyle = P.red; g.fillRect(inX + 8 * U, ty + 22 * U, 120 * U * eo(inv(C.t_header + .8, C.t_header + 1.4, t)), 4 * U);
+  }
+  function footer(t) {
+    const u = inv(C.t_footer, C.t_footer + .6, t); if (u <= 0) return;
+    g.strokeStyle = P.ink; g.lineWidth = 1 * U;
+    const bigW = (portrait ? 170 : 150) * U;
+    g.globalAlpha = eo(u);
+    g.beginPath(); g.moveTo(F.x + bigW, F.y + 14 * U); g.lineTo(F.x + bigW, F.y + F.h - 8 * U); g.stroke();
+    g.fillStyle = P.ink; g.textAlign = 'center';
+    const chars = [...C.footer_big], cs = Math.min((F.h - 30 * U) / chars.length, bigW * .8);
+    g.font = `800 ${Math.round(cs * .92)}px ${JP}`;
+    chars.forEach((ch, i) => { const v = eo(inv(C.t_footer + i * .15, C.t_footer + .5 + i * .15, t)); g.globalAlpha = v;
+      g.fillText(ch, F.x + bigW / 2, F.y + 14 * U + cs * (i + .86) + (1 - v) * 20 * U); });
+    g.globalAlpha = 1; g.textAlign = 'left';
+    const tx = F.x + bigW + 30 * U, maxW = F.w - bigW - (portrait ? 200 : 260) * U;
+    g.font = `800 ${Math.round(18 * U)}px ${BODY}`; g.letterSpacing = `${1.5 * U}px`;
+    g.fillText(typed(C.footer_title, inv(C.t_footer + .2, C.t_footer + .9, t)), tx, F.y + 52 * U, maxW); g.letterSpacing = '0px';
+    g.font = `500 ${Math.round(13 * U)}px ${MONO}`; g.fillStyle = P.muted2;
+    C.footer_lines.forEach((l, i) => g.fillText(typed(l, inv(C.t_footer + .6 + i * .3, C.t_footer + 1.3 + i * .3, t)), tx, F.y + (84 + i * 24) * U, maxW));
+    // barra de escala
+    const sv = eo(inv(C.t_footer + .9, C.t_footer + 1.5, t)), sy = F.y + F.h - 36 * U;
+    g.fillStyle = P.ink; for (let i = 0; i < 4; i++) { if (i % 2 === 0) g.fillRect(tx + i * 40 * U * sv, sy, 40 * U * sv, 7 * U); }
+    g.strokeRect(tx, sy, 160 * U * sv, 7 * U);
+    g.font = `500 ${Math.round(11 * U)}px ${MONO}`; g.globalAlpha = sv; C.scale_labels.forEach((s, i) => g.fillText(s, tx + i * 80 * U - 3 * U, sy - 7 * U)); g.globalAlpha = 1;
+  }
+  function stamp(t) {
+    const k = t - C.t_stamp; if (k < 0) return;
+    const s = 1 + 0.9 * Math.exp(-k * 9) * (k < .09 ? 1 : 0) + (k < .09 ? (1 - k / .09) * 1.2 : 0);
+    const sz = (portrait ? 130 : 120) * U, x = F.x + F.w - sz / 2 - 30 * U, y = F.y + F.h / 2 + 4 * U;
+    g.save(); g.translate(x, y); g.rotate(-0.06); g.scale(s, s); g.globalAlpha = clamp(k / .06) * .92;
+    g.fillStyle = P.red; g.beginPath(); g.roundRect(-sz / 2, -sz / 2, sz, sz, 12 * U); g.fill();
+    // borda irregular de carimbo (furos de tinta)
+    const r2 = rng(C.seed + 9); g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 70; i++) { g.beginPath(); g.arc((r2() - .5) * sz, (r2() - .5) * sz, r2() * 3.2 * U, 0, 7); g.fill(); }
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = P.paper; g.lineWidth = 4 * U; g.strokeRect(-sz / 2 + 9 * U, -sz / 2 + 9 * U, sz - 18 * U, sz - 18 * U);
+    g.fillStyle = P.paper; g.font = `800 ${Math.round(sz * .62)}px ${JP}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(C.stamp, 0, 4 * U);
+    g.restore(); g.textBaseline = 'alphabetic';
+  }
+  return { seek(t) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.fillStyle = P.desk; g.fillRect(0, 0, W, H);
+    const z = 1.04 - .04 * eio(inv(0, C.duration, t));   // pull-back lento: a folha "assenta"
+    g.setTransform(z, 0, 0, z, W / 2 * (1 - z), H / 2 * (1 - z));
+    g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 40 * U; g.fillStyle = P.paper; g.fillRect(S.x, S.y, S.w, S.h); g.restore();
+    frame(t); header(t); building(t); callouts(t); footer(t); stamp(t);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(papergrain, 0, 0, W, H);
+  } };
+});
+</script></body></html>

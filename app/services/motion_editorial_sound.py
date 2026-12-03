@@ -4,7 +4,7 @@ from typing import Any
 
 from app.schemas.motion_production import HTMLMotionComposition, MotionConstructionPlan
 from app.services.auth import AuthError
-from app.services.motion_progression import editorial_images
+from app.services.motion_progression import editorial_images, screen_handoff
 
 SOUND_CONTRACT = {
     "version": "motion-editorial-sound-v1",
@@ -26,6 +26,8 @@ def perceptible_handoff(before: Any, after: Any) -> bool:
         abs(getattr(left.edit.crop_to, k) - getattr(right.edit.crop_from, k)) + 1e-9 >= 0.04
         for k in ("scale", "x", "y")
     ):
+        return True
+    if screen_handoff(before, after):
         return True
     a = left.design.viewport if left.design else None
     b = right.design.viewport if right.design else None

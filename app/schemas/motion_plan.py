@@ -135,11 +135,12 @@ class VideoLayout(PlanModel):
     mode: Literal["cover", "pip"]
     video_element_id: Identifier
     brand_element_id: Identifier
-    text_element_ids: tuple[Identifier, ...] = Field(min_length=1, max_length=8)
+    text_element_ids: tuple[Identifier, ...] = Field(max_length=8)
     cta_element_id: Identifier | None = None
 
 
 class MotionScenePlan(PlanModel):
+    code_style_id: str | None = Field(default=None, pattern=r"^S[0-9]{2,3}$", exclude_if=lambda value: value is None)
     scene_record: SceneRecord | None = Field(default=None, exclude_if=lambda value: value is None)
     id: Identifier
     start_ms: Moment

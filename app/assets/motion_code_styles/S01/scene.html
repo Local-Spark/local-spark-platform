@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S01 · word-carrier-reveal — tipografia cinética (FACTS LOTE A, v3).
+  Frase revelada palavra a palavra com impulso decrescente: a palavra-âncora ("carrier")
+  desliza 360 px em expo.out; a cauda decai 120 → 60 → 25 → 12 px em power2.out.
+  Cada palavra sobe ~30 px com escala 0,85→1. Composição de tela cheia: bloco (kicker colado
+  logo acima + frase 148 px; frase longa quebra em 2 linhas equilibradas antes de encolher)
+  centrado no terço central, sobre uma faixa escura desfocada (opacidade <= 0,55).
+  Ritmo: 1ª palavra em 0,12 s, frase inteira assentada em 1,40 s → hold →
+  clímax âmbar (cor + micro-pop + sublinhado pela baseline medida) em 2,05 s → hold → o resto
+  recua um degrau → hold → push-in lento de 1,06× até o fim. Molas cortadas quando assentam.
+  Desenhado em CANVAS 2D (redesenho completo a cada seek): no DOM, texto com cor/escala
+  mudando dependia do quadro pintado antes (raster parcial do Chromium) — em canvas o
+  pixel depende só de t. Sem CSS animation, sem Math.random.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf") format("truetype"); font-weight: 100 900; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #34131a; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, easeOut, easeInOut } = window.CM;
+  const D = {
+    duration: 5.0,
+    kicker: "SUA MARCA · NOTÍCIA",
+    words: ["O", "governo", "não", "gostou"],
+    accent_word: 2,                     // índice da palavra que ganha o acento
+    accent: "#f0b43c",
+    ink: "#f4ede1",
+    bg: "#34131a",
+    t_anchor: 0.12,                     // onset da palavra-âncora (≤ 0,3 s)
+    gap_anchor: 0.33, gap_tail: 0.20,   // espaçamento entre onsets (FACTS)
+    slides: [360, 120, 60, 25, 12],     // px por palavra (decaimento do impulso)
+    t_accent: 2.05,                     // clímax âmbar (depois do hold da frase assentada)
+    rule_t: 2.15,                       // sublinhado do acento
+    t_dim: 3.15,                        // leitura final: resto da frase recua, acento fica
+    t_push: 4.5, push: 1.06,            // push final (sem cauda congelada); degraus em push_steps
+    dim_ink: "#c7b9a8"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  await document.fonts.load('800 148px "Archivo"');
+  await document.fonts.load('640 34px "Inter"');
+  await document.fonts.ready;
+
+  // eases da FACTS: carrier = expo.out, cauda = power2.out
+  const expoOut = u => u >= 1 ? 1 : 1 - Math.pow(2, -10 * u);
+  const pow2Out = u => 1 - (1 - u) * (1 - u);
+  // mola que ASSENTA: depois de `settle` s vale exatamente 1 (sem resíduo sub-pixel nos holds)
+  const spS = (t, t0, preset, settle) => (t - t0 >= settle ? 1 : clamp(sp(t, t0, preset)));
+
+  const onsets = C.words.map((_, i) => i === 0 ? C.t_anchor : C.t_anchor + C.gap_anchor + (i - 1) * C.gap_tail);
+  const durs = C.words.map((_, i) => i === 0 ? 0.92 : 0.55);
+
+  // layout medido (canvas): 1 linha até 1760 px; frase longa quebra em 2 linhas equilibradas mantendo 148 px;
+  // o corpo só encolhe se nem 2 linhas couberem
+  const MAXW = 1760, NW = C.words.length;
+  let fs = 148;
+  const font = s => `800 ${s}px "Archivo"`;
+  function measure(s) {
+    ctx.font = font(s); ctx.letterSpacing = (-0.03 * s).toFixed(2) + 'px';
+    return { ws: C.words.map(w => ctx.measureText(w).width), gap: 0.26 * s };
+  }
+  const lineW = (L, a, b) => { let w = 0; for (let i = a; i < b; i++) w += L.ws[i]; return w + L.gap * (b - a - 1); };
+  let L = measure(fs), lines = [[0, NW]];
+  if (lineW(L, 0, NW) > MAXW) {
+    let worst = lineW(L, 0, NW);
+    if (NW >= 2) {
+      let best = null;
+      for (let k = 1; k < NW; k++) {
+        const m = Math.max(lineW(L, 0, k), lineW(L, k, NW));
+        if (!best || m < best.m) best = { k, m };
+      }
+      lines = [[0, best.k], [best.k, NW]]; worst = best.m;
+    }
+    if (worst > MAXW) { fs = Math.floor(fs * MAXW / worst); L = measure(fs); }
+  }
+  // métricas reais por linha (acentos e descendentes medidos, não estimados)
+  ctx.font = font(fs); ctx.letterSpacing = (-0.03 * fs).toFixed(2) + 'px';
+  const AI = Math.min(C.accent_word, NW - 1);
+  const accDesc = Math.max(ctx.measureText(C.words[AI]).actualBoundingBoxDescent, 0);
+  const RULE_OFF = Math.max(accDesc, 0.06 * fs) + 0.14 * fs;          // sublinhado abaixo da baseline medida
+  const LM = lines.map(([a, b]) => {
+    const m = ctx.measureText(C.words.slice(a, b).join(' '));
+    return { asc: m.actualBoundingBoxAscent, desc: Math.max(m.actualBoundingBoxDescent, 0.18 * fs), a, b };
+  });
+  const lineOf = i => LM.findIndex(l => i >= l.a && i < l.b);
+  // bloco centrado no terço central: kicker (cap ~25 px) + 30 px + linhas; entrelinha com folga para o sublinhado
+  const KCAP = 25, KGAP = 30;
+  const bases = [0];
+  for (let j = 1; j < LM.length; j++) {
+    let pitch = Math.max(1.08 * fs, LM[j - 1].desc + LM[j].asc + 0.06 * fs);
+    if (lineOf(AI) === j - 1) pitch = Math.max(pitch, RULE_OFF + 8 + 0.08 * fs + LM[j].asc);
+    bases.push(bases[j - 1] + pitch);
+  }
+  const blockH = KCAP + KGAP + LM[0].asc + bases[bases.length - 1] + LM[LM.length - 1].desc;
+  const TOP = 540 - blockH / 2;
+  const KICK_BASE = TOP + KCAP;                                        // baseline do kicker
+  const BASE0 = TOP + KCAP + KGAP + LM[0].asc;                         // baseline da 1ª linha
+  const BAND_Y0 = BASE0 - LM[0].asc - 70, BAND_Y1 = BASE0 + bases[bases.length - 1] + LM[LM.length - 1].desc + 70;
+  const xs = [], wb = [], wa = [];                                      // x, baseline e ascendente de cada palavra
+  LM.forEach((l, j) => {
+    let x = 960 - lineW(L, l.a, l.b) / 2;
+    for (let i = l.a; i < l.b; i++) { xs.push(x); wb.push(BASE0 + bases[j]); wa.push(l.asc); x += L.ws[i] + L.gap; }
+  });
+  // sublinhado: pela baseline REAL da linha da palavra de acento e pela descendente dela, não por y fixo
+  const RULE_Y = wb[AI] + RULE_OFF;
+
+  // grão estático (alfa 8/255) — textura do plano, não anima
+  const gcv = document.createElement('canvas'); gcv.width = 960; gcv.height = 540;
+  { const gx = gcv.getContext('2d'), id = gx.createImageData(960, 540); let s = 49297;
+    for (let i = 0; i < id.data.length; i += 4) { s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 8; }
+    gx.putImageData(id, 0, 0); }
+
+  function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+  // acento usado COMO texto: contraste ≥ 3:1 (display ≥ 24 px) garantido sobre o fundo,
+  // mesmo com o accent trocado pelo cfg hostil (kit: medido, não estimado)
+  const accSafe = window.KIT.ensureContrast(C.accent, C.bg, 3.0);
+  const inkRGB = hex2rgb(C.ink), accRGB = hex2rgb(accSafe), dimRGB = hex2rgb(C.dim_ink);
+  const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+  window.seek = function (t) {
+    const g = ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none';
+    g.fillStyle = C.bg; g.fillRect(0, 0, 1920, 1080);
+    // push em DEGRAUS (gramática E01: a câmera avança e PARA): dois degraus curtos recortam a
+    // leitura em três janelas reais de imobilidade, e o push final fecha a cena em movimento
+    const sm = u => u * u * (3 - 2 * u);
+    const steps = C.push_steps || [[2.62, 0.24], [3.62, 0.24]];        // [início, duração] de cada degrau
+    const lnP = Math.log(C.push), gains = [0.30, 0.30, 0.40];          // frações de ln(push) por degrau + final
+    let lnz = 0;
+    steps.forEach(([t0, d], i) => { lnz += (gains[i] || 0.3) * lnP * sm(clamp(inv(t0, t0 + d, t))); });
+    lnz += (gains[steps.length] || 0.4) * lnP * sm(clamp(inv(C.t_push, C.duration, t)));
+    const pz = Math.exp(lnz);
+    g.setTransform(pz, 0, 0, pz, 960 * (1 - pz), 540 * (1 - pz));
+    // faixa de leitura atrás da frase: retângulo escuro desfocado (opacidade 0,52)
+    g.save(); g.filter = 'blur(26px)'; g.fillStyle = 'rgba(14,5,7,0.52)';
+    g.fillRect(-120, BAND_Y0, 2160, BAND_Y1 - BAND_Y0); g.restore();
+    // kicker estático desde o quadro 0, colado logo acima da frase
+    g.save(); g.font = '640 34px "Inter"'; g.letterSpacing = '11.6px'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = 'rgba(244,237,225,0.66)'; g.fillText(C.kicker, 960 + 5.8, KICK_BASE); g.restore();
+
+    // palavras: deslize decrescente + subida 30 px + escala 0,85→1 em volta do centro da palavra
+    g.save(); g.font = font(fs); g.letterSpacing = (-0.03 * fs).toFixed(2) + 'px'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    C.words.forEach((w, i) => {
+      const t0 = onsets[i], u = clamp(inv(t0, t0 + durs[i], t));
+      const e = i === 0 ? expoOut(u) : pow2Out(u);
+      const dx = (1 - e) * C.slides[Math.min(i, C.slides.length - 1)];
+      const dy = (1 - e) * 30;
+      const sc = lerp(0.85, 1, e);
+      const op = clamp(inv(t0, t0 + 0.18, t));
+      if (op <= 0) return;
+      let col = inkRGB, pop = 1;
+      if (i === C.accent_word) {
+        const a = spS(t, C.t_accent, P.FAST, 0.45);
+        col = inkRGB.map((v, k) => Math.round(lerp(v, accRGB[k], a)));
+        const pu = spS(t, C.t_accent, P.MORPH, 0.7);
+        pop = pu >= 1 ? 1 : 1 + 0.05 * Math.sin(Math.PI * pu);
+      } else {
+        const d = easeOut(clamp(inv(C.t_dim, C.t_dim + 0.4, t)));
+        col = inkRGB.map((v, k) => Math.round(lerp(v, dimRGB[k], d)));
+      }
+      const cx = xs[i] + L.ws[i] / 2 + (-dx), cy = wb[i] - wa[i] / 2 + dy;       // escala em volta do meio da palavra
+      g.save(); g.globalAlpha = op; g.translate(cx, cy); g.scale(sc * pop, sc * pop);
+      g.fillStyle = rgb(col); g.fillText(w, -L.ws[i] / 2, wa[i] / 2); g.restore();
+    });
+    g.restore();
+
+    // sublinhado cresce da esquerda, depois do pop
+    const ru = clamp(easeOut(inv(C.rule_t, C.rule_t + 0.5, t)));
+    if (ru > 0) { g.fillStyle = C.accent; g.beginPath(); g.roundRect(xs[AI], RULE_Y, L.ws[AI] * ru, 8, 4); g.fill(); }
+
+    // grão estático + vinheta estática (fora do push)
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.save(); g.imageSmoothingEnabled = true; g.drawImage(gcv, 0, 0, 1920, 1080); g.restore();
+    g.save(); g.translate(960, 497); g.scale(1920 / 1080, 1);
+    const vg = g.createRadialGradient(0, 0, 0, 0, 0, 734);
+    vg.addColorStop(0, 'rgba(20,6,9,0)'); vg.addColorStop(0.62, 'rgba(20,6,9,0)'); vg.addColorStop(1, 'rgba(20,6,9,0.22)');
+    g.fillStyle = vg; g.fillRect(-600, -600, 1200, 1200); g.restore();
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

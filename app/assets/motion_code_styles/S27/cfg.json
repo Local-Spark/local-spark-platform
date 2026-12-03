@@ -1,0 +1,22 @@
+{
+  "duration": 9.0,
+  "ink": "#f3ece0",
+  "accent": "#d9a441",
+  "kicker": "O CASO ANTHROPIC × PENTÁGONO",
+  "title": "da ação judicial à decisão final",
+  "marks": [
+    { "img": "assets/72_g1_0309_headline.png",        "w": 1060, "date": "09 MAR 2026", "tag": "g1 (AP) · 09/03/2026" },
+    { "img": "assets/77_infomoney_0327_headline.png", "w": 1250, "date": "27 MAR 2026", "tag": "InfoMoney · 27/03/2026" },
+    { "img": "assets/86_cnnbrasil_0925_headline.png", "w": 1250, "date": "25 SET 2026", "tag": "CNN Brasil · 25/09/2026" }
+  ],
+  "gaps": ["+ 18 dias", "+ 182 dias"],
+  "rail_y": 800,
+  "tick_xs": [960, 2520, 4080],
+  "world_w": 5060,
+  "t_rail": [0.0, 0.55],
+  "t_up": [0.30, 3.25, 6.20],
+  "t_down": [2.95, 5.90, 1000000000.0],
+  "t_cam": [[2.95, 3.35], [5.90, 6.30]],
+  "rise": [13, 0.95],
+  "d_down": 0.30
+}

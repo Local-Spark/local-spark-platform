@@ -1,0 +1,59 @@
+{
+  "duration": 7.72,
+  "app": "Editor",
+  "clock": "seg 28 set  09:41",
+  "wall": "#4a3f35",
+  "ed_title": "lib.js — code-motion/engine",
+  "files": [
+    "engine/|dir",
+    "lib.js|on",
+    "render.py",
+    "ocr_find.py",
+    "scenes/|dir",
+    "evidence.html",
+    "backdrop.html"
+  ],
+  "code": [
+    "  // Mola amortecida em forma fechada (resposta ao degrau), 0 -> 1. w = rad/s, z = amortecimento.",
+    "  function spring(t, w = 15, z = 0.84) {",
+    "    if (t <= 0) return 0;",
+    "    if (z >= 1) { return 1 - Math.exp(-w * t) * (1 + w * t); }",
+    "    const wd = w * Math.sqrt(1 - z * z);",
+    "    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));",
+    "  }"
+  ],
+  "code_first_line": 7,
+  "wrap": 52,
+  "term_title": "render — zsh",
+  "term_cmd": [
+    "python3 engine/render.py \\",
+    "    styles-opus55/S15-tile-mosaic-build/scene.html \\",
+    "    cfg.json preview.mp4 --fps 25 --sub 4"
+  ],
+  "term_out": "preview.mp4: 148 quadros @ 25 fps, sub=4, 256s",
+  "out_at": 3.96,
+  "preview_img": "assets/preview_S15.png",
+  "preview_title": "preview.mp4 — S15",
+  "open_at": 6.44,
+  "push": {
+    "t0": -0.25,
+    "t1": 1.75,
+    "s": 1.55,
+    "anchor": [
+      640,
+      380
+    ]
+  },
+  "pan": {
+    "t0": 2.32,
+    "t1": 3.82,
+    "to": [
+      781,
+      481
+    ]
+  },
+  "pull": {
+    "t0": 4.66,
+    "t1": 6.36
+  }
+}

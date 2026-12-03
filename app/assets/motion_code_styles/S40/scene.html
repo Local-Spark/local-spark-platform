@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S40 · zoom-through-portal — a câmera mergulha ATRAVÉS do miolo do último "O" de uma palavra e
+  sai do outro lado já na próxima cena. Zoom exponencial em espaço log (easeInOut: chega
+  desacelerando — o assentamento), ponto de fuga FIXO no centro do miolo (sem curva), interior
+  pré-composto com a cena B em escala k = 1/s_cross; no cruzamento a cena B nativa está em escala
+  exata 1,0 (nunca bitmap esticado; sem flash). O miolo do glifo é MEDIDO por pixel num canvas
+  offscreen (determinístico). A palavra fica centrada no quadro; o miolo abre como íris antes do
+  mergulho. Fundo da cena B chapado = mesma cor do "abismo" do portal (emenda invisível).
+  FACTS S40 (run 2026-09-28-opus55-50-code-motion-styles).
+  CFG = { duration, paper, ink, accent, bbg, btext, baccent, kicker, word, sub, b: {kick2, code, caption, footer}, t_dive, t_arrive }
+-->
+<style>
+  @font-face { font-family: "ArchivoV"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "InterV"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JBMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  :root { --paper: #ece2cc; --ink: #262015; --accent: #c2571f; --bbg: #171c23; --btext: #d9e0e7; --baccent: #e8a33d; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); }
+  #bgA { position: absolute; inset: 0;
+         background: radial-gradient(ellipse at 50% 44%, color-mix(in srgb, var(--paper) 86%, #ffffff) 0%, var(--paper) 62%, color-mix(in srgb, var(--paper) 88%, var(--ink)) 100%); }
+  #zoomA { position: absolute; inset: 0; }
+  #word { position: absolute; left: 0; top: 0; white-space: nowrap; font: 900 300px/1 "ArchivoV", sans-serif;
+          font-variation-settings: "wght" 900; letter-spacing: -0.015em; color: var(--ink); }
+  #word .acc { color: var(--accent); }
+  #oWrap { position: relative; display: inline-block; }
+  #portal { position: absolute; left: 0; top: 0; border-radius: 50%; overflow: hidden; }
+  #bmini { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #kick { position: absolute; left: 110px; top: 96px; font: 600 30px/1 "JBMono", monospace;
+          letter-spacing: .3em; color: color-mix(in srgb, var(--ink) 50%, var(--paper)); white-space: nowrap; }
+  #sub { position: absolute; left: 112px; bottom: 116px; font: 500 46px/1.25 "InterV", sans-serif; color: color-mix(in srgb, var(--ink) 78%, var(--paper));
+         white-space: nowrap; }
+  .bscene { position: absolute; inset: 0; letter-spacing: normal; background: var(--bbg);
+            font-variation-settings: normal; white-space: normal; }   /* a miniatura vive dentro do #word: nada herdado */
+  #pfill { position: absolute; inset: 0; background: var(--bbg); }
+  .bscene .kick2 { position: absolute; left: 150px; top: 330px; font: 600 30px/1 "JBMono", monospace;
+                   letter-spacing: .3em; color: color-mix(in srgb, var(--btext) 52%, var(--bbg)); white-space: nowrap; }
+  .bscene .code { position: absolute; left: 146px; top: 404px; font: 600 120px/1 "JBMono", monospace;
+                  color: var(--baccent); letter-spacing: -0.02em; white-space: nowrap; }
+  .bscene .cap { position: absolute; left: 152px; top: 572px; font: 450 50px/1.25 "InterV", sans-serif;
+                 color: color-mix(in srgb, var(--btext) 90%, var(--bbg)); width: 1500px; }
+  .bscene .foot { position: absolute; left: 150px; bottom: 96px; font: 500 28px/1 "JBMono", monospace; color: color-mix(in srgb, var(--btext) 44%, var(--bbg));
+                  letter-spacing: .12em; white-space: nowrap; }
+  .bscene .rule { position: absolute; left: 146px; top: 540px; width: 300px; height: 10px; border-radius: 5px;
+                  background: var(--baccent); transform-origin: 0 50%; }
+  #sceneB { visibility: hidden; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 46%, transparent 58%, color-mix(in srgb, var(--ink) 20%, transparent) 100%); }
+</style></head>
+<body>
+<div id="bgA"></div>
+<div id="zoomA">
+  <div id="portal"><div id="pfill"></div><div id="bmini" class="bscene"></div></div>
+  <div id="word"></div>
+</div>
+<div id="kick"></div>
+<div id="sub"></div>
+<div id="sceneB" class="bscene">
+  <div class="kick2"></div><div class="code"></div><div class="rule"></div><div class="cap"></div><div class="foot"></div>
+</div>
+<canvas id="grain" width="960" height="540"></canvas>
+<div id="vig"></div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv, logLerp } = window.CM;
+  const D = {
+    duration: 6.12,
+    paper: "#ece2cc", ink: "#262015", accent: "#c2571f",          // cena A: papel, tinta, acento
+    bbg: "#171c23", btext: "#d9e0e7", baccent: "#e8a33d",         // cena B: fundo, texto, acento
+    kicker: "TRANSIÇÃO · PORTAL",
+    word: "CÓDIGO",
+    sub: "todo b-roll desta série nasce de um seek(t)",
+    b: {
+      kick2: "DO OUTRO LADO",
+      code: "window.seek(t)",
+      caption: "cada quadro é uma função pura do tempo",
+      footer: "SUA MARCA · MOTION EM CÓDIGO"
+    },
+    t_dive: 1.40,       // mergulho começa (antes: push 1,06 + íris no miolo + hold)
+    t_arrive: 3.50      // mergulho termina exatamente na escala do cruzamento
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  C.b = Object.assign({}, D.b, (window.CFG || {}).b || {});
+  window.DURATION = C.duration;
+  for (const k of ['paper', 'ink', 'accent', 'bbg', 'btext', 'baccent']) document.documentElement.style.setProperty('--' + k, C[k]);
+
+  const wordEl = document.getElementById('word');
+  const parts = [...C.word];
+  const last = parts.lastIndexOf('O');
+  let html = '';
+  parts.forEach((ch, i) => {
+    const cls = (ch === 'Ó') ? ' class="acc"' : '';
+    if (i === last) html += `<span id="oWrap"><span id="oGlyph">O</span><span id="bl" style="display:inline-block;width:0;height:0;vertical-align:baseline"></span></span>`;
+    else html += `<span${cls}>${ch}</span>`;
+  });
+  wordEl.innerHTML = html;
+  document.getElementById('kick').textContent = C.kicker;
+  document.getElementById('sub').textContent = C.sub;
+  const fill = (root) => {
+    root.querySelector('.kick2').textContent = C.b.kick2;
+    root.querySelector('.code').textContent = C.b.code;
+    root.querySelector('.cap').textContent = C.b.caption;
+    root.querySelector('.foot').textContent = C.b.footer;
+  };
+  fill(document.getElementById('sceneB'));
+  const bminiEl = document.getElementById('bmini');
+  bminiEl.innerHTML = document.getElementById('sceneB').innerHTML;
+  // rodapé, régua e legenda entram DEPOIS da chegada (segundo tempo do lado B) — fora da miniatura,
+  // para o interior do portal ser idêntico à cena B no instante do cruzamento
+  bminiEl.querySelector('.foot').remove();
+  bminiEl.querySelector('.rule').remove();
+  bminiEl.querySelector('.cap').remove();
+
+  const zoomA = document.getElementById('zoomA'), portal = document.getElementById('portal'),
+        sceneB = document.getElementById('sceneB'), kick = document.getElementById('kick'),
+        sub = document.getElementById('sub'), footB = sceneB.querySelector('.foot'),
+        ruleB = sceneB.querySelector('.rule'), capB2 = sceneB.querySelector('.cap');
+
+  // ------- medição do miolo do O (mesma fonte/corpo do DOM; determinística) -------
+  let RX = 60, RY = 100, SCROSS = 8, K = 0.12, PX = 1180, PY = 540, T_CROSS = C.t_arrive;
+  const ZPUSH = 1.08, T0 = C.t_dive, T1 = C.t_arrive;
+  const cubic = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const easeInOut = u => u < 0.5 ? 16 * u ** 5 : 1 - Math.pow(-2 * u + 2, 5) / 2;
+  const easeOut = u => 1 - Math.pow(1 - u, 3);
+  // push de abertura: a curva cúbica entra RECORTADA em 24% — o trecho quase parado do início é
+  // cortado e o zoom já é PERCEPTÍVEL no quadro 0 (~20% da velocidade de pico), freando na chegada
+  const PM = 0.24, PB = cubic(PM);
+  function zAt(t) {
+    const x = clamp(inv(0, 1.0, t));
+    const e = (cubic(PM + (1 - PM) * x) - PB) / (1 - PB);
+    return logLerp(1, ZPUSH, e) *
+           logLerp(1, SCROSS / ZPUSH, easeInOut(clamp(inv(T0, T1, t))));
+  }
+  function measureAndLayout() {
+    // CFG longo: a palavra encolhe para caber (≤ 1640 px); o miolo é medido NO MESMO corpo
+    let F = 300;
+    const w300 = wordEl.getBoundingClientRect().width;
+    if (w300 > 1640) { F = Math.floor(300 * 1640 / w300); wordEl.style.fontSize = F + 'px'; }
+    const CS = Math.ceil(700 * F / 300);
+    const cv = document.createElement('canvas'); cv.width = CS; cv.height = CS;
+    const x2 = cv.getContext('2d');
+    x2.font = `900 ${F}px "ArchivoV"`;
+    x2.fillStyle = '#000'; x2.textBaseline = 'alphabetic';
+    const penX = Math.round(150 * F / 300), penY = Math.round(450 * F / 300);
+    x2.fillText('O', penX, penY);
+    const id = x2.getImageData(0, 0, CS, CS).data;
+    const a = (x, y) => id[(y * CS + x) * 4 + 3];
+    let minx = CS, maxx = 0, miny = CS, maxy = 0;
+    for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++)
+      if (a(x, y) > 40) { if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+    const ccx = Math.round((minx + maxx) / 2), ccy = Math.round((miny + maxy) / 2);
+    let rx = 0; while (ccx + rx < CS && a(ccx + rx, ccy) < 40) rx++;
+    let ry = 0; while (ccy + ry < CS && a(ccx, ccy + ry) < 40) ry++;
+    RX = rx - 2; RY = ry - 2;                        // folga: o anel cobre a borda do portal
+    // 1) palavra CENTRADA no quadro (largura real), 2) centro do miolo medido na tela pela
+    // LINHA DE BASE real (marcador de altura 0) — nunca pela caixa do glifo, cuja entrelinha é negativa
+    const wr0 = wordEl.getBoundingClientRect();
+    wordEl.style.left = Math.round(960 - wr0.width / 2) + 'px';
+    const oG = document.getElementById('oGlyph'), bl = document.getElementById('bl'), ow = document.getElementById('oWrap');
+    let baseY = bl.getBoundingClientRect().top;
+    let domCY = baseY + (ccy - penY);
+    wordEl.style.top = Math.round(wordEl.getBoundingClientRect().top + (540 - domCY)) + 'px';   // miolo em y ~ 540
+    baseY = bl.getBoundingClientRect().top; domCY = baseY + (ccy - penY);
+    const domCX = oG.getBoundingClientRect().left + (ccx - penX);
+    // o portal NÃO fica no fluxo do texto: layout em pixel inteiro + fração no transform — o Chromium
+    // arredonda deslocamentos de pintura fracionários, e o zoom de ~37x transformaria 0,3 px em ~11 px
+    const pl = Math.floor(domCX - RX), pt = Math.floor(domCY - RY);
+    portal.style.left = pl + 'px'; portal.style.top = pt + 'px';
+    portal.style.transform = `translate(${(domCX - RX - pl).toFixed(4)}px, ${(domCY - RY - pt).toFixed(4)}px)`;
+    portal.style.width = (2 * RX) + 'px';
+    portal.style.height = (2 * RY) + 'px';
+    PX = domCX; PY = domCY;
+    zoomA.style.transformOrigin = `${PX}px ${PY}px`;
+    sceneB.style.transformOrigin = `${PX}px ${PY}px`;
+    // escala de cruzamento: a elipse do miolo cobre o retângulo inteiro a partir de (PX, PY)
+    const fx = Math.max(PX, 1920 - PX), fy = Math.max(PY, 1080 - PY);
+    SCROSS = Math.sqrt(Math.pow(fx / RX, 2) + Math.pow(fy / RY, 2));
+    K = 1 / SCROSS;
+    bminiEl.style.transform = `translate(${(RX - PX * K).toFixed(3)}px, ${(RY - PY * K).toFixed(3)}px) scale(${K.toFixed(6)})`;
+    let lo = T0, hi = T1;                             // t do cruzamento (bisseção — constante)
+    for (let i = 0; i < 60; i++) { const mm = (lo + hi) / 2; (zAt(mm) < SCROSS * 0.999 ? lo = mm : hi = mm); }
+    T_CROSS = (lo + hi) / 2;
+    // CFG longo: sub e legenda da cena B encolhem para caber
+    const tw = el => { const rr = document.createRange(); rr.selectNodeContents(el); return rr.getBoundingClientRect().width; };
+    let spx = 46; while (tw(sub) > 1700 && spx > 28) { spx -= 1; sub.style.fontSize = spx + 'px'; }
+    const capB = sceneB.querySelector('.cap');   // a miniatura não tem .cap (2º tempo do lado B)
+    let cpx = 50; while (capB.getBoundingClientRect().height > cpx * 1.25 * 2 + 2 && cpx > 32) { cpx -= 1; capB.style.fontSize = cpx + 'px'; }
+    const codeB = sceneB.querySelector('.code'), codeM = bminiEl.querySelector('.code');
+    let kpx = 120; while (tw(codeB) > 1620 && kpx > 60) { kpx -= 2; codeB.style.fontSize = codeM.style.fontSize = kpx + 'px'; }
+    // PRESENÇA CENTRAL do lado B: o bloco kick2/código/régua/legenda centra na horizontal pela
+    // largura REAL do código (aplica na cena B e na miniatura do portal — mesmo seletor)
+    const BL = Math.max(120, Math.round((1920 - tw(codeB)) / 2));
+    document.querySelectorAll('.bscene .kick2, .bscene .code, .bscene .rule, .bscene .cap')
+      .forEach(el => { el.style.left = BL + 'px'; });
+    const ruleTop = 404 + kpx + 24, capTop = ruleTop + 10 + 28;
+    document.querySelectorAll('.bscene .rule').forEach(el => { el.style.top = ruleTop + 'px'; el.style.width = Math.round(tw(codeB)) + 'px'; });
+    document.querySelectorAll('.bscene .cap').forEach(el => { el.style.top = capTop + 'px'; el.style.width = Math.min(1500, 1920 - 2 * BL) + 'px'; });
+    let cpx2 = parseFloat(getComputedStyle(capB).fontSize);
+    while (capB.getBoundingClientRect().height > cpx2 * 1.25 * 2 + 2 && cpx2 > 32) { cpx2 -= 1; capB.style.fontSize = cpx2 + 'px'; }
+  }
+
+  function wipe(el, t, a, d, b, e) {                 // entra/sai por máscara na direção da escrita
+    const i = easeOut(clamp(inv(a, a + d, t))), o = b == null ? 0 : easeOut(clamp(inv(b, b + e, t)));
+    el.style.visibility = (i <= 0 || o >= 1) ? 'hidden' : 'visible';
+    el.style.clipPath = `inset(-14px ${((1 - i) * 101).toFixed(2)}% -14px ${(o * 101).toFixed(2)}%)`;
+  }
+
+  window.seek = function (t) {
+    const s = zAt(t);
+    const crossed = t >= T_CROSS;
+    zoomA.style.transform = `scale(${s.toFixed(5)})`;
+    zoomA.style.visibility = crossed ? 'hidden' : 'visible';
+    document.getElementById('bgA').style.visibility = crossed ? 'hidden' : 'visible';
+    // o miolo abre como íris (a partir do centro) e mostra o outro lado
+    const iu = easeOut(clamp(inv(0.55, 0.98, t)));
+    portal.style.clipPath = `circle(${(Math.max(RX, RY) * 1.02 * iu).toFixed(2)}px at 50% 50%)`;
+    // rótulos da cena A: entram cedo, saem por máscara quando o mergulho acelera
+    wipe(kick, t, 0.05, 0.36, T0 + 0.12, 0.3);
+    wipe(sub, t, 0.18, 0.4, T0 + 0.12, 0.3);
+    // cena B nativa: continua o movimento (escala s·K -> 1,0 exata no fim do mergulho) + push de leitura
+    const sst = u => u * u * (3 - 2 * u);
+    const pushB = 1 + 0.025 * sst(clamp(inv(T1 + 0.36, T1 + 2.0, t)));
+    if (crossed) {
+      sceneB.style.visibility = 'visible';
+      sceneB.style.transform = `scale(${(Math.max(1, s * K) * pushB).toFixed(5)})`;
+    } else sceneB.style.visibility = 'hidden';
+    // segundo tempo do lado B: régua sob o código -> legenda -> rodapé (a chegada não fica vazia)
+    const ru = easeOut(clamp(inv(T1 + 0.14, T1 + 0.50, t)));
+    ruleB.style.transform = `scaleX(${ru.toFixed(4)})`;
+    ruleB.style.visibility = ru > 0 ? 'visible' : 'hidden';
+    wipe(capB2, t, T1 + 0.40, 0.46);
+    wipe(footB, t, T1 + 0.80, 0.36);
+  };
+
+  // grão ESTÁTICO (semente fixa, <= 7/255)
+  (function () {
+    const g = document.getElementById('grain'), gx = g.getContext('2d');
+    const gid = gx.createImageData(960, 540);
+    let s2 = 7919 * 11 % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) {
+      s2 = (s2 * 9301 + 49297) % 233280; const v = s2 / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 7;
+    }
+    gx.putImageData(gid, 0, 0);
+  })();
+
+  Promise.all([
+    document.fonts.load('900 300px "ArchivoV"'), document.fonts.load('600 120px "JBMono"'),
+    document.fonts.load('450 50px "InterV"'), document.fonts.load('600 30px "JBMono"'),
+    document.fonts.load('500 46px "InterV"')
+  ]).then(() => document.fonts.ready).then(() => {
+    measureAndLayout();
+    window.seek(0); window.READY = true;
+  });
+})();
+</script>
+</body></html>

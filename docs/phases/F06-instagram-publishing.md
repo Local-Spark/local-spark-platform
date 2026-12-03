@@ -5,6 +5,10 @@ Atualizado em 08/11/2026.
 Dependências: F01 e F04, incluindo a entrega da prévia por WhatsApp em F04.3.
 F05 é necessária somente para peças com avatar.
 
+## Dependência de geração em 01/12/2026
+
+Já existe um MP4 recuperável do Lab. O marco de F06 continua sendo uma publicação conciliada em conta Instagram autorizada. A simulação local e o download em Conteúdos ou no Lab têm evidências distintas do recibo remoto. Após os ensaios de geração e de WhatsApp, validar a autorização da versão, legenda, destino, agendamento e idempotência da postagem. [Workflow de publicação](../../app/workflows/content_publication.py) · [Plano técnico](BL04-context-and-ai-production.md#plano-tecnico-de-entrega).
+
 ## Contrato corrente e limites da entrega
 
 O [roteiro vigente](../design/execucao-ate-etapa-7-2026-11-07.md) prioriza geração,

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S32 · isotype-icon-count — método Isotype (Otto Neurath/Gerd Arntz): quantidade mostrada como
+  ÍCONES IDÊNTICOS repetidos, UMA unidade para todas as linhas ("1 ícone = 25 vídeos"); fração
+  vira ícone PARCIAL (recorte), nunca deformação. Os ícones começam num MONTE e migram para o
+  arranjo final por mola individual (posições pré-computadas), linha por linha, no beat; cada
+  total conta com tabular-nums junto com a chegada. Fecho: as demais linhas recuam de cor e a
+  primeira fica — uma leitura por vez.
+  Dados REAIS: classificação por estilo da coleção awesome-opus-5-5-videos (coleta 26/09/2026,
+  FACTS · Notas de fronteira 3).
+  FACTS S32 (run 2026-09-28-opus55-50-code-motion-styles).
+  CFG = { duration, kicker, title, legend, unit_per_icon, rows: [{label, value}], source_line,
+          t_rows: [t0 por linha], t_dim, ink, accent, paper, seed }
+-->
+<style>
+  @font-face { font-family: "ArchivoV"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "InterV"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JBMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  :root { --paper: #ece3cf; --ink: #2b2218; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); }
+  #stage { position: absolute; inset: 0;
+           background: radial-gradient(ellipse at 48% 38%, color-mix(in srgb, var(--paper) 86%, #ffffff) 0%, var(--paper) 62%, color-mix(in srgb, var(--paper) 88%, var(--ink)) 100%); }
+  #kicker { position: absolute; left: 110px; top: 62px; font: 600 28px/1 "JBMono", monospace;
+            letter-spacing: .26em; color: color-mix(in srgb, var(--ink) 56%, var(--paper)); white-space: nowrap; }
+  #title { position: absolute; left: 110px; top: 106px; font: 760 64px/1.06 "ArchivoV", sans-serif;
+           font-variation-settings: "wght" 760, "wdth" 90; letter-spacing: -0.015em; color: var(--ink);
+           white-space: nowrap; }
+  #legend { position: absolute; right: 110px; top: 104px; display: flex; align-items: center; gap: 16px;
+            padding: 16px 26px; border: 2px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 12px;
+            font: 600 32px/1 "JBMono", monospace; color: color-mix(in srgb, var(--ink) 88%, var(--paper)); white-space: nowrap; }
+  #legend svg { display: block; }
+  .lab { position: absolute; left: 110px; font: 600 40px/1 "InterV", sans-serif; color: var(--ink);
+         white-space: nowrap; letter-spacing: -0.01em; }
+  .num { position: absolute; right: 110px; font: 800 54px/1 "ArchivoV", sans-serif;
+         font-variation-settings: "wght" 800, "wdth" 84; color: var(--ink);
+         font-variant-numeric: tabular-nums; text-align: right; }
+  #icons { position: absolute; inset: 0; z-index: 0; }
+  #source { position: absolute; left: 110px; bottom: 50px; font: 500 28px/1 "JBMono", monospace; color: color-mix(in srgb, var(--ink) 62%, var(--paper));
+            white-space: nowrap; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 44%, transparent 58%, color-mix(in srgb, var(--ink) 16%, transparent) 100%); }
+</style></head>
+<body>
+<div id="stage">
+  <div id="kicker"></div>
+  <div id="title"></div>
+  <div id="legend"><span id="lgicon"></span><span id="lgtxt"></span></div>
+  <div id="rows"></div>
+  <div id="icons"></div>
+  <div id="source"></div>
+  <canvas id="grain" width="960" height="540"></canvas>
+  <div id="vig"></div>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv, rand } = window.CM;
+  const D = {
+    duration: 5.74,
+    kicker: "OPUS 5.5 · COLEÇÃO AWESOME-OPUS-5-5-VIDEOS",
+    title: "Vídeos por estilo",
+    legend: "1 ícone = 25 vídeos",
+    unit_per_icon: 25,
+    rows: [
+      { label: "motion graphics / UI", value: 350 },
+      { label: "3D",                   value: 324 },
+      { label: "flat cartoon",         value: 162 },
+      { label: "pixel art",            value: 58 },
+      { label: "desenho à mão",        value: 52 },
+      { label: "papel recortado",      value: 39 },
+      { label: "tinta, areia e pintura", value: 37 }
+    ],
+    // início de cada linha (s): linha 1, linha 2, depois as cinco restantes numa cascata só
+    t_rows: [0.18, 1.66, 3.18, 3.30, 3.42, 3.54, 3.66],
+    t_dim: 4.66,
+    source_line: "Fonte: github.com/athemeroy/awesome-opus-5-5-videos · coleta de 26/09/2026",
+    ink: "#2b2218", accent: "#c65a2e", paper: "#ece3cf",   // tinta, acento da linha 1, papel
+    seed: 5
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  if (window.CFG && window.CFG.rows) C.rows = window.CFG.rows;
+  window.DURATION = C.duration;
+
+  const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  document.documentElement.style.setProperty('--paper', C.paper);
+  document.documentElement.style.setProperty('--ink', C.ink);
+  const PAPER = hexRGB(C.paper).map(v => Math.min(255, v + 6)), INKC = hexRGB(C.ink), ACCC = hexRGB(C.accent);
+  const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const mix = (a, b, u) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
+  const DIMC = mix(INKC, PAPER, 0.58), DIMA = mix(INKC, PAPER, 0.5);
+
+  // pictograma "vídeo": fotograma de película, silhueta chapada com perfurações vazadas e play
+  // (um glifo só, repetido; genérico — nada de logotipo de plataforma)
+  const ICON = 60, GAP = 12, X0 = 610, ROW0 = 262, PITCH = 84;
+  function iconSVG(size) {
+    let holes = '';
+    for (const hx of [8, 20, 32, 44]) holes += `<rect x="${hx}" y="9" width="8" height="6" rx="1.2"/><rect x="${hx}" y="45" width="8" height="6" rx="1.2"/>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 60 60">
+      <rect class="f" x="3" y="4" width="54" height="52" rx="4" fill="${rgb(INKC)}"/>
+      <g fill="${rgb(PAPER)}">${holes}<path d="M25.5 22 L25.5 38 L38 30 Z"/></g></svg>`;
+  }
+  document.getElementById('kicker').textContent = C.kicker;
+  document.getElementById('title').textContent = C.title;
+  document.getElementById('lgtxt').textContent = C.legend;
+  document.getElementById('lgicon').innerHTML = iconSVG(44);
+  document.getElementById('source').textContent = C.source_line;
+
+  // ---------- linhas: rótulo + total ----------
+  const rowsEl = document.getElementById('rows'), iconsEl = document.getElementById('icons');
+  const rows = C.rows.map((r, ri) => {
+    const y = ROW0 + ri * PITCH;
+    const lab = document.createElement('div'); lab.className = 'lab'; lab.textContent = r.label;
+    lab.style.top = (y + 10) + 'px';
+    const num = document.createElement('div'); num.className = 'num'; num.style.top = (y + 4) + 'px';
+    rowsEl.append(lab, num);
+    const n = r.value / C.unit_per_icon, full = Math.floor(n + 1e-9), frac = n - full;
+    const count = full + (frac > 0.02 ? 1 : 0);
+    return { r, ri, y, lab, num, n, full, frac, count, t0: C.t_rows[ri] != null ? C.t_rows[ri] : 0.2 + ri * 0.12 };
+  });
+
+  // ---------- ícones: monte (pile) -> arranjo ----------
+  // slots do monte: camadas de baixo para cima num morro centrado; o topo sai primeiro
+  const total = rows.reduce((a, r) => a + r.count, 0);
+  const pile = [];
+  (function buildPile() {
+    const layers = []; let left = total, w = 12;
+    while (left > 0) { const k = Math.min(w, left); layers.push(k); left -= k; w = Math.max(1, w - 2); }
+    let yl = 996;
+    layers.forEach((k, li) => {
+      const span = (k - 1) * 50;
+      for (let j = 0; j < k; j++) {
+        const s = C.seed * 97 + li * 31 + j * 7;
+        pile.push({ x: 960 - span / 2 + j * 50 - ICON / 2 + (rand(s) - 0.5) * 18,
+                    y: yl - ICON + (rand(s + 1) - 0.5) * 10,
+                    rot: (rand(s + 2) - 0.5) * 26, layer: li });
+      }
+      yl -= 36;
+    });
+    pile.reverse();                     // índice 0 = topo do monte
+  })();
+  // Ícones em CANVAS, redesenhados inteiros a cada seek: DOM+SVG girado dependia da história
+  // (invalidação parcial de pintura no monte: até 33/255) — aqui o pixel sai só de t.
+  const icons = [];
+  let pi = 0;
+  rows.forEach(row => {
+    for (let k = 0; k < row.count; k++) {
+      const part = (k === row.count - 1 && row.frac > 0.02);
+      const src = pile[pi]; pi++;
+      icons.push({ row, k, src, w: part ? Math.max(3, Math.round(ICON * row.frac)) : ICON,
+                   dx: X0 + k * (ICON + GAP), dy: row.y, t0: row.t0 + k * 0.036, ord: pi });
+    }
+  });
+  const icv = document.createElement('canvas'); icv.width = 1920; icv.height = 1080;
+  icv.style.cssText = 'position:absolute;inset:0'; iconsEl.appendChild(icv);
+  const ix = icv.getContext('2d');
+  const HOLES = [8, 20, 32, 44];
+  function drawIcon(x, y, w, rot, col) {               // pictograma: fotograma com perfurações e play vazados
+    ix.save();
+    ix.translate(x + w / 2, y + ICON / 2); ix.rotate(rot * Math.PI / 180); ix.translate(-w / 2, -ICON / 2);
+    ix.beginPath(); ix.rect(0, 0, w, ICON); ix.clip();
+    ix.beginPath(); ix.roundRect(3, 4, 54, 52, 4); ix.fillStyle = rgb(col); ix.fill();
+    ix.fillStyle = rgb(PAPER);
+    for (const hx of HOLES) { ix.beginPath(); ix.roundRect(hx, 9, 8, 6, 1.2); ix.fill(); ix.beginPath(); ix.roundRect(hx, 45, 8, 6, 1.2); ix.fill(); }
+    ix.beginPath(); ix.moveTo(25.5, 22); ix.lineTo(25.5, 38); ix.lineTo(38, 30); ix.closePath(); ix.fill();
+    ix.restore();
+  }
+  // mola com assentamento EXATO (depois de ~0,2% de resíduo o valor trava em 1: hold imóvel)
+  function sps(t, t0, w, z) {
+    const d = t - t0; if (d <= 0) return 0;
+    const T = z >= 1 ? 8.5 / w : Math.log(500) / (z * w);
+    return d >= T ? 1 : CM.spring(d, w, z);
+  }
+  const easeOut = u => 1 - Math.pow(1 - u, 3);
+
+  window.seek = function (t) {
+    const dimU = clamp(inv(C.t_dim, C.t_dim + 0.42, t));
+    const dimE = dimU * dimU * (3 - 2 * dimU);
+    ix.setTransform(1, 0, 0, 1, 0, 0); ix.clearRect(0, 0, 1920, 1080);
+    const st = icons.map(ic => {
+      const u = sps(t, ic.t0, 12.5, 0.9);
+      const lift = -70 * Math.sin(Math.PI * clamp(u));          // arco curto de arremesso
+      const landed = clamp(u);
+      let col = ic.row.ri === 0 ? mix(INKC, ACCC, landed) : INKC;
+      if (ic.row.ri !== 0) col = mix(col, DIMC, dimE);
+      return { ic, u, x: lerp(ic.src.x, ic.dx, u), y: lerp(ic.src.y, ic.dy, u) + (u > 0 && u < 1 ? lift : 0),
+               rot: ic.src.rot * (1 - landed), col };
+    });
+    // ordem de pintura: monte por camada (as de cima na frente); em voo/pousados, sempre à frente
+    const still = st.filter(a => a.u <= 0).sort((a, b) => a.ic.src.layer - b.ic.src.layer || a.ic.ord - b.ic.ord);
+    const moving = st.filter(a => a.u > 0).sort((a, b) => a.ic.k - b.ic.k || a.ic.ord - b.ic.ord);
+    for (const a of still.concat(moving)) drawIcon(a.x, a.y, a.ic.w, a.rot, a.col);
+    for (const row of rows) {
+      const last = row.t0 + (row.count - 1) * 0.036;
+      // rótulo revela por máscara na direção da escrita
+      const lu = easeOut(clamp(inv(row.t0 + 0.04, row.t0 + 0.4, t)));
+      row.lab.style.clipPath = `inset(-10px ${((1 - lu) * 102).toFixed(2)}% -10px -10px)`;
+      // total: conta junto com as chegadas e trava no valor EXATO
+      const cu = clamp(inv(row.t0 + 0.1, last + 0.42, t));
+      row.num.textContent = cu > 0 ? Math.round(row.r.value * easeOut(cu)).toLocaleString('pt-BR') : '';
+      const dc = row.ri === 0 ? INKC : mix(INKC, DIMA, dimE);
+      row.lab.style.color = rgb(dc); row.num.style.color = rgb(row.ri === 0 ? ACCC.map((v, i) => lerp(INKC[i], v, clamp(inv(last, last + 0.42, t)))) : dc);
+    }
+  };
+
+  // grão ESTÁTICO (semente fixa, <= 8/255)
+  (function () {
+    const g = document.getElementById('grain'), gx = g.getContext('2d');
+    const gid = gx.createImageData(960, 540);
+    let s = (C.seed * 7919 + 49297) % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) {
+      s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 8;
+    }
+    gx.putImageData(gid, 0, 0);
+  })();
+
+  // textos do CFG que não cabem encolhem (largura REAL do texto via Range)
+  const textW = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+  function fit(el, maxW, minPx) {
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (textW(el) > maxW && px > minPx) { px -= 1; el.style.fontSize = px + 'px'; }
+  }
+  function layoutFit() {
+    const lg = document.getElementById('legend');
+    fit(document.getElementById('lgtxt'), 560, 22);
+    fit(document.getElementById('title'), 1700 - lg.getBoundingClientRect().width - 60, 34);
+    fit(document.getElementById('kicker'), 1700 - lg.getBoundingClientRect().width - 60, 18);
+    rows.forEach(r => fit(r.lab, X0 - 110 - 28, 24));
+    fit(document.getElementById('source'), 1700, 20);
+  }
+
+  Promise.all([
+    document.fonts.load('760 64px "ArchivoV"'), document.fonts.load('800 54px "ArchivoV"'),
+    document.fonts.load('600 40px "InterV"'), document.fonts.load('600 32px "JBMono"'),
+    document.fonts.load('500 28px "JBMono"')
+  ]).then(() => document.fonts.ready).then(() => { layoutFit(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

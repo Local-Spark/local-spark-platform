@@ -1,0 +1,53 @@
+{
+  "duration": 5.98,
+  "title": "PAINEL · SUA MARCA",
+  "stamp": "SET 2026",
+  "foot": "PRÓXIMA CHAMADA EM INSTANTES",
+  "cols": 10,
+  "rows": [
+    {
+      "label": "MODELO",
+      "from": "GPT-5",
+      "to": "GPT-6",
+      "start": 0.26
+    },
+    {
+      "label": "PARADIGMA",
+      "from": "CHATBOTS",
+      "to": "AGENTES",
+      "start": 1.14
+    },
+    {
+      "label": "DESTINO",
+      "from": "AUTOMAÇÃO",
+      "to": "AUTONOMIA",
+      "start": 3.31,
+      "accent": true
+    }
+  ],
+  "push": [
+    [
+      0.0,
+      0.52,
+      1.0,
+      1.022
+    ],
+    [
+      1.14,
+      2.83,
+      1.022,
+      1.046
+    ],
+    [
+      3.31,
+      4.67,
+      1.046,
+      1.068
+    ]
+  ],
+  "seed": 7,
+  "ink": "#e9e2d4",
+  "accent": "#e2a13c",
+  "bg": "#14161b",
+  "panel": "#191c22"
+}

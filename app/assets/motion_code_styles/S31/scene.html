@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S31 · split-flap-board — painel de aeroporto (Solari): cada caractere é uma plaqueta dividida
+  que gira em PASSOS DISCRETOS pelo alfabeto até parar no certo; as colunas que mudam param em
+  cascata da esquerda para a direita. Plaquetas desenhadas em CANVAS (raster próprio, backing 2x:
+  nítido sob o push de câmera). Rótulos/cabeçalho em DOM. Queda com peso, sem bounce.
+  Ritmo (C03): cada linha é UMA leitura; entre elas, imobilidade total (câmera e plaquetas
+  paradas). Câmera: push medido 1,00 -> ~1,07 só durante as leituras, parado nos holds.
+  FACTS S31 (run 2026-09-28-opus55-50-code-motion-styles).
+  CFG = { duration, rows: [{label, from, to, start, accent}], title, stamp, foot, cols, seed,
+          push: [[t0, t1, z0, z1], ...], ink, accent, bg, panel }
+-->
+<style>
+  @font-face { font-family: "ArchivoV"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "JBMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  :root { --bg: #14161b; --panel: #191c22; --ink: #e9e2d4; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  #stage { position: absolute; inset: 0; background:
+    radial-gradient(ellipse at 50% 30%, color-mix(in srgb, var(--bg) 95%, var(--ink)) 0%, var(--bg) 62%, color-mix(in srgb, var(--bg) 80%, #000000) 100%); }
+  #cam { position: absolute; inset: 0; transform-origin: 960px 540px; }
+  #board { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+           background: linear-gradient(180deg, var(--panel) 0%, color-mix(in srgb, var(--panel) 84%, #000000) 100%);
+           border: 2px solid color-mix(in srgb, var(--panel) 92%, var(--ink)); border-radius: 14px; padding: 46px 56px 42px;
+           box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent); }
+  #head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 34px; gap: 40px; }
+  #title { font: 500 28px/1 "JBMono", monospace; letter-spacing: .34em; color: color-mix(in srgb, var(--ink) 55%, var(--panel)); white-space: nowrap; }
+  #stamp { font: 500 28px/1 "JBMono", monospace; letter-spacing: .18em; color: color-mix(in srgb, var(--ink) 40%, var(--panel)); white-space: nowrap; }
+  .row { display: flex; align-items: center; margin-top: 26px; }
+  .row .label { width: 340px; flex: 0 0 340px; font: 600 30px/1 "JBMono", monospace; letter-spacing: .2em;
+                color: color-mix(in srgb, var(--ink) 48%, var(--panel)); white-space: nowrap; }
+  .row canvas { display: block; }
+  #rule { height: 2px; background: color-mix(in srgb, var(--panel) 92%, var(--ink)); margin-top: 38px; }
+  #foot { margin-top: 22px; font: 500 28px/1 "JBMono", monospace; letter-spacing: .3em; color: color-mix(in srgb, var(--ink) 33%, var(--panel)); white-space: nowrap; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 52%, rgba(0,0,0,.34) 100%); }
+</style></head>
+<body>
+<div id="stage">
+  <div id="cam">
+    <div id="board">
+      <div id="head"><div id="title"></div><div id="stamp"></div></div>
+      <div id="rows"></div>
+      <div id="rule"></div>
+      <div id="foot"></div>
+    </div>
+  </div>
+  <canvas id="grain" width="960" height="540"></canvas>
+  <div id="vig"></div>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv } = window.CM;
+  const D = {
+    duration: 5.98,
+    title: "PAINEL · SUA MARCA",
+    stamp: "SET 2026",
+    foot: "PRÓXIMA CHAMADA EM INSTANTES",
+    cols: 10,
+    rows: [
+      { label: "MODELO",    from: "GPT-5",     to: "GPT-6",     start: 0.26 },
+      { label: "PARADIGMA", from: "CHATBOTS",  to: "AGENTES",   start: 1.14 },
+      { label: "DESTINO",   from: "AUTOMAÇÃO", to: "AUTONOMIA", start: 3.31, accent: true }
+    ],
+    // push de câmera por leitura: [t0, t1, zoom0, zoom1]; fora dos trechos a câmera fica PARADA
+    push: [[0.0, 0.52, 1.0, 1.022], [1.14, 2.83, 1.022, 1.046], [3.31, 4.67, 1.046, 1.068]],
+    ink: "#e9e2d4", accent: "#e2a13c", bg: "#14161b", panel: "#191c22",   // glifos, acento, parede, painel (rótulos derivam de ink+panel)
+    seed: 7
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  if (window.CFG && window.CFG.rows) C.rows = window.CFG.rows;
+  window.DURATION = C.duration;
+  for (const k of ['bg', 'panel', 'ink']) document.documentElement.style.setProperty('--' + k, C[k]);
+
+  const ALPHA = " ABCDEFGHIJKLMNOPQRSTUVWXYZÃÁÂÉÊÍÓÔÕÚÇ0123456789.-";
+  const N = ALPHA.length;
+  const CAP = 12;               // teto de passos (rota determinística pelo fim do tambor)
+  const COLDELAY = 0.11;        // cascata esquerda -> direita, só entre as colunas que MUDAM
+  const idx = ch => { const i = ALPHA.indexOf(ch); return i < 0 ? 0 : i; };
+  const pad = (s, n) => (s + " ".repeat(n)).slice(0, n);
+
+  document.getElementById('title').textContent = C.title;
+  document.getElementById('stamp').textContent = C.stamp;
+  document.getElementById('foot').textContent = C.foot;
+
+  // nº de colunas: cresce até 12 se algum from/to for maior que C.cols — o texto nunca é
+  // truncado em silêncio dentro do limite do estilo (FACTS: <= 12 colunas legíveis; acima
+  // disso a frase não pertence a este estilo)
+  const maxLen = Math.max(...C.rows.map(r => Math.max([...String(r.from).toUpperCase()].length, [...String(r.to).toUpperCase()].length)));
+  const COLS = Math.min(12, Math.max(C.cols, maxLen));
+  // geometria das plaquetas (px CSS); o canvas tem backing 2x. Se o quadro não couber na
+  // moldura (1832 px úteis), as plaquetas ENCOLHEM proporcionalmente (medida, não estouro)
+  let CW = 96, CH = 132, GAP = 7, HINGE = 66;
+  const HGAP = 1, SQUEEZE = 0.80, DPR = 2;
+  let FONTPX = 112;
+  { const fitK = Math.min(1, (1832 - 116 - 340) / (COLS * (CW + GAP) - GAP));
+    if (fitK < 1) { CW = Math.round(CW * fitK); CH = Math.round(CH * fitK); GAP = Math.max(4, Math.round(GAP * fitK));
+      HINGE = Math.round(CH / 2); FONTPX = Math.round(FONTPX * fitK); } }
+  const cream = C.ink, amber = C.accent;
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const PAN = hex(C.panel), INK = hex(C.ink);
+  // faces das plaquetas, vão da dobradiça, sombra e reflexo: tudo derivado de panel/ink
+  const face = (k, b) => `rgb(${PAN.map(v => Math.min(255, v * k * b) | 0).join(',')})`;
+  const panA = (k, a) => `rgba(${PAN.map(v => Math.round(v * k)).join(',')},${a})`;
+  const inkA = a => `rgba(${INK.join(',')},${a})`;
+
+  const rowsEl = document.getElementById('rows');
+  const rowsData = [];
+  C.rows.forEach((r, ri) => {
+    const row = document.createElement('div'); row.className = 'row';
+    const lab = document.createElement('div'); lab.className = 'label'; lab.textContent = r.label; row.appendChild(lab);
+    const cv = document.createElement('canvas');
+    const wCss = COLS * (CW + GAP) - GAP;
+    cv.width = wCss * DPR; cv.height = CH * DPR; cv.style.width = wCss + 'px'; cv.style.height = CH + 'px';
+    row.appendChild(cv);
+    rowsEl.appendChild(row);
+    const from = pad(r.from.toUpperCase(), COLS), to = pad(r.to.toUpperCase(), COLS);
+    const cells = [];
+    let order = 0;
+    for (let i = 0; i < COLS; i++) {
+      const a0 = idx(from[i]), a1 = idx(to[i]);
+      let dist = (a1 - a0 + N) % N;
+      if (dist > CAP) dist = CAP;
+      // um passo só cai mais devagar (é o flap que a gente precisa ler); tambor longo = ~13 flaps/s
+      const stepDur = dist === 1 ? 0.28 : lerp(0.2, 1 / 13, Math.min(1, dist / 6));
+      const start = r.start + order * COLDELAY;
+      if (dist > 0) order++;
+      cells.push({ a0, a1, dist, stepDur, start, wob: CM.rand(C.seed + ri * 31 + i) });
+    }
+    const ctx = cv.getContext('2d'); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    const settle = Math.max(r.start, ...cells.map(c => c.start + c.dist * c.stepDur));
+    // linha com acento: a cor NÃO faz fade — cada plaqueta dá UM re-flip mecânico (mesmo
+    // caractere, glifo novo em âmbar), em cascata rápida da esquerda para a direita
+    if (r.accent) { let j = 0;
+      cells.forEach((c, i) => { if (to[i] !== ' ') { c.rf = settle + 0.16 + j * 0.05; j++; } }); }
+    rowsData.push({ ctx, cells, accent: !!r.accent, settle });
+  });
+  const RFDUR = 0.24;
+
+  const charAt = (c, k) => k <= 0 ? ALPHA[c.a0] : ALPHA[(c.a1 - (c.dist - k) + 2 * N) % N];
+
+  function rr(ctx, x, y, w, h, r1, r2, r3, r4) {
+    ctx.moveTo(x + r1, y); ctx.lineTo(x + w - r2, y); ctx.arcTo(x + w, y, x + w, y + r2, r2);
+    ctx.lineTo(x + w, y + h - r3); ctx.arcTo(x + w, y + h, x + w - r3, y + h, r3);
+    ctx.lineTo(x + r4, y + h); ctx.arcTo(x, y + h, x, y + h - r4, r4);
+    ctx.lineTo(x, y + r1); ctx.arcTo(x, y, x + r1, y, r1);
+    ctx.closePath();
+  }
+  // metade de plaqueta (fundo + glifo recortado)
+  function half(ctx, x, top, ch, color, bright) {
+    const y0 = top ? 0 : HINGE + HGAP, y1 = top ? HINGE - HGAP : CH;
+    ctx.save();
+    ctx.beginPath();
+    if (top) rr(ctx, x, 0, CW, HINGE - HGAP, 7, 7, 2, 2); else rr(ctx, x, HINGE + HGAP, CW, CH - HINGE - HGAP, 2, 2, 7, 7);
+    ctx.clip();
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    if (top) { g.addColorStop(0, face(1.5, bright)); g.addColorStop(1, face(1.28, bright)); }
+    else { g.addColorStop(0, face(1.2, bright)); g.addColorStop(1, face(0.97, bright)); }
+    ctx.fillStyle = g; ctx.fillRect(x, y0, CW, y1 - y0);
+    if (ch !== ' ') {
+      ctx.fillStyle = color;
+      ctx.translate(x + CW / 2, HINGE);
+      ctx.scale(SQUEEZE, 1);
+      ctx.fillText(ch, 0, 0);
+    }
+    ctx.restore();
+    if (top) { // brilho de borda superior (o único reflexo do painel)
+      const gl = ctx.createLinearGradient(0, 0, 0, HINGE * 0.6);
+      gl.addColorStop(0, inkA(0.10)); gl.addColorStop(1, inkA(0));
+      ctx.save(); ctx.beginPath(); rr(ctx, x, 0, CW, HINGE - HGAP, 7, 7, 2, 2); ctx.clip();
+      ctx.fillStyle = gl; ctx.fillRect(x, 0, CW, HINGE); ctx.restore();
+    }
+  }
+
+  // câmera: soma de trechos cúbicos (in-out); entre trechos o valor fica EXATAMENTE parado
+  const cubic = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  function camZoom(t) {
+    let z = C.push.length ? C.push[0][2] : 1;
+    for (const [t0, t1, z0, z1] of C.push) z *= Math.exp(Math.log(z1 / z0) * cubic(clamp(inv(t0, t1, t))));
+    return z;
+  }
+  const cam = document.getElementById('cam');
+
+  // uma plaqueta em MEIO-GIRO: atrás, em cima o PRÓXIMO (chNew/colNew) e embaixo o ATUAL
+  // (chOld/colOld); a plaqueta cai com aceleração de gravidade, sem bounce
+  function flap(ctx, x, chOld, chNew, p, colOld, colNew, bright) {
+    half(ctx, x, true, chNew, colNew, bright);
+    half(ctx, x, false, chOld, colOld, bright);
+    const q = p * p * (1.6 - 0.6 * p);
+    const ang = Math.min(1, q) * Math.PI;
+    const cs = Math.cos(ang);
+    const sh = Math.sin(Math.min(1, q) * Math.PI);
+    ctx.save(); ctx.beginPath(); rr(ctx, x, HINGE + HGAP, CW, CH - HINGE - HGAP, 2, 2, 7, 7); ctx.clip();
+    ctx.fillStyle = panA(0.22, (0.34 * sh).toFixed(3)); ctx.fillRect(x, HINGE, CW, CH - HINGE); ctx.restore();
+    if (cs > 0.02) {
+      ctx.save();
+      ctx.translate(0, HINGE * (1 - cs));
+      ctx.scale(1, cs);
+      const dim = 1 - 0.35 * Math.min(1, ang / (Math.PI / 2));
+      half(ctx, x, true, chOld, colOld, bright * dim);
+      ctx.restore();
+      ctx.save(); ctx.beginPath();
+      rr(ctx, x, HINGE * (1 - cs), CW, (HINGE - HGAP) * cs, 7, 7, 2, 2); ctx.clip();
+      ctx.fillStyle = panA(0.6, (0.35 * Math.min(1, ang / (Math.PI / 2))).toFixed(3));
+      ctx.fillRect(x, 0, CW, CH); ctx.restore();
+    } else if (cs < -0.02) {
+      ctx.save();
+      ctx.translate(0, HINGE * (1 + cs));
+      ctx.scale(1, -cs);
+      half(ctx, x, false, chNew, colNew, bright);
+      ctx.restore();
+    }
+  }
+
+  window.seek = function (t) {
+    cam.style.transform = `scale(${camZoom(t).toFixed(5)})`;
+    for (const row of rowsData) {
+      const ctx = row.ctx;
+      ctx.clearRect(0, 0, ctx.canvas.width, CH);
+      ctx.font = `640 ${FONTPX}px "ArchivoV"`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      row.cells.forEach((c, i) => {
+        const x = i * (CW + GAP);
+        const bright = 0.97 + 0.06 * c.wob;
+        const local = (t - c.start) / c.stepDur;
+        let k = Math.floor(local), p = local - k;
+        const notStarted = local <= 0 || c.dist === 0;
+        if (k < 0) { k = 0; p = 0; }
+        const done = c.dist === 0 || k >= c.dist;
+        const A = charAt(c, Math.min(k, c.dist));
+        const B = charAt(c, Math.min(k + 1, c.dist));
+        ctx.save(); ctx.beginPath(); rr(ctx, x, 0, CW, CH, 7, 7, 7, 7); ctx.clip();
+        ctx.fillStyle = face(0.6, 1); ctx.fillRect(x, 0, CW, CH); ctx.restore();
+        if (done || notStarted) {
+          // linha de acento: a cor chega por RE-FLIP mecânico (mesmo caractere, glifo âmbar),
+          // nunca por fade — cascata rápida da esquerda para a direita depois do assentamento
+          if (c.rf != null && t > c.rf) {
+            const p2 = (t - c.rf) / RFDUR;
+            if (p2 >= 1) {
+              half(ctx, x, true, A, amber, bright);
+              half(ctx, x, false, A, amber, bright);
+            } else flap(ctx, x, A, A, p2, cream, amber, bright);
+          } else {
+            half(ctx, x, true, A, cream, bright);
+            half(ctx, x, false, A, cream, bright);
+          }
+        } else flap(ctx, x, A, B, p, cream, cream, bright);
+      });
+    }
+  };
+
+  // grão ESTÁTICO (semente fixa, <= 8/255): textura de matéria, não tremor — os holds ficam imóveis
+  (function () {
+    const g = document.getElementById('grain'), gx = g.getContext('2d');
+    const gid = gx.createImageData(960, 540);
+    let s = (C.seed * 7919 + 49297) % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) {
+      s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 8;
+    }
+    gx.putImageData(gid, 0, 0);
+  })();
+
+  // textos do CFG que não cabem encolhem (nunca estouram a moldura)
+  // largura REAL do texto (Range), independente da largura da caixa
+  const textW = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+  function fitWidth(el, maxW, minPx) {
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (textW(el) > maxW && px > Math.max(minPx, 22)) { px -= 1; el.style.fontSize = px + 'px'; }
+    // ainda largo: aperta o espaçamento antes de descer abaixo de 22 px
+    let ls = parseFloat(getComputedStyle(el).letterSpacing) / px;
+    while (textW(el) > maxW && ls > 0.1) { ls -= 0.02; el.style.letterSpacing = ls.toFixed(2) + 'em'; }
+    while (textW(el) > maxW && px > minPx) { px -= 1; el.style.fontSize = px + 'px'; }
+  }
+  function layoutFit() {
+    const inner = 340 + COLS * (CW + GAP) - GAP;
+    document.querySelectorAll('.row .label').forEach(l => fitWidth(l, 318, 18));
+    const stamp = document.getElementById('stamp');
+    fitWidth(stamp, inner * 0.3, 18);
+    fitWidth(document.getElementById('title'), inner - textW(stamp) - 40, 18);
+    fitWidth(document.getElementById('foot'), inner, 18);
+  }
+
+  Promise.all([
+    document.fonts.load('640 112px "ArchivoV"'),
+    document.fonts.load('500 28px "JBMono"'),
+    document.fonts.load('600 30px "JBMono"')
+  ]).then(() => document.fonts.ready).then(() => { layoutFit(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

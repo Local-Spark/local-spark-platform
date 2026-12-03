@@ -51,6 +51,34 @@ class CreationLabContinuations:
             if parent["attempt_number"] >= 10:
                 raise AuthError("CREATION_LAB_CONTINUATION_LIMIT", 409)
             questions = []
+            revision = None
+            if body.page_position is not None:
+                if body.stage is not None or parent["format"] != "carousel_motion" or parent["origin"] != "lab":
+                    raise AuthError("CREATION_LAB_RESULT_CHANGED", 409)
+                pages = (
+                    (
+                        await session.execute(
+                            text("""
+                    SELECT p.position,p.duration_ms,p.object_key,p.size_bytes,p.sha256,v.id AS version
+                    FROM creation_lab_versions v JOIN creation_lab_version_pages p ON p.version_id=v.id
+                    WHERE v.run_id=:run AND v.sha256=:sha AND v.selected ORDER BY p.position"""),
+                            {"run": run, "sha": body.content_sha256},
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+                if (
+                    not 3 <= len(pages) <= 5
+                    or [p["position"] for p in pages] != list(range(1, len(pages) + 1))
+                    or body.page_position > len(pages)
+                ):
+                    raise AuthError("CREATION_LAB_RESULT_CHANGED", 409)
+                revision = {
+                    "position": body.page_position,
+                    "pages": [{k: v for k, v in p.items() if k != "version"} for p in pages],
+                    "version": str(pages[0]["version"]),
+                }
             if body.stage is not None:
                 checkpoint = (
                     (
@@ -174,7 +202,14 @@ class CreationLabContinuations:
                     "id": trace,
                     "run": child,
                     "payload": self.drafts.cipher.seal(
-                        {"value": {"parent_run_id": str(run), "questions": questions, **body.model_dump(mode="json")}}
+                        {
+                            "value": {
+                                "parent_run_id": str(run),
+                                "questions": questions,
+                                **body.model_dump(mode="json"),
+                                **({"carousel_revision": revision} if revision else {}),
+                            }
+                        }
                     ),
                 },
             )

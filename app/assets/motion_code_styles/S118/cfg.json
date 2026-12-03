@@ -1,0 +1,57 @@
+{
+  "duration": 7.0,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#f7e7cf",
+    "ink": "#1b1514",
+    "accent": "#2fb35a",
+    "accent2": "#e0704f",
+    "muted": "#1d2230"
+  },
+  "fonts": {
+    "display": "Archivo",
+    "body": "Inter"
+  },
+  "texts": {
+    "title": "Agente pronto",
+    "sub": "0 erros · 12 tarefas feitas"
+  },
+  "images": {
+    "frame": null
+  },
+  "wall_bottom": "#efd2ac",
+  "table": "#e9c08f",
+  "table_dark": "#c9965f",
+  "confetti_colors": [
+    "#e8505b",
+    "#f5b83d",
+    "#3aa0e8",
+    "#45c08a",
+    "#9b6bdc",
+    "#ff8a3d",
+    "#ffffff"
+  ],
+  "n_confetti": 260,
+  "seed": 3,
+  "gravity": 1500,
+  "drag": 2.0,
+  "t_type": 0.2,
+  "t_success": 2.6,
+  "t_burst": 2.75,
+  "hops": [
+    [
+      2.85,
+      150
+    ],
+    [
+      3.4,
+      95
+    ],
+    [
+      3.85,
+      45
+    ]
+  ],
+  "n_code_lines": 11,
+  "push": 1.05
+}

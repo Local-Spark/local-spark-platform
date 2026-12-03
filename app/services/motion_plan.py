@@ -176,6 +176,12 @@ def validate_motion_plan(
     validate_scene_direction(composition, context)
     from app.services.motion_video_capabilities import enabled as video_capabilities_enabled
 
+    if sequence := context.get("carousel_sequence"):
+        boundaries = set(sequence["page_starts_ms"])
+        if not boundaries.issubset({scene.start_ms for scene in plan.scenes}) or any(
+            scene.start_ms < boundary < scene.end_ms for scene in plan.scenes for boundary in boundaries
+        ):
+            raise AuthError("MOTION_CAROUSEL_PAGE_BOUNDARY_REQUIRED", 409)
     if plan.duration_ms != duration_ms and not (video_capabilities_enabled(context) and plan.duration_ms < duration_ms):
         raise AuthError("MOTION_PLAN_DURATION_CHANGED", 409)
     if plan.style_id is not None and plan.style_id not in {item["id"] for item in context.get("styles", [])}:

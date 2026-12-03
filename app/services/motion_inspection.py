@@ -82,7 +82,8 @@ def verify_qcr(artifact: HTMLMotionComposition | MotionConstructionPlan, context
         raise AuthError("MOTION_QCR_PLAN_REQUIRED", 409)
     cues = (context.get("transcript") or {}).get("cues", [])
     pack = context["creative_brief"]["envelope"]["subtitle_pack"]
-    for index, scene in enumerate(plan.scenes):
+    headline = None
+    for scene in plan.scenes:
         record = scene.scene_record
         if record is None or scene.video_layout is None or scene.video_layout.edit is None:
             raise AuthError("MOTION_QCR_TEXT_BINDING_REQUIRED", 409)
@@ -117,13 +118,14 @@ def verify_qcr(artifact: HTMLMotionComposition | MotionConstructionPlan, context
             actual_hold = max((b.end_ms - b.start_ms for b in e.beats if b.phase == "hold"), default=0)
             if actual_hold < label.hold_s * 1000:
                 raise AuthError("MOTION_QCR_READING_HOLD", 409)
-        if index == 0 and (
-            not text_windows or min(t[0] for t in text_windows) >= 2000 or len(words(record.concept.text[0].string)) > 8
-        ):
-            raise AuthError("MOTION_QCR_HEADLINE", 409)
+        if headline is None and text_windows:
+            headline = min(text_windows, key=lambda window: window[0])
         for t in {time for a, b, _ in text_windows for time in (a, b)}:
             if sum(count for a, b, count in text_windows if a <= t < b) > 15:
                 raise AuthError("MOTION_QCR_WORD_BUDGET", 409)
+
+    if headline is None or headline[0] >= 2000 or not 1 <= headline[2] <= 8:
+        raise AuthError("MOTION_QCR_HEADLINE", 409)
 
 
 def qcr_scene_init(artifact: HTMLMotionComposition, context: dict[str, Any], original: str) -> str:

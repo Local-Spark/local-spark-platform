@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>S121 · terminal-no-cards</title>
+<!--
+  S121 · terminal-no-cards — um terminal escuro recebe o prompt digitado letra a letra (cadência com
+  jitter semeado, cursor em bloco), depois recua; cartões "SEM X" sobem um a um na frente dele e uma
+  diagonal vermelha risca cada cartão (com tranco no impacto). A negação vira argumento visual:
+  "só o prompt — sem câmera, sem software, sem timeline". Canvas 2D, puro em t.
+-->
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Inter"; src: url("fonts/Inter.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #0c0a11; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<script src="player.js"></script>
+<script>
+const D = /*CFG*/{"duration": 7.5, "aspect": "auto", "palette": {"bg": "#0c0a11", "ink": "#ecebf2", "accent": "#f08a4b", "accent2": "#ff2e55", "muted": "#8a8796", "term": "#141318", "card": "#24203a", "icon": "#7fe0d0"}, "fonts": {"display": "Inter", "body": "JetBrains Mono"}, "texts": {"section": "00 · O CURSOR", "window_title": "~/suamarca — zsh", "shell_line": "~/suamarca $ claude", "prompt": "faz um vídeo mostrando tudo o que você sabe fazer", "cards": [{"tag": "SEM", "label": "CÂMERA", "icon": "camera"}, {"tag": "SEM", "label": "SOFTWARE DE ANIMAÇÃO", "icon": "curve"}, {"tag": "SEM", "label": "TIMELINE DE EDIÇÃO", "icon": "timeline"}]}, "images": {}, "t_type": 0.7, "cps": 22, "t_cards": 3.6, "d_card_stagger": 0.32, "t_slash": 5.0, "d_slash_stagger": 0.22, "seed": 9}/*END*/;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const inv = (a, b, x) => clamp((x - a) / (b - a));
+const lerp = (a, b, u) => a + (b - a) * u;
+function spring(t, w = 15, z = 0.84) { if (t <= 0) return 0; const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); }
+function RNG(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+const easeIO = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, easeOut = u => 1 - Math.pow(1 - u, 3);
+const TAU = Math.PI * 2;
+
+// ícones de linha numa caixa 100×100 centrada em 0,0
+const ICONS = {
+  camera(g) { g.beginPath(); g.roundRect(-40, -24, 80, 56, 10); g.stroke();
+    g.beginPath(); g.moveTo(-16, -24); g.lineTo(-10, -36); g.lineTo(10, -36); g.lineTo(16, -24); g.stroke();
+    g.beginPath(); g.arc(0, 4, 16, 0, TAU); g.stroke(); g.beginPath(); g.arc(0, 4, 5, 0, TAU); g.fill(); },
+  curve(g) { g.beginPath(); g.moveTo(-40, 26); g.bezierCurveTo(-10, 26, 0, -30, 40, -26); g.stroke();
+    for (const [x, y] of [[-40, 26], [40, -26]]) g.strokeRect(x - 7, y - 7, 14, 14);
+    g.setLineDash([4, 5]); g.beginPath(); g.moveTo(-40, 26); g.lineTo(-8, 26); g.moveTo(40, -26); g.lineTo(6, -26); g.stroke(); g.setLineDash([]);
+    for (const [x, y] of [[-8, 26], [6, -26]]) { g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill(); } },
+  timeline(g) { const bars = [[-40, -22, 50], [-20, -4, 60], [-34, 14, 36]];
+    for (const [x, y, w] of bars) { g.beginPath(); g.roundRect(x, y, w, 12, 3); g.fill(); }
+    g.beginPath(); g.moveTo(8, -36); g.lineTo(8, 36); g.stroke();
+    g.beginPath(); g.moveTo(1, -40); g.lineTo(15, -40); g.lineTo(8, -32); g.closePath(); g.fill(); },
+  text(g) { for (let i = 0; i < 4; i++) { g.beginPath(); g.roundRect(-38, -30 + i * 18, i === 3 ? 44 : 76, 8, 4); g.fill(); } }
+};
+
+// núcleo CFG-CORE → nomes internos (aceita também o formato antigo plano)
+function norm(c) { const P = c.palette || {}, T = c.texts || {}, F = c.fonts || {};
+  const pick = (a, b, dflt) => a !== undefined ? a : (b !== undefined ? b : dflt);
+  return Object.assign({}, c, {
+    bg: pick(P.bg, c.bg), ink: pick(P.ink, c.ink), accent: pick(P.accent, c.accent), slash: pick(P.accent2, c.slash),
+    dim: pick(P.muted, c.dim), term: pick(P.term, c.term), card: pick(P.card, c.card), icon: pick(P.icon, c.icon),
+    section: pick(T.section, c.section, ''), window_title: pick(T.window_title, c.window_title, ''), shell_line: pick(T.shell_line, c.shell_line, ''),
+    prompt: pick(T.prompt, c.prompt, ''), cards: pick(T.cards, c.cards, []),
+    card_stagger: pick(c.d_card_stagger, c.card_stagger, 0.32), slash_stagger: pick(c.d_slash_stagger, c.slash_stagger, 0.22),
+    FD: '"' + (F.display || 'Inter') + '"', FB: '"' + (F.body || 'JetBrains Mono') + '"' }); }
+
+PLAYER(D, async function init(C0, cv) { const C = norm(C0);
+  await Promise.all(['500 20px ' + C.FB, '700 20px ' + C.FD].map(f => document.fonts.load(f))); await document.fonts.ready;
+  const W = cv.width, H = cv.height, port = H > W, S = Math.min(W, H) / 1080, ctx = cv.getContext('2d');
+
+  // fundo: vinheta roxa + grão estático
+  const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+  { const g = bg.getContext('2d'); g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    const rg = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.7);
+    rg.addColorStop(0, 'rgba(60,40,110,0.30)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, W, H);
+    const R = RNG(C.seed), id = g.getImageData(0, 0, W, H), d = id.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (R() - 0.5) * 14; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    g.putImageData(id, 0, 0); }
+
+  // janela
+  const tx = W * (port ? 0.06 : 0.10), tw = W * (port ? 0.88 : 0.80), ty = H * (port ? 0.16 : 0.13), th = H * (port ? 0.62 : 0.72);
+  const bar = 54 * S, fsP = (port ? 46 : 52) * S, fsS = 30 * S, pad = 60 * S;
+  // quebra do prompt em linhas pela largura real
+  ctx.font = `500 ${fsP}px ${C.FB}`;
+  const maxW = tw - 2 * pad - fsP * 1.4, lines = [];
+  { let cur = ''; for (const w of C.prompt.split(' ')) { const tryL = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(tryL).width > maxW && cur) { lines.push(cur + ' '); cur = w; } else cur = tryL; } lines.push(cur); }
+  // tempos por caractere: cadência com jitter semeado e pausa curta após espaço
+  const R = RNG(C.seed + 1), times = []; { let tt = C.t_type; for (const ch of C.prompt) { times.push(tt); tt += (1 / C.cps) * (0.6 + R() * 0.8) * (ch === ' ' ? 1.6 : 1); } }
+  const tTypeEnd = times[times.length - 1] || C.t_type;
+
+  // cartões
+  const nC = C.cards.length;
+  const cW = port ? W * 0.62 : Math.min(390 * S, W * 0.8 / nC - 30 * S), cH = port ? 300 * S : 430 * S, gap = port ? 46 * S : 52 * S;
+  const cardPos = C.cards.map((_, i) => port
+    ? [W / 2, H * 0.5 + (i - (nC - 1) / 2) * (cH * 0.55 + gap)]
+    : [W / 2 + (i - (nC - 1) / 2) * (cW + gap), H * 0.62]);
+  const cardH = port ? cH * 0.55 : cH;
+
+  function wrapCenter(g, text, x, y, maxw, lh) {
+    const ws = text.split(' '), ls = []; let cur = '';
+    for (const w of ws) { const tl = cur ? cur + ' ' + w : w; if (g.measureText(tl).width > maxw && cur) { ls.push(cur); cur = w; } else cur = tl; } ls.push(cur);
+    ls.forEach((l, i) => g.fillText(l, x, y + (i - (ls.length - 1) / 2) * lh));
+  }
+
+  return function seek(t) {
+    const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(bg, 0, 0);
+
+    // rótulo da seção
+    g.fillStyle = C.ink; g.globalAlpha = 0.9 * inv(0, 0.4, t); g.font = `500 ${26 * S}px ${C.FB}`; g.letterSpacing = (6 * S) + 'px';
+    g.textBaseline = 'top'; g.textAlign = 'left'; g.fillText(C.section, 60 * S, 50 * S); g.letterSpacing = '0px'; g.globalAlpha = 1;
+
+    // terminal: entra (sobe + fade), recua quando os cartões chegam
+    const tin = easeOut(inv(0, 0.6, t)), back = easeIO(inv(C.t_cards - 0.2, C.t_cards + 0.6, t));
+    const sc = lerp(0.96, 1, tin) * lerp(1, 0.94, back);
+    g.save(); g.globalAlpha = tin * lerp(1, 0.38, back);
+    g.translate(W / 2, ty + th / 2 + (1 - tin) * 30 * S); g.scale(sc, sc); g.translate(-W / 2, -(ty + th / 2));
+    g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 60 * S; g.shadowOffsetY = 20 * S;
+    g.fillStyle = C.term; g.beginPath(); g.roundRect(tx, ty, tw, th, 18 * S); g.fill(); g.shadowColor = 'transparent';
+    g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 2 * S; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,0.03)'; g.beginPath(); g.roundRect(tx, ty, tw, bar, [18 * S, 18 * S, 0, 0]); g.fill();
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(tx + 34 * S + i * 26 * S, ty + bar / 2, 8 * S, 0, TAU); g.fill(); });
+    g.fillStyle = C.dim; g.font = `500 ${22 * S}px ${C.FB}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(C.window_title, tx + tw / 2, ty + bar / 2);
+    // linha do shell
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = `500 ${fsS}px ${C.FB}`; g.fillStyle = C.dim;
+    const y0 = ty + bar + pad + fsS; g.fillText(C.shell_line, tx + pad, y0);
+    // prompt digitado
+    const nTyped = times.filter(x => x <= t).length;
+    g.font = `500 ${fsP}px ${C.FB}`; const lh = fsP * 1.35, py = y0 + fsS * 0.6 + lh, px = tx + pad + fsP * 1.2;
+    g.fillStyle = C.accent; g.fillText('›', tx + pad, py);
+    let left = nTyped, cx = px, cy = py;
+    lines.forEach((l, i) => { if (left <= 0 && i) return; const part = l.slice(0, Math.max(0, left)); g.fillStyle = C.ink;
+      g.fillText(part, px, py + i * lh); if (left > 0) { cx = px + g.measureText(part).width; cy = py + i * lh; } left -= l.length; });
+    // cursor em bloco: sólido digitando, pisca (2 Hz) parado
+    const typing = t >= C.t_type && t <= tTypeEnd + 0.05;
+    if (typing || Math.floor(t * 2) % 2 === 0) { g.fillStyle = C.ink; g.shadowColor = 'rgba(255,255,255,0.6)'; g.shadowBlur = 14 * S;
+      g.fillRect(cx + 4 * S, cy - fsP * 0.82, fsP * 0.55, fsP * 1.02); g.shadowColor = 'transparent'; }
+    g.restore();
+
+    // cartões "SEM X"
+    C.cards.forEach((c, i) => {
+      const t0 = C.t_cards + i * C.card_stagger, s = spring(t - t0, 15, 0.62);
+      if (t < t0) return;
+      const tS = C.t_slash + i * C.slash_stagger, hit = t - tS - 0.18;
+      const shake = hit > 0 ? Math.exp(-hit * 10) * Math.sin(hit * 50) * 0.04 : 0;
+      const [x, y] = cardPos[i];
+      g.save(); g.translate(x, y + (1 - clamp(s)) * 120 * S); g.scale(lerp(0.7, 1, s), lerp(0.7, 1, s)); g.rotate(shake + (1 - clamp(s)) * 0.08);
+      g.globalAlpha = clamp((t - t0) / 0.15);
+      g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 40 * S; g.shadowOffsetY = 18 * S;
+      g.fillStyle = C.card; g.beginPath(); g.roundRect(-cW / 2, -cardH / 2, cW, cardH, 20 * S); g.fill(); g.shadowColor = 'transparent';
+      g.strokeStyle = 'rgba(255,255,255,0.10)'; g.lineWidth = 2 * S; g.stroke();
+      const iconY = port ? 0 : -cardH * 0.06, iconX = port ? -cW * 0.28 : 0, isc = (port ? 1.1 : 1.45) * S;
+      g.fillStyle = C.slash; g.font = `800 ${28 * S}px ${C.FD}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = (3 * S) + 'px';
+      g.fillText(c.tag, port ? cW * 0.12 : 0, port ? -cardH * 0.22 : -cardH * 0.36); g.letterSpacing = '0px';
+      g.save(); g.translate(iconX, iconY); g.scale(isc, isc); g.strokeStyle = C.icon; g.fillStyle = C.icon; g.lineWidth = 5; g.lineJoin = 'round'; g.lineCap = 'round';
+      (ICONS[c.icon] || ICONS.text)(g); g.restore();
+      g.fillStyle = C.ink; g.font = `700 ${(port ? 34 : 30) * S}px ${C.FD}`; g.letterSpacing = (2 * S) + 'px';
+      wrapCenter(g, c.label, port ? cW * 0.12 : 0, port ? cardH * 0.12 : cardH * 0.3, port ? cW * 0.6 : cW * 0.84, (port ? 40 : 37) * S); g.letterSpacing = '0px';
+      g.restore();
+      // diagonal vermelha (fora da rotação do cartão, desenhada sobre ele)
+      const u = easeOut(inv(tS, tS + 0.24, t));
+      if (u > 0) { const ax = x + cW * 0.56, ay = y - cardH * 0.56, bx = x - cW * 0.56, by = y + cardH * 0.56;
+        g.save(); g.strokeStyle = C.slash; g.lineWidth = 12 * S; g.lineCap = 'round'; g.shadowColor = C.slash; g.shadowBlur = 24 * S;
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(lerp(ax, bx, u), lerp(ay, by, u)); g.stroke(); g.restore(); }
+    });
+  };
+});
+</script>
+</body></html>

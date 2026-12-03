@@ -15,8 +15,8 @@ from app.services.motion_construction import implement_motion
 from app.services.motion_illustrations import MotionIllustrations
 from app.services.motion_materials import prepare_implementation_materials
 from app.services.motion_music import MotionMusic
-from app.services.motion_sound_library import apply_planned_sound
 from app.services.motion_person_mask_execution import MotionPersonMask
+from app.services.motion_sound_library import apply_planned_sound
 from app.services.motion_stock_execution import MotionStock
 from app.workflows.contracts import BusinessEvent
 
@@ -51,6 +51,7 @@ def restore_input(prepared: PreparedMotionInput, packet: dict[str, Any]) -> Prep
         "output",
         "creative_contract",
         "creative_gallery_contract",
+        "direction_reference",
         "design_system_contract",
         "editorial_process_contract",
         "direction_loop_contract",

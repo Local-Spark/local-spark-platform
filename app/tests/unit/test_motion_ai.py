@@ -568,3 +568,58 @@ async def test_explicit_single_response_uses_json_with_a_live_delta_observer():
     result = await client.submit(job, payload)
     assert result.composition == composition()
     observer.assert_not_awaited()
+
+
+@pytest.mark.parametrize("sse", [True, False])
+async def test_exhausted_credit_is_diagnosed_with_streaming_enabled(sse):
+    from unittest.mock import AsyncMock
+
+    refusal = {"type": "error", "code": "credit_balance_exhausted"}
+    response = (
+        httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=b"data: " + json.dumps(refusal).encode() + b"\n\n",
+        )
+        if sse
+        else httpx.Response(429, json={"error": refusal})
+    )
+    client = provider(lambda _: response)
+    client.delta_observer = AsyncMock()
+    job = request()
+    with pytest.raises(MotionAIError, match="MOTION_AI_CREDITS_EXHAUSTED") as caught:
+        await client.submit(job, client.build_request(job))
+    assert json.loads(caught.value.raw_response)["error"]["code"] == "credit_balance_exhausted"
+
+
+@pytest.mark.parametrize("kind", ["generate", "review"])
+def test_owner_direction_reference_is_sent_as_an_image(kind):
+    image = io.BytesIO()
+    Image.new("RGB", (72, 128), "#be9876").save(image, format="JPEG")
+    encoded = base64.b64encode(image.getvalue()).decode()
+    job = request(kind, composition=composition() if kind == "review" else None, frames=(frame(),))
+    job = replace(job, context={**job.context, "operator_reference_jpeg": encoded})
+    content = provider().build_request(job)["input"][0]["content"]
+    assert sum(item.get("image_url") == "data:image/jpeg;base64," + encoded for item in content) == 1
+    assert all(encoded not in item.get("text", "") for item in content)
+    assert "operator_reference_jpeg" not in json.loads(content[0]["text"])["authorized_context"]
+
+
+@pytest.mark.parametrize(("stream", "expected"), [
+    (b'data: {"type":"response.created"}\n\n', "MOTION_AI_STREAM_INCOMPLETE"),
+    (b"data: invalid-json\n\n", "MOTION_AI_STREAM_INVALID"),
+    (b'data: {"type":"error","code":"server_error"}\n\n', "MOTION_AI_STREAM_FAILED"),
+])
+async def test_stream_outcomes_remain_distinct_and_keep_request_id(stream, expected):
+    from unittest.mock import AsyncMock
+
+    client = provider(lambda _: httpx.Response(200, content=stream, headers={
+        "content-type": "text/event-stream", "x-request-id": "req-test",
+    }))
+    client.delta_observer = AsyncMock()
+    job = request()
+    with pytest.raises(MotionAIError) as caught:
+        await client.submit(job, client.build_request(job))
+    assert caught.value.code == expected
+    assert caught.value.provider_request_id == "req-test"
+    assert caught.value.raw_response is None

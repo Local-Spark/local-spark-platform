@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S114 · watercolor-globe-impact — globo aquarelado (continentes reais Natural Earth 110m) gira, um meteoro desce pela
+  linha tracejada e atinge o ponto (lon/lat do cfg): estouro em estrela, estilhaços de papel, etiqueta com fita,
+  bombas rolando e contador em letras recortadas. Origem: WXu4O9oIdIE t=34–40.
+  Canvas 2D; globo projetado por pixel (ortográfica) de um mapa equirretangular pintado uma vez. Função pura de t.
+-->
+<style>
+  @font-face { font-family: "Anton"; src: url("fonts/Anton-Regular.ttf"); }
+  @font-face { font-family: "DMSerif"; src: url("fonts/DMSerifDisplay-Regular.ttf"); }
+  @font-face { font-family: "Archivo"; src: url("fonts/Archivo.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Fraunces"; src: url("fonts/Fraunces.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; overflow: hidden; background: #000; }
+  #stage { position: absolute; left: 0; top: 0; } canvas { display: block; }
+</style></head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="vendor/land-110m.js"></script>
+<script>window.EMBED = /*EMBED*/{}/*EEND*/;
+window.DEF = /*DEF*/{"duration": 7.0, "aspect": "auto", "palette": {"bg": "#efe7d6", "ink": "#2a2420", "accent": "#d9342b", "accent2": "#f39a2c", "muted": "#8d8a86"}, "fonts": {"display": "Anton", "body": "Archivo"}, "texts": {"label": "Brasil", "counter_prefix": "×"}, "images": {}, "width": 1920, "height": 1080, "seed": 11, "ocean": ["#2f6fc4", "#1f4f9e", "#5d9be0"], "land": ["#6fae4a", "#9dc45a", "#d8c46a", "#4f8a3a"], "impact_lon": -50, "impact_lat": -12, "spin": 18, "t_line": 0.3, "t_impact": 1.6, "n_shards": 46, "shard_colors": ["#d9473b", "#f0a33a", "#3a5bb8", "#5aa368", "#e58aa0", "#e8c23c"], "t_label": 2.3, "n_bombs": 14, "t_bombs": 3.0, "counter_to": 1000000, "counter_sep": ".", "t_counter": 3.2, "counter_dur": 1.4, "tile_colors": ["#f4efe4", "#d9473b", "#1d1a17", "#e8c23c", "#f4efe4"], "tile_fonts": ["Anton", "DMSerif", "Archivo", "Fraunces"], "push": 1.04}/*END*/;</script>
+<script src="player.js"></script>
+<script>
+(async function () {
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
+  const eo = u => 1 - Math.pow(1 - clamp(u), 3), ei = u => Math.pow(clamp(u), 2.2);
+  const eio = u => (u = clamp(u), u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  const back = (u, c = 1.9) => { u = clamp(u); return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const D2R = Math.PI / 180;
+  let C;
+
+  // mapa equirretangular pintado em aquarela (uma vez)
+  function paintMap(rnd) {
+    const MW = 2048, MH = 1024, c = mk(MW, MH), o = c.getContext('2d');
+    const X = lon => (lon + 180) / 360 * MW, Y = lat => (90 - lat) / 180 * MH;
+    o.fillStyle = C.ocean[0]; o.fillRect(0, 0, MW, MH);
+    // pinceladas do oceano: traços curtos curvos claros/escuros
+    for (let k = 0; k < 2600; k++) { const x = rnd() * MW, y = rnd() * MH, l = 10 + rnd() * 26, a = (rnd() - .5) * 0.8;
+      o.strokeStyle = rnd() < .55 ? C.ocean[1] : C.ocean[2]; o.globalAlpha = 0.35 + rnd() * 0.4; o.lineWidth = 2 + rnd() * 4; o.lineCap = 'round';
+      o.beginPath(); o.moveTo(x, y); o.quadraticCurveTo(x + l / 2, y + Math.sin(a) * l * 0.5 - 4, x + l, y + Math.sin(a) * l); o.stroke(); }
+    o.globalAlpha = 1;
+    const land = topojson.feature(window.LAND_TOPO, window.LAND_TOPO.objects.land);
+    const path = (ctx, dx = 0, dy = 0) => { ctx.beginPath(); for (const f of land.features) { const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+      for (const p of polys) for (const ring of p) { let px = null; ring.forEach(([lo, la], i) => { let x = X(lo) + dx; if (px !== null && Math.abs(x - px) > MW / 2) { ctx.moveTo(x, Y(la) + dy); } else if (i) ctx.lineTo(x, Y(la) + dy); else ctx.moveTo(x, Y(la) + dy); px = x; }); ctx.closePath(); } } };
+    // halo claro da costa (água rasa) + terra
+    o.save(); o.filter = 'blur(6px)'; o.strokeStyle = 'rgba(240,250,255,.55)'; o.lineWidth = 14; path(o); o.stroke(); o.restore();
+    o.fillStyle = C.land[0]; path(o); o.fill('evenodd');
+    // manchas de cor da terra (recortadas pela máscara de terra)
+    const lm = mk(MW, MH), lo = lm.getContext('2d');
+    for (let k = 0; k < 900; k++) { const x = rnd() * MW, y = rnd() * MH, r = 8 + rnd() * 40; lo.fillStyle = C.land[1 + Math.floor(rnd() * (C.land.length - 1))];
+      lo.globalAlpha = 0.25 + rnd() * 0.35; lo.beginPath(); lo.ellipse(x, y, r, r * 0.6, rnd() * 3, 0, 6.283); lo.fill(); }
+    lo.globalAlpha = 1;
+    for (let k = 0; k < 1600; k++) { const x = rnd() * MW, y = rnd() * MH; lo.fillStyle = C.land[3]; lo.globalAlpha = 0.6;  // "arvorezinhas"
+      lo.beginPath(); lo.moveTo(x, y - 5); lo.lineTo(x + 3, y + 3); lo.lineTo(x - 3, y + 3); lo.fill(); }
+    lo.globalAlpha = 1; lo.globalCompositeOperation = 'destination-in'; lo.fillStyle = '#000'; path(lo); lo.fill('evenodd');
+    o.drawImage(lm, 0, 0);
+    o.strokeStyle = 'rgba(255,255,240,.6)'; o.lineWidth = 2.5; path(o); o.stroke();
+    // gelo nos polos
+    o.fillStyle = 'rgba(250,250,245,.85)'; o.fillRect(0, MH - 60, MW, 60); o.fillRect(0, 0, MW, 28);
+    return o.getImageData(0, 0, MW, MH);
+  }
+
+  function norm(cfg) { // núcleo CFG-CORE → chaves internas (aceita também o cfg plano antigo)
+    const D = window.DEF, c = cfg || {}, m = (a, b) => Object.assign({}, a || {}, b || {});
+    const P = m(D.palette, c.palette), F = m(D.fonts, c.fonts), T = m(D.texts, c.texts);
+    const o = Object.assign({}, D, c);
+    o.paper = c.paper || P.bg; o.ink = c.ink || P.ink; o.accent = P.accent; o.accent2 = P.accent2; o.muted = P.muted;
+    o.font_display = F.display; o.font_body = F.body;
+    o.label = c.label !== undefined ? c.label : T.label; o.counter_prefix = c.counter_prefix !== undefined ? c.counter_prefix : T.counter_prefix;
+    o.shards = c.shards !== undefined ? c.shards : o.n_shards; o.bombs = c.bombs !== undefined ? c.bombs : o.n_bombs;
+    if (c.aspect === undefined || c.aspect === 'auto') { /* deduz pela janela */ }
+    const lum = h => { h = String(h).replace('#', ''); if (h.length < 6) return 0.5; const v = [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    o.ink_on_paper = lum(o.ink) > 0.5 ? '#2a2420' : o.ink; // texto sobre papel claro (etiqueta/peças) continua legível com ink claro
+    o.lum = lum;
+    return o; }
+  async function build(cfg) {
+    C = norm(cfg);
+    const W = window.PLAYER_ACTIVE ? C.width : innerWidth, H = window.PLAYER_ACTIVE ? C.height : innerHeight;
+    cv.width = W; cv.height = H; const stg = document.getElementById('stage'); stg.style.width = W + 'px'; stg.style.height = H + 'px';
+    const VM = Math.min(W, H), port = H > W, rnd = mulberry(C.seed | 0);
+    window.DURATION = C.duration;
+    for (const f of [...C.tile_fonts.map(n => (n === 'Archivo' ? '800' : n === 'Fraunces' ? '700' : '400') + ' 60px ' + n), '400 60px ' + C.font_display, '600 30px ' + C.font_body]) await document.fonts.load(f.replace(/(\d+px) /, '$1 "') + '"');
+    await document.fonts.ready;
+    const MAP = paintMap(rnd), MW = MAP.width, MH = MAP.height, md = MAP.data;
+
+    // papel
+    const paper = mk(W, H); { const o = paper.getContext('2d'); o.fillStyle = C.paper; o.fillRect(0, 0, W, H);
+      const id = o.getImageData(0, 0, W, H), d = id.data; let s = 99991;
+      for (let i = 0; i < d.length; i += 4) { s = (s * 1103515245 + 12345) & 0x7fffffff; const n = (s / 0x7fffffff - .5) * 12; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+      o.putImageData(id, 0, 0);
+      const vg = o.createRadialGradient(W / 2, H / 2, VM * .4, W / 2, H / 2, Math.hypot(W, H) * .62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(70,50,20,.22)');
+      o.fillStyle = vg; o.fillRect(0, 0, W, H);
+      o.strokeStyle = 'rgba(60,50,40,.55)'; o.lineWidth = 1.5;   // brilhinhos desenhados à mão
+      [[0.03, 0.08], [0.94, 0.07], [0.9, 0.9]].forEach(([x, y]) => { x *= W; y *= H; const r = VM * 0.025; o.beginPath(); o.moveTo(x - r, y); o.lineTo(x + r, y); o.moveTo(x, y - r); o.lineTo(x, y + r); o.stroke(); }); }
+
+    // geometria
+    const R = port ? 0.4 * W : 0.33 * H, GX = port ? 0.5 * W : 0.3 * W, GY = port ? 0.36 * H : 0.5 * H;
+    const D = Math.ceil(R * 2), gc = mk(D, D), go = gc.getContext('2d'), gimg = go.createImageData(D, D);
+    function lonCenter(t) { return C.impact_lon + C.spin * (C.t_impact - t) * (t < C.t_impact ? 1 : 0.25); }
+    const lat0 = C.impact_lat * 0.55 * D2R;
+    function renderGlobe(t) {
+      const l0 = lonCenter(t) * D2R, cl = Math.cos(lat0), sl = Math.sin(lat0), d = gimg.data;
+      for (let y = 0; y < D; y++) { const ny = (R - y - 0.5) / R;
+        for (let x = 0; x < D; x++) { const nx = (x + 0.5 - R) / R, rr = nx * nx + ny * ny, i = (y * D + x) * 4;
+          if (rr > 1) { d[i + 3] = 0; continue; }
+          const nz = Math.sqrt(1 - rr), lat = Math.asin(ny * cl + nz * sl), lon = l0 + Math.atan2(nx, nz * cl - ny * sl);
+          let u = ((lon / (2 * Math.PI) + 0.5) % 1 + 1) % 1, v = 0.5 - lat / Math.PI;
+          const j = ((Math.min(MH - 1, (v * MH) | 0)) * MW + ((u * MW) | 0)) * 4;
+          const sh = 0.78 + 0.22 * Math.pow(nz, 0.6) + 0.08 * (nx * -0.5 + ny * 0.6);   // luz alto-esquerda, aquarela = suave
+          d[i] = md[j] * sh; d[i + 1] = md[j + 1] * sh; d[i + 2] = md[j + 2] * sh; d[i + 3] = rr > 0.985 ? 255 * (1 - rr) / 0.015 : 255; } }
+      go.putImageData(gimg, 0, 0); return gc;
+    }
+    function project(lon, lat, t) { const l = (lon - lonCenter(t)) * D2R, p = lat * D2R;
+      const x = Math.cos(p) * Math.sin(l), y0 = Math.sin(p), z0 = Math.cos(p) * Math.cos(l);
+      const y = y0 * Math.cos(lat0) - z0 * Math.sin(lat0), z = y0 * Math.sin(lat0) + z0 * Math.cos(lat0); return [GX + x * R, GY - y * R, z]; }
+
+    // estilhaços
+    const shards = []; for (let k = 0; k < C.shards; k++) { const a = rnd() * 6.283, v = (0.35 + rnd() * 0.9) * VM;
+      shards.push({ a, v, s: (0.008 + rnd() * 0.016) * VM, rot: rnd() * 6, vr: (rnd() - .5) * 10, col: C.shard_colors[k % C.shard_colors.length], sides: 3 + Math.floor(rnd() * 3), d: rnd() * 0.08 }); }
+    const cracks = []; for (let k = 0; k < 9; k++) cracks.push({ a: k / 9 * 6.283 + rnd() * 0.4, l: (0.12 + rnd() * 0.1) * R });
+    const bombs = []; for (let k = 0; k < C.bombs; k++) { const tx = port ? (0.08 + rnd() * 0.84) * W : (0.6 + rnd() * 0.36) * W;
+      const ty = port ? (0.7 + rnd() * 0.2) * H : (0.5 + rnd() * 0.42) * H; bombs.push({ tx, ty, r: (0.022 + rnd() * 0.01) * VM, t0: C.t_bombs + k * 0.09 + rnd() * 0.1, from: W + 0.1 * VM + rnd() * 0.2 * W }); }
+    bombs.sort((a, b) => a.ty - b.ty);
+
+    // contador em letras recortadas
+    const fontsR = C.tile_fonts;
+    function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, C.counter_sep); }
+    const finalStr = C.counter_prefix + fmt(C.counter_to);
+    const tileMeta = [...finalStr].map((ch, k) => ({ f: fontsR[k % fontsR.length], bg: C.tile_colors[k % C.tile_colors.length], rot: (rnd() - .5) * 0.22, dy: (rnd() - .5) * 0.15, sc: 0.9 + rnd() * 0.2 }));
+
+    function star(o, x, y, r1, r2, n, rot) { o.beginPath(); for (let k = 0; k < n * 2; k++) { const r = k % 2 ? r2 : r1, a = rot + k / (n * 2) * 6.283; o.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } o.closePath(); }
+
+    window.seek = function (t) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+      const pz = 1 + (C.push - 1) * eio(t / C.duration); g.setTransform(pz, 0, 0, pz, W / 2 * (1 - pz), H / 2 * (1 - pz));
+      g.drawImage(paper, 0, 0);
+      const ti = C.t_impact, after = t - ti;
+      const shake = after > 0 ? Math.exp(-after * 7) * 0.02 * VM : 0;
+      const sx = Math.sin(t * 90) * shake, sy = Math.cos(t * 77) * shake;
+      const sc = back(t / 0.55, 1.4);
+      // globo: sombra + borda de papel (adesivo) + esfera
+      g.save(); g.translate(GX + sx, GY + sy); g.scale(sc, sc);
+      g.shadowColor = 'rgba(60,40,20,.28)'; g.shadowBlur = 0.06 * R; g.shadowOffsetY = 0.03 * R;
+      g.fillStyle = '#f7f3ea'; g.beginPath(); g.arc(0, 0, R * 1.035, 0, 6.283); g.fill(); g.shadowColor = 'transparent';
+      g.drawImage(renderGlobe(t), -R, -R);
+      g.restore();
+      const [ix, iy] = project(C.impact_lon, C.impact_lat, Math.max(t, ti));
+      // linha tracejada da trajetória
+      const ox = port ? W * 1.02 : W * 0.98, oy = port ? H * 0.02 : -H * 0.02;
+      const ul = eo((t - C.t_line) / 0.9);
+      if (ul > 0) { g.save(); g.setLineDash([0.02 * VM, 0.014 * VM]); g.strokeStyle = C.ink; g.globalAlpha = 0.85; g.lineWidth = 0.004 * VM;
+        g.beginPath(); g.moveTo(ox, oy); g.lineTo(lerp(ox, ix, ul * 0.93), lerp(oy, iy, ul * 0.93)); g.stroke(); g.restore(); }
+      // meteoro
+      const um = (t - (ti - 0.8)) / 0.8;
+      if (um > 0 && um < 1) { const u = ei(um), mx = lerp(ox, ix, u), my = lerp(oy, iy, u), ang = Math.atan2(iy - oy, ix - ox), mr = 0.03 * VM;
+        g.save(); g.translate(mx, my); g.rotate(ang);
+        const tl = 0.18 * VM; const fg = g.createLinearGradient(-tl, 0, 0, 0); fg.addColorStop(0, 'rgba(240,120,40,0)'); fg.addColorStop(0.6, 'rgba(245,140,50,.85)'); fg.addColorStop(1, '#ffe08a');
+        g.fillStyle = fg; g.beginPath(); g.moveTo(-tl, 0); g.quadraticCurveTo(-tl * 0.4, -mr * 1.1, 0, -mr * 0.95); g.lineTo(0, mr * 0.95); g.quadraticCurveTo(-tl * 0.4, mr * 1.1, -tl, 0); g.fill();
+        g.fillStyle = C.muted; g.beginPath(); g.arc(0, 0, mr, 0, 6.283); g.fill(); g.fillStyle = '#6c6a67';
+        [[0.3, -0.3, 0.25], [-0.25, 0.3, 0.2], [0.35, 0.35, 0.14]].forEach(([a, b, r]) => { g.beginPath(); g.arc(a * mr, b * mr, r * mr, 0, 6.283); g.fill(); });
+        g.restore(); }
+      if (after > 0) {
+        // flash
+        const fl = clamp(1 - after / 0.18); if (fl > 0) { g.globalAlpha = fl * 0.7; g.fillStyle = '#fff8e6'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+        // rachaduras
+        g.save(); g.strokeStyle = 'rgba(30,25,25,.75)'; g.lineWidth = 0.004 * VM; g.lineCap = 'round';
+        cracks.forEach(c => { const u = eo(after / 0.35), r0 = 0.15 * R; g.beginPath(); g.moveTo(ix + Math.cos(c.a) * r0 * u, iy + Math.sin(c.a) * r0 * u);
+          g.lineTo(ix + Math.cos(c.a) * (r0 + c.l) * u, iy + Math.sin(c.a) * (r0 + c.l) * u); g.stroke(); }); g.restore();
+        // estrela da explosão (3 camadas), pulsando de leve
+        const ue = back(after / 0.3, 2.2), pul = 1 + 0.04 * Math.sin(after * 9), er = 0.24 * R * ue * pul;
+        g.save(); g.lineJoin = 'round';
+        star(g, ix, iy, er * 1.0, er * 0.55, 12, 0.1); g.fillStyle = C.accent; g.fill();
+        star(g, ix, iy, er * 0.74, er * 0.42, 11, 0.35); g.fillStyle = C.accent2; g.fill();
+        star(g, ix, iy, er * 0.46, er * 0.24, 10, 0.2); g.fillStyle = '#ffe27a'; g.fill();
+        g.beginPath(); g.arc(ix, iy, er * 0.12, 0, 6.283); g.fillStyle = '#fffbe8'; g.fill(); g.restore();
+        // estilhaços balísticos
+        shards.forEach(s => { const a = after - s.d; if (a <= 0) return; const tt = a, k = 1 - Math.exp(-tt * 2.2);
+          const x = ix + Math.cos(s.a) * s.v * k / 2.2 * 2.2 * 0.45, y = iy + Math.sin(s.a) * s.v * k * 0.45 + 0.05 * VM * tt * tt;
+          g.save(); g.translate(x, y); g.rotate(s.rot + s.vr * k); g.fillStyle = s.col; g.globalAlpha = clamp(1.4 - tt / 4);
+          g.beginPath(); for (let q = 0; q < s.sides; q++) { const aa = q / s.sides * 6.283 + q * 0.4; g.lineTo(Math.cos(aa) * s.s * (q % 2 ? 0.7 : 1), Math.sin(aa) * s.s); } g.fill(); g.restore(); });
+      }
+      // etiqueta com fita e linha-guia
+      const ulb = (t - C.t_label);
+      if (ulb > 0 && C.label) { const lx = ix + (port ? -0.05 : 0.09) * VM * 1, ly = iy + 0.2 * R + 0.06 * VM;
+        const uu = eo(ulb / 0.4); g.save(); g.strokeStyle = C.ink; g.lineWidth = 0.0035 * VM; g.beginPath(); g.moveTo(ix + 0.03 * VM, iy + 0.03 * VM);
+        g.quadraticCurveTo(ix + 0.03 * VM, ly, lerp(ix + 0.03 * VM, lx, uu), ly); g.stroke(); g.restore();
+        const ub = back((ulb - 0.15) / 0.4); if (ub > 0) { g.save(); g.font = `600 ${Math.round(0.034 * VM)}px "${C.font_body}"`; const tw = g.measureText(C.label).width, pw = tw + 0.04 * VM, phh = 0.06 * VM;
+          g.translate(lx + pw / 2, ly); g.rotate(-0.04); g.scale(ub, ub); g.shadowColor = 'rgba(0,0,0,.2)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+          g.fillStyle = '#fbf7ee'; g.fillRect(-pw / 2, -phh / 2, pw, phh); g.shadowColor = 'transparent';
+          g.fillStyle = 'rgba(225,215,190,.85)'; g.save(); g.rotate(0.5); g.fillRect(-pw / 2 - 0.02 * VM, -phh * 0.3, 0.05 * VM, phh * 0.6); g.restore();
+          g.fillStyle = C.ink_on_paper; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(C.label, 0, 2); g.restore(); } }
+      // bombas rolando
+      bombs.forEach(b => { const u = (t - b.t0) / 0.9; if (u <= 0) return; const e = eo(u), x = lerp(b.from, b.tx, e), y = b.ty - Math.abs(Math.sin(e * Math.PI * 2)) * (1 - e) * 0.05 * VM;
+        const rot = -(b.from - x) / b.r; g.save(); g.translate(x, y); g.fillStyle = 'rgba(40,30,20,.18)'; g.beginPath(); g.ellipse(0, b.r * 0.95, b.r * 0.9, b.r * 0.22, 0, 0, 6.283); g.fill();
+        g.rotate(rot); g.fillStyle = '#22201f'; g.beginPath(); g.arc(0, 0, b.r, 0, 6.283); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(-b.r * 0.35, -b.r * 0.35, b.r * 0.25, 0, 6.283); g.fill();
+        g.fillStyle = '#3a3634'; g.fillRect(-b.r * 0.25, -b.r * 1.25, b.r * 0.5, b.r * 0.35);
+        g.strokeStyle = '#7a5a3a'; g.lineWidth = b.r * 0.12; g.beginPath(); g.moveTo(0, -b.r * 1.25); g.quadraticCurveTo(b.r * 0.3, -b.r * 1.7, b.r * 0.15, -b.r * 1.9); g.stroke();
+        const sp = 0.8 + 0.4 * Math.sin(t * 40 + b.t0 * 13); star(g, b.r * 0.15, -b.r * 1.95, b.r * 0.32 * sp, b.r * 0.12, 6, t * 5); g.fillStyle = '#ffb22e'; g.fill(); g.restore(); });
+      // contador recortado
+      const uc = t - C.t_counter;
+      if (uc > 0) { const val = C.counter_to * eio(uc / C.counter_dur), str = C.counter_prefix + fmt(val);
+        const th = (port ? 0.075 : 0.085) * VM, cx0 = port ? W * 0.5 : W * 0.73, cy0 = port ? H * 0.62 : H * 0.24;
+        g.save(); const tiles = [...str]; let tw = 0; const ws = tiles.map((ch, k) => { const m = tileMeta[k] || tileMeta[0]; g.font = `${m.f === 'Archivo' ? 800 : m.f === 'Fraunces' ? 700 : 400} ${th * 0.78}px "${m.f}"`;
+          const w = ch === C.counter_sep ? th * 0.32 : Math.max(g.measureText(ch).width + th * 0.28, th * 0.62); tw += w + th * 0.06; return w; });
+        let x = cx0 - tw / 2; const pop = back(uc / 0.35);
+        tiles.forEach((ch, k) => { const m = tileMeta[k] || tileMeta[0], w = ws[k]; g.save(); g.translate(x + w / 2, cy0 + m.dy * th); g.rotate(m.rot); g.scale(pop * m.sc, pop * m.sc);
+          if (ch !== C.counter_sep) { g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 6; g.shadowOffsetY = 3; g.fillStyle = m.bg; g.fillRect(-w / 2, -th / 2, w, th); g.shadowColor = 'transparent'; }
+          const dark = m.bg === '#1d1a17' || m.bg === '#d9473b' || C.lum(m.bg) < 0.4; g.fillStyle = ch === C.counter_sep ? C.ink : dark ? '#f4efe4' : C.ink_on_paper;
+          g.font = `${m.f === 'Archivo' ? 800 : m.f === 'Fraunces' ? 700 : 400} ${th * 0.78}px "${m.f}"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 0, th * 0.04); g.restore(); x += w + th * 0.06; });
+        g.restore(); }
+    };
+    window.seek(0);
+  }
+  await build(window.CFG || {});
+  window.READY = true;
+  window.startPlayer(() => C, build);
+})();
+</script></body></html>

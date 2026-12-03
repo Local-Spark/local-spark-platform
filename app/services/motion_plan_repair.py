@@ -38,6 +38,7 @@ def repair_enabled(context: dict[str, Any]) -> bool:
 # Codes that stop a piece at plan/accept and how we treat them.
 LOCAL_CODES = frozenset(
     {
+        "MOTION_VIDEO_INTENTIONAL_MOTION_REQUIRED",
         "MOTION_EDITORIAL_SOUND_ACTION_REQUIRED",
         "MOTION_EDITORIAL_SOUND_PIN_REQUIRED",
         "MOTION_EDITORIAL_EDL_COSMETIC",
@@ -765,6 +766,22 @@ def repair_construction_plan(
         gaps = {
             s.id: gap for i, s in enumerate(scenes) if (gap := attention_gap(s, version, scenes[i - 1] if i else None))
         }
+        opening = scenes[0]
+        if gaps == {opening.id: "reenquadramento declarado com crop imóvel"}:
+            layout = opening.video_layout
+            edit = layout.edit
+            if layout.mode == "cover" and edit.crop_to.scale >= 1.06:
+                full = edit.crop_to.model_copy(update={"scale": 1.0, "x": 0.0, "y": 0.0})
+                updated = layout.model_copy(update={"edit": edit.model_copy(update={"crop_from": full})})
+                motion = plan.motion_plan.model_copy(update={"scenes": (
+                    opening.model_copy(update={"video_layout": updated}), *scenes[1:],
+                )})
+                return plan.model_copy(update={"motion_plan": motion}), PlanRepairReceipt(
+                    code, "local", "Reenquadramento da abertura", gaps[opening.id],
+                    "Iniciar na fonte inteira e aproximar até o destino declarado.",
+                    "motion_plan.scenes[0].video_layout.edit.crop_from",
+                    edit.crop_from.model_dump(), full.model_dump(),
+                )
         fix = (
             "Escolha ação da fonte, corte, reenquadramento ou arco gráfico coerente com o brief."
             if version == "motion-progression-v3"

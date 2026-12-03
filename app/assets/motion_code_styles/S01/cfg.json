@@ -1,0 +1,29 @@
+{
+  "duration": 5.0,
+  "kicker": "SUA MARCA · NOTÍCIA",
+  "words": [
+    "O",
+    "governo",
+    "não",
+    "gostou"
+  ],
+  "accent_word": 2,
+  "accent": "#f0b43c",
+  "ink": "#f4ede1",
+  "t_anchor": 0.12,
+  "gap_anchor": 0.33,
+  "gap_tail": 0.2,
+  "slides": [
+    360,
+    120,
+    60,
+    25,
+    12
+  ],
+  "t_accent": 2.05,
+  "rule_t": 2.15,
+  "t_dim": 3.15,
+  "dim_ink": "#c7b9a8",
+  "t_push": 4.5,
+  "push": 1.06
+}

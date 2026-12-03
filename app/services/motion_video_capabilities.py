@@ -166,6 +166,32 @@ def _exposed(layer: VideoLayer, design: VideoDesign, point: dict[str, float]) ->
     )
 
 
+def _visible_face(layer: VideoLayer, design: VideoDesign, point: dict[str, float]) -> bool:
+    """Sample the interior of a foreground shape; adjacent strokes may overlap its edges."""
+    if layer.z_index <= 10:
+        return False
+    box = layer.box
+    left = box.x + point["x"] / 720
+    top = box.y + point["y"] / 1280
+    visible = 0
+    for fx in (0.25, 0.5, 0.75):
+        for fy in (0.25, 0.5, 0.75):
+            x = left + box.width * fx
+            y = top + box.height * fy
+            if (
+                0 <= x <= 1
+                and 0 <= y <= 1
+                and not any(
+                    other.z_index > layer.z_index
+                    and other.box.x <= x <= other.box.x + other.box.width
+                    and other.box.y <= y <= other.box.y + other.box.height
+                    for other in design.layers
+                )
+            ):
+                visible += 1
+    return visible >= 5
+
+
 def _motion(a: dict[str, float], z: dict[str, float]) -> float:
     return math.hypot(z["x"] - a["x"], z["y"] - a["y"]) + 40 * abs(z.get("scale", 1) - a.get("scale", 1))
 
@@ -274,6 +300,8 @@ def validate_development(plan: MotionPlan | None, *, unlocked: bool = False) -> 
             e = elements[layer.element_id]
             if e.role not in {"graphic", "image"}:
                 raise AuthError("MOTION_VIDEO_LAYER_ALLOWLIST_INVALID", 409)
+            entrance = None
+            held_ms = 0
             last, end = None, scene.start_ms
             for beat in e.beats:
                 a, z = state(beat.start_state), state(beat.end_state)
@@ -289,6 +317,22 @@ def validate_development(plan: MotionPlan | None, *, unlocked: bool = False) -> 
                     and beat.end_ms - beat.start_ms >= 800
                 ):
                     developed = True
+                # An entrance can span several beats before the shape holds in view.
+                if unlocked and e.role == "graphic" and layer.box.width >= 0.04 and layer.box.height >= 0.01:
+                    if a["opacity"] < 0.75 and entrance is None:
+                        entrance = a
+                    if entrance is not None and min(a["opacity"], z["opacity"]) >= 0.75:
+                        if (
+                            _motion(entrance, a) >= travel
+                            and _visible_face(layer, design, a)
+                            and _visible_face(layer, design, z)
+                        ):
+                            held_ms += beat.end_ms - beat.start_ms
+                            moving_graphic |= held_ms >= 800
+                        else:
+                            held_ms = 0
+                    if z["opacity"] < 0.75 <= a["opacity"]:
+                        entrance, held_ms = z, 0
                 graphic_pulse = (
                     e.role == "graphic"
                     and min(a["opacity"], z["opacity"]) >= 0.75

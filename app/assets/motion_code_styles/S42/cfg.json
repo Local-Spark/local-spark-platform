@@ -1,0 +1,28 @@
+{
+  "duration": 7.5,
+  "ink": "#262019",
+  "paper0": "#F6F1E6",
+  "paper1": "#EDE5D3",
+  "accent": "#C8511D",
+  "kicker": "SUA MARCA · RADAR DA SEMANA",
+  "headline": "Quem esteve na pauta da semana",
+  "logos": [
+    { "name": "OpenAI", "style": "geo" },
+    { "name": "Anthropic", "style": "wide" },
+    { "name": "DeepMind", "style": "grot" },
+    { "name": "Mistral AI", "style": "cond" },
+    { "name": "Meta AI", "style": "heavy" },
+    { "name": "xAI", "style": "mono" },
+    { "name": "Cohere", "style": "serif" },
+    { "name": "Hugging Face", "style": "italic" }
+  ],
+  "cols": 4,
+  "stats": [
+    { "value": 31, "prefix": "", "suffix": "", "label": "lançamentos cobertos" },
+    { "value": 8, "prefix": "", "suffix": "", "label": "labs na pauta" },
+    { "value": 5, "prefix": "", "suffix": "", "label": "dias de cobertura" }
+  ],
+  "source": "dados ilustrativos · Sua Marca",
+  "t": { "rules": -0.15, "wall": 0.12, "stagger": 0.06, "pushA": 1.45, "pushB": 3.05, "wallOut": 3.1, "count": 3.45,
+         "countDur": 1.2, "labels": 4.7, "pushC": 5.6, "pushD": 6.82 }
+}

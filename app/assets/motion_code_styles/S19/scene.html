@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S19 · threejs-flythrough — 3D-CSS-WebGL (FACTS S19, lote B).
+  Sobrevoo de um arquipélago japonês em miniatura, construído em three.js e CAPTURADO como filme: ilhas
+  low-poly geradas por campo de altura semeado (praia, capim, rocha nas encostas), pinheiros e casas em
+  InstancedMesh, um torii vermelho dentro d'água, um barco a vela com esteira, água com ondas função de t
+  (fases fixas), uma luz de sol baixa com sombra + hemisférica, neblina só para profundidade. A câmera
+  anda em coordenadas esféricas em volta de um alvo — raio em espaço LOG, ângulos lineares, ease in-out
+  cúbico, keyframes monotônicos — e PARA três vezes (a água e o barco seguem vivos); toda mudança de
+  direção acontece numa parada (antecipação). Paleta reduzida; o vermelho (torii + vela) é o acento.
+  three.js r160: three.iife.js = cópia mecânica de ../_vendor/three.module.min.js (export{} ->
+  window.THREE) porque o Chromium bloqueia ES module via file:// (CORS). preserveDrawingBuffer; render
+  dentro de window.seek(t).
+-->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #gl { position: absolute; inset: 0; }
+  #grain { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="gl"></div>
+<canvas id="grain" width="960" height="540"></canvas>
+<script src="../../engine/lib.js"></script>
+<script src="three.iife.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, logLerp, rand } = window.CM;
+  const ease3 = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const D = {
+    duration: 8.04,
+    sky: "#efd8b4", water: "#2c5361", sand: "#e0c895", grass: "#7f8d52", rock: "#8c7560", pine: "#3c4f35",
+    wall: "#efe3cc", roof: "#4b3c36", accent: "#cf4325",
+    // câmera: alvo, raio (log), azimute e elevação (graus); paradas entre as viagens
+    cam: [
+      { t: 0.00, T: [2, 0, 8],     r: 55, az: 100, el: 24 },
+      { t: 2.20, T: [6, 1.8, 2],   r: 18, az: 125, el: 9 },
+      { t: 2.80, T: [6, 1.8, 2],   r: 18, az: 125, el: 9 },
+      { t: 4.70, T: [7, 1.8, -1],  r: 16, az: 40,  el: 8 },
+      { t: 5.30, T: [7, 1.8, -1],  r: 16, az: 40,  el: 8 },
+      { t: 7.30, T: [0, 0, -6],    r: 70, az: 60,  el: 30 },
+      { t: 8.04, T: [0, 0, -6],    r: 70, az: 60,  el: 30 }
+    ],
+    boat_speed: 3.0, boat_s0: 27.8, seed: 3,
+    // imobilidades: nas 3 paradas de câmera o tempo do mundo (água, barco, esteira) desacelera até parar
+    // (rampa de 0,24 s), segura ~15 q (as rampas quase-paradas somam ao congelado medido) e volta
+    holds: [[2.24, 2.80], [4.74, 5.30], [7.44, 8.04]], ramp: 0.24
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  document.documentElement.style.background = C.sky; document.body.style.background = C.sky;
+  const R = (i, k) => rand(C.seed * 977 + i * 17.31 + k * 131.7);
+  const TH = window.THREE;
+  // cores secundárias derivadas do CFG (luz, madeira, espuma): nenhuma cor fixa fora da paleta
+  const col = h => new TH.Color(h);
+  const mixC = (a, b, u) => col(a).lerp(col(b), u);
+  const PAL = {
+    sun: mixC(C.sky, C.accent, 0.10).lerp(col(C.sand), 0.25), hemiSky: col(C.sky), hemiGround: col(C.water),
+    wood: col(C.roof), hull: mixC(C.roof, C.rock, 0.35), beam: col(C.roof).multiplyScalar(0.55),
+    foam: mixC(C.sky, C.sand, 0.25), spec: col(C.sand).multiplyScalar(0.35)
+  };
+
+  const W = 1920, H = 1080;
+  const renderer = new TH.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1); renderer.setSize(W, H);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = TH.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;               // sombras de objetos estáticos: mapa calculado uma vez
+  renderer.toneMapping = TH.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.28;
+  document.getElementById('gl').appendChild(renderer.domElement);
+  const scene = new TH.Scene();
+  scene.background = new TH.Color(C.sky);
+  scene.fog = new TH.Fog(C.sky, 55, 175);
+  const camera = new TH.PerspectiveCamera(38, W / H, 0.5, 400);
+
+  // luz: sol baixo e quente + hemisférica (céu creme / chão azul-petróleo)
+  const sun = new TH.DirectionalLight(PAL.sun, 2.6);
+  sun.position.set(60, 38, -30); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 220 });
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+  scene.add(sun);
+  scene.add(new TH.HemisphereLight(PAL.hemiSky, PAL.hemiGround, 1.15));
+
+  // ---------- água: plano facetado, ondas = soma de senoides de fase fixa ----------
+  const WG = new TH.PlaneGeometry(260, 260, 130, 130); WG.rotateX(-Math.PI / 2);   // célula de 2 u: toda onda abaixo tem λ ≥ 8 u
+  const water = new TH.Mesh(WG.toNonIndexed(), new TH.MeshPhongMaterial({ color: C.water, flatShading: true, shininess: 70, specular: PAL.spec }));
+  water.receiveShadow = true; scene.add(water);
+  const wpos = water.geometry.attributes.position;
+  const base = Float32Array.from(wpos.array);
+  const WAVES = [[0.22, 0.21, 0.08, 1.3, 0.0], [0.14, -0.12, 0.25, 1.9, 1.7], [0.08, 0.32, -0.28, 2.6, 4.1],
+                 [0.09, 0.62, 0.35, 2.4, 0.9], [0.06, -0.41, 0.63, 2.9, 2.6]];            // ondulação curta (λ ≈ 9 u): facetas com brilho
+  const waveH = (x, z, t) => WAVES.reduce((h, [a, kx, kz, w, p]) => h + a * Math.sin(kx * x + kz * z + w * t + p), 0);
+  function updateWater(t) {
+    for (let i = 0; i < wpos.count; i++) { const x = base[i * 3], z = base[i * 3 + 2]; wpos.array[i * 3 + 1] = waveH(x, z, t); }
+    wpos.needsUpdate = true; water.geometry.computeVertexNormals();
+  }
+
+  // ---------- ilhas: campo de altura semeado, cor por altura e inclinação (face chapada) ----------
+  const cSand = new TH.Color(C.sand), cGrass = new TH.Color(C.grass), cRock = new TH.Color(C.rock);
+  const ISL = [
+    { x: -22, z: -12, r: 19, h: 7.5, s: 1 }, { x: 20, z: -32, r: 13, h: 6.0, s: 2 }, { x: 32, z: 15, r: 8.5, h: 3.4, s: 3 },
+    { x: -30, z: 38, r: 10, h: 4.0, s: 4 }, { x: -46, z: 12, r: 12, h: 5.0, s: 5 }, { x: 52, z: -8, r: 10, h: 4.4, s: 6 }
+  ];
+  function islandH(I, x, z) {
+    const dx = (x - I.x) / I.r, dz = (z - I.z) / I.r;
+    const ang = Math.atan2(dz, dx);
+    const wob = 1 + 0.16 * Math.sin(3 * ang + I.s) + 0.08 * Math.sin(5 * ang + 2 * I.s);   // contorno irregular
+    const d = Math.hypot(dx, dz) / wob;
+    const f = Math.max(0, 1 - d * d);
+    const n = 0.18 * Math.sin(x * 0.55 + I.s) * Math.sin(z * 0.47 - I.s) + 0.12 * Math.sin(x * 1.3 + z * 0.9 + I.s * 2);
+    return I.h * Math.pow(f, 1.25) * (1 + n) - 0.55;
+  }
+  const trees = [], houses = [];
+  ISL.forEach((I, k) => {
+    const n = Math.round(I.r * 2.2);
+    const g = new TH.PlaneGeometry(I.r * 2.4, I.r * 2.4, n, n); g.rotateX(-Math.PI / 2);
+    const geo = g.toNonIndexed(); const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i) + I.x, z = p.getZ(i) + I.z; p.setXYZ(i, x, islandH(I, x, z), z); }
+    geo.computeVertexNormals();
+    const col = new Float32Array(p.count * 3);
+    for (let f = 0; f < p.count; f += 3) {
+      const y = (p.getY(f) + p.getY(f + 1) + p.getY(f + 2)) / 3;
+      const ny = geo.attributes.normal.getY(f);
+      const c = y < 0.35 ? cSand : (ny < 0.72 ? cRock : cGrass);
+      const j = 0.94 + 0.10 * R(k * 5000 + f, 1);
+      for (let v = 0; v < 3; v++) { col[(f + v) * 3] = c.r * j; col[(f + v) * 3 + 1] = c.g * j; col[(f + v) * 3 + 2] = c.b * j; }
+    }
+    geo.setAttribute('color', new TH.BufferAttribute(col, 3));
+    const m = new TH.Mesh(geo, new TH.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    // pinheiros nas partes de capim pouco inclinadas; casas na orla
+    for (let i = 0; i < I.r * 7; i++) {
+      const a = R(k * 131 + i, 2) * Math.PI * 2, rr = Math.sqrt(R(k * 131 + i, 3)) * I.r * 0.8;
+      const x = I.x + Math.cos(a) * rr, z = I.z + Math.sin(a) * rr, y = islandH(I, x, z);
+      const e = 0.35, sy = islandH(I, x + e, z) - islandH(I, x - e, z), sz = islandH(I, x, z + e) - islandH(I, x, z - e);
+      if (y < 0.7 || Math.hypot(sy, sz) > 0.55) continue;
+      if (R(k * 131 + i, 4) < 0.16 && y < 2.2 && houses.length < 26) houses.push({ x, y, z, rot: R(k * 131 + i, 5) * Math.PI, s: 0.8 + 0.5 * R(k * 131 + i, 6) });
+      else trees.push({ x, y, z, s: 0.7 + 0.6 * R(k * 131 + i, 7) });
+    }
+  });
+  // pinheiros: 2 cones + tronco (InstancedMesh)
+  const pineMat = new TH.MeshLambertMaterial({ color: C.pine, flatShading: true });
+  const trunkMat = new TH.MeshLambertMaterial({ color: PAL.wood, flatShading: true });
+  const coneA = new TH.InstancedMesh(new TH.ConeGeometry(0.9, 1.9, 6), pineMat, trees.length);
+  const coneB = new TH.InstancedMesh(new TH.ConeGeometry(0.65, 1.5, 6), pineMat, trees.length);
+  const trunk = new TH.InstancedMesh(new TH.CylinderGeometry(0.12, 0.16, 0.9, 5), trunkMat, trees.length);
+  const M4 = new TH.Matrix4(), Q = new TH.Quaternion(), V = new TH.Vector3(), SC = new TH.Vector3();
+  trees.forEach((tr, i) => {
+    Q.setFromAxisAngle(new TH.Vector3(0, 1, 0), R(i, 8) * 6.28); SC.set(tr.s, tr.s, tr.s);
+    M4.compose(V.set(tr.x, tr.y + 0.45 * tr.s, tr.z), Q, SC); trunk.setMatrixAt(i, M4);
+    M4.compose(V.set(tr.x, tr.y + 1.55 * tr.s, tr.z), Q, SC); coneA.setMatrixAt(i, M4);
+    M4.compose(V.set(tr.x, tr.y + 2.45 * tr.s, tr.z), Q, SC); coneB.setMatrixAt(i, M4);
+  });
+  for (const im of [coneA, coneB, trunk]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); }
+  // casas: caixa + telhado de duas águas
+  const wallMat = new TH.MeshLambertMaterial({ color: C.wall, flatShading: true });
+  const roofMat = new TH.MeshLambertMaterial({ color: C.roof, flatShading: true });
+  const box = new TH.InstancedMesh(new TH.BoxGeometry(1.5, 0.9, 1.1), wallMat, houses.length);
+  const roofG = new TH.CylinderGeometry(0.75, 0.75, 1.8, 3); roofG.rotateZ(Math.PI / 2); roofG.scale(1, 0.62, 1.05);
+  const roof = new TH.InstancedMesh(roofG, roofMat, houses.length);
+  houses.forEach((hs, i) => {
+    Q.setFromAxisAngle(new TH.Vector3(0, 1, 0), hs.rot); SC.set(hs.s, hs.s, hs.s);
+    M4.compose(V.set(hs.x, hs.y + 0.45 * hs.s, hs.z), Q, SC); box.setMatrixAt(i, M4);
+    M4.compose(V.set(hs.x, hs.y + 1.12 * hs.s, hs.z), Q, SC); roof.setMatrixAt(i, M4);
+  });
+  for (const im of [box, roof]) { im.castShadow = true; im.receiveShadow = true; scene.add(im); }
+
+  // ---------- torii dentro d'água (acento) ----------
+  const accMat = new TH.MeshLambertMaterial({ color: C.accent, flatShading: true });
+  const darkMat = new TH.MeshLambertMaterial({ color: PAL.beam, flatShading: true });
+  const torii = new TH.Group();
+  for (const sx of [-1.9, 1.9]) { const pl = new TH.Mesh(new TH.CylinderGeometry(0.26, 0.3, 5.0, 10), accMat); pl.position.set(sx, 1.9, 0); torii.add(pl); }
+  const kasagi = new TH.Mesh(new TH.BoxGeometry(6.2, 0.36, 0.62), darkMat); kasagi.position.set(0, 4.55, 0); torii.add(kasagi);
+  const shimaki = new TH.Mesh(new TH.BoxGeometry(5.6, 0.34, 0.5), accMat); shimaki.position.set(0, 4.2, 0); torii.add(shimaki);
+  const nuki = new TH.Mesh(new TH.BoxGeometry(4.9, 0.26, 0.36), accMat); nuki.position.set(0, 3.2, 0); torii.add(nuki);
+  const gakuzuka = new TH.Mesh(new TH.BoxGeometry(0.3, 1.0, 0.3), accMat); gakuzuka.position.set(0, 3.7, 0); torii.add(gakuzuka);
+  torii.position.set(6, -0.5, 2); torii.rotation.y = 0.35;
+  torii.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(torii);
+
+  // ---------- barco a vela + esteira ----------
+  const boat = new TH.Group();
+  const hullG = new TH.BoxGeometry(2.6, 0.5, 0.95); const hp = hullG.attributes.position;
+  for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), y = hp.getY(i); if (x > 0.8) hp.setZ(i, hp.getZ(i) * 0.25); if (y < 0) hp.setZ(i, hp.getZ(i) * 0.6); }
+  hullG.computeVertexNormals();
+  const hull = new TH.Mesh(hullG, new TH.MeshLambertMaterial({ color: PAL.hull, flatShading: true })); hull.position.y = 0.2; boat.add(hull);
+  const mast = new TH.Mesh(new TH.CylinderGeometry(0.05, 0.07, 2.8, 6), trunkMat); mast.position.set(0.1, 1.7, 0); boat.add(mast);
+  // vela com BOJO: leque de 3 triângulos em torno de um vértice central empurrado para fora (+z).
+  // Uma vela de 1 triângulo plano some quando vista de quina (aresta = linha invisível) — com o
+  // bojo, alguma face sempre tem área projetada, de qualquer azimute da câmera.
+  const SA = [0.18, 0.55, 0], SB = [0.18, 3.0, 0], SCv = [1.55, 0.7, 0.12];
+  const SM = [(SA[0] + SB[0] + SCv[0]) / 3, (SA[1] + SB[1] + SCv[1]) / 3, 0.30];
+  const sailG = new TH.BufferGeometry();
+  sailG.setAttribute('position', new TH.Float32BufferAttribute([
+    ...SA, ...SB, ...SM,
+    ...SB, ...SCv, ...SM,
+    ...SCv, ...SA, ...SM], 3)); sailG.computeVertexNormals();
+  const sail = new TH.Mesh(sailG, new TH.MeshLambertMaterial({ color: C.accent, side: TH.DoubleSide, flatShading: true })); boat.add(sail);
+  // o barco não projeta sombra: o mapa de sombra estático continua exato em todos os quadros
+  scene.add(boat);
+  const route = new TH.CatmullRomCurve3([[-2, 0, 40], [1, 0, 24], [5, 0, 12], [10, 0, 3], [14, 0, -9], [18, 0, -20], [22, 0, -30]].map(a => new TH.Vector3(...a)), false, 'centripetal');
+  const RL = route.getLength();
+  const boatU = t => clamp((C.boat_s0 + C.boat_speed * t) / RL, 0, 1);
+  const NW = 36;
+  const wakeGeo = new TH.BufferGeometry();
+  wakeGeo.setAttribute('position', new TH.BufferAttribute(new Float32Array(NW * 2 * 6 * 3), 3));
+  wakeGeo.setAttribute('color', new TH.BufferAttribute(new Float32Array(NW * 2 * 6 * 3), 3));
+  const wake = new TH.Mesh(wakeGeo, new TH.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }));
+  scene.add(wake);
+  const waterC = new TH.Color(C.water), foamC = PAL.foam;
+  function updateBoat(t) {
+    const u = boatU(t), p = route.getPointAt(u), tg = route.getTangentAt(u);
+    boat.position.set(p.x, waveH(p.x, p.z, t) * 0.8 - 0.05, p.z);
+    boat.rotation.set(0.05 * Math.sin(t * 1.7), Math.atan2(-tg.z, tg.x), 0.06 * Math.sin(t * 1.3 + 0.7));
+    // esteira: V de espuma atrás do barco, afinando e sumindo com a idade
+    const pa = wakeGeo.attributes.position.array, ca = wakeGeo.attributes.color.array;
+    let o = 0;
+    for (let side = -1; side <= 1; side += 2) for (let i = 0; i < NW; i++) {
+      const age0 = i * 0.07, age1 = (i + 1) * 0.07;
+      const u0 = clamp(u - age0 * C.boat_speed / RL), u1 = clamp(u - age1 * C.boat_speed / RL);
+      const q0 = route.getPointAt(u0), q1 = route.getPointAt(u1), n0 = route.getTangentAt(u0), n1 = route.getTangentAt(u1);
+      const s0 = 0.4 + age0 * 0.9, s1 = 0.4 + age1 * 0.9, w = 0.10;
+      const P = (q, n, s, off) => [q.x - n.z * side * (s + off) - n.x * 1.1, waveH(q.x, q.z, t) + 0.14, q.z + n.x * side * (s + off) - n.z * 1.1];
+      const A = P(q0, n0, s0, 0), B = P(q0, n0, s0, w * (1 + age0)), Cc = P(q1, n1, s1, 0), Dd = P(q1, n1, s1, w * (1 + age1));
+      for (const v of [A, B, Cc, B, Dd, Cc]) { pa[o] = v[0]; pa[o + 1] = v[1]; pa[o + 2] = v[2]; o += 3; }
+      const k0 = Math.max(0, 1 - age0 / (NW * 0.07)), k1 = Math.max(0, 1 - age1 / (NW * 0.07));
+      const cols = [k0, k0, k1, k0, k1, k1];
+      for (let v = 0; v < 6; v++) { const k = cols[v], j = (o / 3 - 6 + v) * 3;
+        ca[j] = lerp(waterC.r, foamC.r, k); ca[j + 1] = lerp(waterC.g, foamC.g, k); ca[j + 2] = lerp(waterC.b, foamC.b, k); }
+    }
+    wakeGeo.attributes.position.needsUpdate = true; wakeGeo.attributes.color.needsUpdate = true;
+  }
+
+  // ---------- câmera: esféricas em volta do alvo, raio em log, ease in-out cúbico entre keyframes ----------
+  const K = C.cam;
+  function camAt(t) {
+    let a = K[0], b = K[0], u = 0;
+    for (let i = 0; i < K.length - 1; i++) if (t >= K[i].t) { a = K[i]; b = K[i + 1]; u = ease3(clamp(inv(K[i].t, K[i + 1].t, t))); }
+    if (t >= K[K.length - 1].t) { a = b = K[K.length - 1]; u = 0; }
+    const T = a.T.map((v, j) => lerp(v, b.T[j], u)), r = logLerp(a.r, b.r, u);
+    const az = lerp(a.az, b.az, u) * Math.PI / 180, el = lerp(a.el, b.el, u) * Math.PI / 180;
+    return { pos: [T[0] + r * Math.cos(el) * Math.cos(az), T[1] + r * Math.sin(el), T[2] + r * Math.cos(el) * Math.sin(az)], T };
+  }
+
+  // grão fixo (≤ 7/255)
+  { const g = document.getElementById('grain'), gx = g.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.61 + 41) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 6; }
+    gx.putImageData(id, 0, 0); }
+
+  // tempo do mundo τ(t) = ∫ taxa(t) dt; taxa = 1 fora, 0 dentro dos holds, rampa suave (smoothstep) de C.ramp s
+  // antes/depois. Integração numérica fixa (passo de 2 ms) — função pura de t.
+  const smooth01 = x => { const u = clamp(x); return u * u * (3 - 2 * u); };
+  function rate(t) {
+    let r = 1;
+    for (const [a, b] of C.holds) {
+      if (t >= a && t <= b) return 0;
+      if (t > a - C.ramp && t < a) r = Math.min(r, 1 - smooth01((t - (a - C.ramp)) / C.ramp));
+      if (t > b && t < b + C.ramp) r = Math.min(r, smooth01((t - b) / C.ramp));
+    }
+    return r;
+  }
+  function worldTime(t) {
+    const h = 0.002; let tau = 0;
+    const n = Math.floor(t / h);
+    for (let i = 0; i < n; i++) tau += rate((i + 0.5) * h) * h;
+    tau += rate((n * h + t) / 2) * (t - n * h);
+    return tau;
+  }
+  window.seek = function (t) {
+    const tau = worldTime(t);
+    updateWater(tau);
+    updateBoat(tau);
+    const c = camAt(t);
+    camera.position.set(...c.pos); camera.lookAt(c.T[0], c.T[1], c.T[2]);
+    renderer.render(scene, camera);
+  };
+
+  renderer.shadowMap.needsUpdate = true;               // mapa de sombra estático: um cálculo só
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

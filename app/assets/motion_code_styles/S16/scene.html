@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S16 · iso-diorama-route — explicativo-diagrama (FACTS S16, lote B).
+  Um único diorama isométrico (projeção verdadeira em canvas, três tons fixos por face, SEM contorno).
+  Um SUJEITO de acento ("o prompt") com anel "você está aqui" percorre a rota tracejada em um take só:
+  a câmera abre colada na estação 01 e segue o sujeito; cada estação nasce do tabuleiro quando a rota
+  chega nela e faz UMA ação (datacenter: CUTAWAY — a pele desliza pela normal e some, ficam os aros
+  hachurados e os 3 racks-isotype; modelo: as camadas sobem em sequência; resposta: o balão acende).
+  Estação = número + rótulo + uma ação curta. No pico, o diorama dessatura exceto o sujeito (rótulos seguem legíveis). Fecha com
+  pull-back (zoom puro, centro de semelhança calculado) até o mapa virar um infográfico com título.
+  Tudo é função de t via window.seek(t) — canvas redesenhado inteiro a cada seek.
+  Migrada para o _kit (28/09): cores de rótulo por KIT.theme (contraste WCAG >= 4,5 medido em
+  qualquer tema do CFG — numeral via onAccent, texto de etiqueta via onCard, secundários via soft);
+  título por KIT.fitText (medida real); micro-vida do anel "você está aqui" por KIT.pulse/pulsePx
+  (raio e alfa em fases complementares, período 1,12 s) — nenhuma janela de leitura vira hold
+  morto >20 quadros.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "JetBrainsMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f1e9d8; }
+  #cv { position: absolute; inset: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, spring, sp, P, easeOut, logLerp, rand } = window.CM;
+  const KIT = window.KIT;
+  const easeInOut = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;   // cúbico: sem caudas mortas
+  const D = {
+    duration: 7.88,
+    title: "COMO UM PROMPT VIRA RESPOSTA",
+    tag: "esquema ilustrativo",
+    subject_label: "o prompt",
+    stations: [
+      { id: "01", name: "PROMPT",     action: "sai do app",          bx: 4,    by: 15,   kind: "laptop" },
+      { id: "02", name: "DATACENTER", action: "chega ao servidor",   bx: 7.5,  by: 7,    kind: "dc" },
+      { id: "03", name: "MODELO",     action: "gera a resposta",     bx: 14,   by: 13,   kind: "model" },
+      { id: "04", name: "RESPOSTA",   action: "volta para a tela",   bx: 16,   by: 4.5,  kind: "phone" }
+    ],
+    // pernas do sujeito [partida, chegada]; a rota se desenha 0,10 s antes de cada partida e corre à frente
+    legs: [[0.30, 1.00], [2.18, 2.88], [4.04, 4.74]],
+    pull: [5.94, 6.94], title_in: 6.66,
+    cam_s: 2.0, wide_s: 0.94,
+    paper: "#f1e9d8", ink: "#33291a", accent: "#cf4a1f",
+    boardTop: "#e6d7b6", boardL: "#cfbc97", boardR: "#b6a27d"
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  document.body.style.background = C.paper;
+  // paleta de rótulos derivada com contraste garantido (>= 4,5) em QUALQUER tema do CFG
+  const THEME = KIT.theme({ paper: C.paper, ink: C.ink, accent: C.accent });
+
+  const cv = document.getElementById('cv'), g = cv.getContext('2d');
+  const U = 47;
+  const CA = Math.cos(Math.PI / 6), SA = Math.sin(Math.PI / 6);
+  const iso = (x, y, z) => ({ X: (x - y) * CA * U, Y: (x + y) * SA * U - (z || 0) * U * 0.92 });
+
+  // ---------- rota em L pela grade ----------
+  const S = C.stations;
+  const route = [[S[0].bx, S[0].by]];
+  for (let i = 1; i < S.length; i++) { route.push([S[i].bx, S[i - 1].by]); route.push([S[i].bx, S[i].by]); }
+  const segLen = [], cum = [0];
+  for (let i = 0; i < route.length - 1; i++) {
+    const l = Math.hypot(route[i + 1][0] - route[i][0], route[i + 1][1] - route[i][1]);
+    segLen.push(l); cum.push(cum[i] + l);
+  }
+  const stopLen = S.map((s, i) => cum[i * 2]);
+  function pointAt(len) {
+    const L = clamp(len, 0, cum[cum.length - 1]);
+    for (let i = 0; i < segLen.length; i++)
+      if (L <= cum[i + 1] || i === segLen.length - 1) { const u = segLen[i] ? (L - cum[i]) / segLen[i] : 0;
+        return [lerp(route[i][0], route[i + 1][0], u), lerp(route[i][1], route[i + 1][1], u)]; }
+    return route[route.length - 1];
+  }
+  const legs = C.legs.map((l, i) => ({ t0: l[0], t1: l[1], a: stopLen[i], b: stopLen[i + 1] }));
+  const pre = 0.10;                                          // a rota sai junto com o sujeito (0,10 s antes)
+  function subjectLen(t) {
+    let L = stopLen[0];
+    for (const lg of legs) { if (t >= lg.t1) L = lg.b; else if (t > lg.t0) L = lerp(lg.a, lg.b, easeInOut(inv(lg.t0, lg.t1, t))); }
+    return L;
+  }
+  function drawnLen(t) {                                   // a rota corre à frente do sujeito
+    let L = 0;
+    for (const lg of legs) if (t > lg.t0 - pre) L = lerp(lg.a, lg.b, easeOut(clamp(inv(lg.t0 - pre, lg.t0 + 0.12, t))));
+    return L;
+  }
+  // estação i nasce quando a rota começa a correr até ela (i >= 1); a 01 já está pronta no quadro 0
+  const popT = S.map((s, i) => i === 0 ? -9 : legs[i - 1].t0 - pre + 0.10);
+  const arriveT = S.map((s, i) => i === 0 ? -9 : legs[i - 1].t1);
+
+  // ---------- câmera: segue o sujeito em escala constante; pull-back = zoom puro ----------
+  const scr0 = { x: 960, y: 560 };
+  function camFocus(t) { const [x, y] = pointAt(subjectLen(t)); return iso(x, y, 0); }
+  const wideF = iso(10, 9.6, 0);
+  const s1 = C.cam_s, s2 = C.wide_s;
+  function cam(t) {
+    const [p0, p1] = C.pull;
+    if (t < p0) { const F = camFocus(t); return { s: s1, ox: scr0.x - s1 * F.X, oy: scr0.y - s1 * F.Y }; }
+    const F1 = camFocus(p0);
+    const o1 = { x: scr0.x - s1 * F1.X, y: scr0.y - s1 * F1.Y }, o2 = { x: scr0.x - s2 * wideF.X, y: scr0.y - s2 * wideF.Y };
+    const k = s2 / s1, R = { x: (o2.x - k * o1.x) / (1 - k), y: (o2.y - k * o1.y) / (1 - k) };
+    const s = logLerp(s1, s2, easeInOut(inv(p0, p1, t)));
+    return { s, ox: R.x + (s / s1) * (o1.x - R.x), oy: R.y + (s / s1) * (o1.y - R.y) };
+  }
+
+  // ---------- cor: 3 tons por face + dessaturação no pico ----------
+  const hex2rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  let DESAT = 0;
+  function col(h, keep) {
+    const [r, gg, b] = hex2rgb(h);
+    if (!DESAT || keep) return `rgb(${r},${gg},${b})`;
+    const grey = 0.32 * r + 0.5 * gg + 0.18 * b, m = DESAT * 0.84;
+    return `rgb(${Math.round(lerp(r, grey, m))},${Math.round(lerp(gg, grey, m))},${Math.round(lerp(b, grey, m))})`;
+  }
+  // ---------- paleta derivada do CFG: nenhuma cor fixa fora de paper/ink/accent/board* ----------
+  const toHex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const mixH = (a, b, u) => { const A = hex2rgb(a), B = hex2rgb(b); return toHex(A.map((v, i) => v + (B[i] - v) * u)); };
+  const shadeH = (a, k) => toHex(hex2rgb(a).map(v => v * k));
+  const rgbaH = (a, al) => { const A = hex2rgb(a); return `rgba(${A[0]},${A[1]},${A[2]},${al})`; };
+  const T3 = (top, r, l) => [top, r, l];
+  const K = {
+    base: T3(shadeH(C.boardTop, 0.965), shadeH(C.boardL, 0.955), shadeH(C.boardR, 0.925)),
+    shell: T3(mixH(C.boardTop, C.paper, 0.35), mixH(C.boardL, C.paper, 0.25), mixH(C.boardR, C.paper, 0.15)),
+    mid1: T3(mixH(C.boardTop, C.ink, 0.10), mixH(C.boardL, C.ink, 0.12), mixH(C.boardR, C.ink, 0.14)),
+    mid2: T3(mixH(C.boardTop, C.ink, 0.18), mixH(C.boardL, C.ink, 0.21), mixH(C.boardR, C.ink, 0.24)),
+    lid: T3(mixH(C.ink, C.boardTop, 0.46), mixH(C.ink, C.boardTop, 0.30), mixH(C.ink, C.boardTop, 0.20)),
+    dark: T3(mixH(C.ink, C.boardTop, 0.28), mixH(C.ink, C.boardTop, 0.16), mixH(C.ink, C.boardTop, 0.07)),
+    screen: mixH(C.paper, C.boardTop, 0.10), hatch: mixH(C.ink, C.boardR, 0.30), route: mixH(C.ink, C.boardTop, 0.10),
+    chip: mixH(C.boardTop, C.ink, 0.14), sub: T3(C.accent, shadeH(C.accent, 0.80), shadeH(C.accent, 0.68)),
+    // rótulos: cores do KIT.theme — contraste medido >= 4,5 mesmo com paper<->ink trocados
+    // (ação e selo desenham sobre cartela labelBg com THEME.onCard)
+    labelBg: THEME.card, labelId: THEME.onAccent, shadow: mixH(C.ink, C.boardR, 0.40)
+  };
+  function quad(p1, p2, p3, p4, fill) {
+    g.beginPath(); g.moveTo(p1.X, p1.Y); g.lineTo(p2.X, p2.Y); g.lineTo(p3.X, p3.Y); g.lineTo(p4.X, p4.Y);
+    g.closePath(); g.fillStyle = fill; g.fill();
+  }
+  function box(x, y, z, dx, dy, dz, top, right, left, keep) {
+    const A = iso(x, y, z + dz), B = iso(x + dx, y, z + dz), Cc = iso(x + dx, y + dy, z + dz), Dd = iso(x, y + dy, z + dz);
+    const B0 = iso(x + dx, y, z), C0 = iso(x + dx, y + dy, z), D0 = iso(x, y + dy, z);
+    quad(A, B, Cc, Dd, col(top, keep)); quad(B, B0, C0, Cc, col(right, keep)); quad(Dd, Cc, C0, D0, col(left, keep));
+  }
+  function shadowRect(x, y, dx, dy, alpha) {
+    quad(iso(x + 0.18, y + 0.18, 0.01), iso(x + dx + 0.3, y + 0.18, 0.01), iso(x + dx + 0.3, y + dy + 0.3, 0.01),
+         iso(x + 0.18, y + dy + 0.3, 0.01), rgbaH(K.shadow, alpha));
+  }
+
+  // ---------- estações ----------
+  function drawStation(st, i, t) {
+    const k = clamp(sp(t, popT[i], P.SOFT));
+    if (k <= 0.001) return;
+    const px = st.bx, py = st.by, z = k;
+    const arr = t - arriveT[i];
+    if (st.kind === 'laptop') {
+      shadowRect(px - 0.9, py - 0.7, 1.8, 1.4, 0.16 * k);
+      box(px - 0.9, py - 0.7, 0, 1.8, 1.4, 0.22 * z, ...K.base);
+      box(px - 0.85, py - 0.7, 0.22 * z, 0.12, 1.4, 0.92 * z, ...K.lid);
+      quad(iso(px - 0.73, py - 0.56, 0.32 * z), iso(px - 0.73, py + 0.56, 0.32 * z), iso(px - 0.73, py + 0.56, 1.02 * z), iso(px - 0.73, py - 0.56, 1.02 * z), col(K.screen));
+      quad(iso(px - 0.72, py - 0.42, 0.80 * z), iso(px - 0.72, py + 0.1, 0.80 * z), iso(px - 0.72, py + 0.1, 0.62 * z), iso(px - 0.72, py - 0.42, 0.62 * z), col(K.lid[1]));
+    }
+    if (st.kind === 'dc') {
+      shadowRect(px - 1.6, py - 1.2, 3.2, 2.4, 0.18 * k);
+      box(px - 1.6, py - 1.2, 0, 3.2, 2.4, 0.14 * z, ...K.base);
+      const cut = clamp(sp(t, arriveT[i] + 0.02, P.SLOW));        // CUTAWAY na chegada
+      for (let r = 0; r < 3; r++) {
+        const rx = px - 1.05 + r * 0.78;
+        box(rx, py - 0.55, 0.14 * z, 0.5, 1.05, 1.18 * z, ...K.dark);
+        for (let l = 0; l < 4; l++) {                                  // frestas de ventilação: tom do próprio rack
+          const a = iso(rx + 0.51, py - 0.42 + l * 0.22, 0.42 * z), b = iso(rx + 0.51, py - 0.30 + l * 0.22, 0.42 * z),
+                c = iso(rx + 0.51, py - 0.30 + l * 0.22, 1.02 * z), d = iso(rx + 0.51, py - 0.42 + l * 0.22, 1.02 * z);
+          quad(a, b, c, d, col(K.dark[2]));
+        }
+      }
+      const lift = cut * 1.9, fade = 1 - clamp(cut * 1.25);
+      if (fade > 0.01) { g.globalAlpha = fade;
+        box(px - 1.6, py - 1.2, (0.14 + lift) * z, 3.2, 2.4, 1.5 * z, ...K.shell); g.globalAlpha = 1; }
+      if (cut > 0.15) {
+        g.strokeStyle = col(K.hatch); g.lineWidth = 3.4; g.lineCap = 'round';
+        const rim = [[px - 1.6, py - 1.2], [px + 1.6, py - 1.2], [px + 1.6, py + 1.2], [px - 1.6, py + 1.2]];
+        g.globalAlpha = clamp(cut * 1.4) * 0.9;
+        for (let e = 0; e < 4; e++) { const a = rim[e], b = rim[(e + 1) % 4];
+          for (let h = 1; h < 9; h++) { const u = h / 9, hx = lerp(a[0], b[0], u), hy = lerp(a[1], b[1], u);
+            const p1 = iso(hx - 0.11, hy - 0.11, 0.15 * z), p2 = iso(hx + 0.11, hy + 0.11, 0.52 * z);
+            g.beginPath(); g.moveTo(p1.X, p1.Y); g.lineTo(p2.X, p2.Y); g.stroke(); } }
+        g.globalAlpha = 1; g.lineCap = 'butt';
+      }
+    }
+    if (st.kind === 'model') {
+      shadowRect(px - 1.0, py - 1.0, 2.0, 2.0, 0.17 * k);
+      // ação: as camadas sobem em sequência quando o sujeito chega (mola suave, sem quicar)
+      const tier = j => 0.16 * (clamp(sp(arr, j * 0.05, P.FAST)) - clamp(sp(arr, 0.16 + j * 0.05, P.FAST)));
+      const T = [[1.0, 0.5, ...K.base], [0.72, 0.5, ...K.mid1], [0.44, 0.5, ...K.mid2], [0.2, 0.42, ...K.lid]];
+      let zz = 0;
+      T.forEach(([h, dz, a, b, c], j) => { const lift = tier(j);
+        box(px - h, py - h, (zz + lift) * z, 2 * h, 2 * h, dz * z, a, b, c); zz += dz; });
+    }
+    if (st.kind === 'phone') {
+      shadowRect(px - 0.5, py - 0.85, 1.0, 1.7, 0.16 * k);
+      box(px - 0.5, py - 0.85, 0, 1.0, 1.7, 0.16 * z, ...K.base);
+      box(px - 0.38, py - 0.6, 0.16 * z, 0.18, 1.2, 1.55 * z, ...K.dark);
+      quad(iso(px - 0.19, py - 0.5, 0.34 * z), iso(px - 0.19, py + 0.5, 0.34 * z), iso(px - 0.19, py + 0.5, 1.56 * z), iso(px - 0.19, py - 0.5, 1.56 * z), col(K.screen));
+      const on = clamp(sp(t, arriveT[i] + 0.04, P.SLOW));
+      if (on > 0.02) {
+        g.globalAlpha = on;
+        quad(iso(px - 0.18, py - 0.38, 1.30 * z), iso(px - 0.18, py + 0.3, 1.30 * z), iso(px - 0.18, py + 0.3, 1.06 * z), iso(px - 0.18, py - 0.38, 1.06 * z), col(C.accent, true));
+        quad(iso(px - 0.18, py - 0.38, 0.96 * z), iso(px - 0.18, py + 0.12, 0.96 * z), iso(px - 0.18, py + 0.12, 0.84 * z), iso(px - 0.18, py - 0.38, 0.84 * z), col(K.chip));
+        g.globalAlpha = 1;
+      }
+    }
+  }
+
+  // ---------- rótulos (tamanho constante na tela, presos dentro do quadro) ----------
+  const q = x => Math.round(x * 2) / 2;
+  function label(st, i, u, c) {
+    if (u <= 0.01) return;
+    const p = iso(st.bx, st.by, 2.4);
+    let X = c.ox + c.s * p.X, Y = c.oy + c.s * p.Y - 70 - lerp(14, 0, u);
+    const vis = u;
+    if (vis <= 0.01) return;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = vis;
+    g.font = '660 42px Archivo';
+    const w = g.measureText(st.name).width + 96;
+    g.font = '500 28px JetBrainsMono';
+    const aw = g.measureText(st.action).width + 28;
+    const W = Math.max(w, aw);
+    X = clamp(X, 36 + W / 2, 1884 - W / 2); Y = clamp(Y, 52, 1080 - 150);
+    X = q(X); Y = q(Y);
+    g.fillStyle = rgbaH(C.ink, 0.14); g.fillRect(X - w / 2 + 3, Y - 33 + 4, w, 66);
+    g.fillStyle = col(K.labelBg, true); g.fillRect(X - w / 2, Y - 33, w, 66);
+    g.fillStyle = col(C.accent, true); g.fillRect(X - w / 2, Y - 33, 56, 66);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = col(K.labelId, true); g.font = '700 28px JetBrainsMono'; g.fillText(st.id, X - w / 2 + 28, Y + 2);
+    g.fillStyle = col(THEME.onCard, true); g.font = '660 42px Archivo'; g.fillText(st.name, X + 28, Y + 1);
+    // ação: uma linha curta embaixo do rótulo, SOBRE CARTELA (onCard/card: contraste
+    // medido >= 4,5 em qualquer tema — solta sobre o tabuleiro media 1,76:1 no escuro)
+    g.font = '500 28px JetBrainsMono';
+    g.fillStyle = rgbaH(C.ink, 0.14); g.fillRect(X - aw / 2 + 3, Y + 46, aw, 40);
+    g.fillStyle = col(K.labelBg, true); g.fillRect(X - aw / 2, Y + 42, aw, 40);
+    g.fillStyle = col(THEME.onCard, true);
+    g.fillText(st.action, X, Y + 63);
+    g.restore();
+  }
+
+  await document.fonts.load('660 42px Archivo'); await document.fonts.load('700 28px JetBrainsMono');
+  await document.fonts.load('740 58px Archivo'); await document.fonts.load('500 28px JetBrainsMono');
+  await document.fonts.load('600 28px JetBrainsMono');
+
+  // grão fixo (papel)
+  const grain = document.createElement('canvas'); grain.width = 960; grain.height = 540;
+  { const gx = grain.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.67 + 13) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 7; }
+    gx.putImageData(id, 0, 0); }
+
+  window.seek = function (t) {
+    const c = cam(t);
+    const tArr = arriveT[S.length - 1];
+    DESAT = clamp(inv(tArr, tArr + 0.36, t)) * (1 - clamp(inv(C.pull[0], C.pull[0] + 0.5, t)));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = C.paper; g.fillRect(0, 0, 1920, 1080);
+    g.setTransform(c.s, 0, 0, c.s, c.ox, c.oy);
+    // tabuleiro (losango com espessura: 3 tons)
+    const TH = 0.55;
+    const A = iso(0, 0, 0), B = iso(20, 0, 0), Cc = iso(20, 20, 0), Dd = iso(0, 20, 0);
+    quad(B, iso(20, 0, -TH), iso(20, 20, -TH), Cc, col(C.boardR));
+    quad(Dd, Cc, iso(20, 20, -TH), iso(0, 20, -TH), col(C.boardL));
+    quad(A, B, Cc, Dd, col(C.boardTop));
+    g.strokeStyle = rgbaH(K.shadow, 0.09); g.lineWidth = 1.2;
+    for (let i = 2; i < 20; i += 2) {
+      let p1 = iso(i, 0, 0.01), p2 = iso(i, 20, 0.01); g.beginPath(); g.moveTo(p1.X, p1.Y); g.lineTo(p2.X, p2.Y); g.stroke();
+      p1 = iso(0, i, 0.01); p2 = iso(20, i, 0.01); g.beginPath(); g.moveTo(p1.X, p1.Y); g.lineTo(p2.X, p2.Y); g.stroke();
+    }
+    // rota tracejada correndo à frente do sujeito
+    const drawn = drawnLen(t);
+    if (drawn > 0.01) {
+      g.strokeStyle = col(K.route); g.lineWidth = 3.4; g.setLineDash([14, 11]); g.beginPath();
+      let first = true;
+      for (let L = 0; L <= drawn + 1e-6; L = Math.min(drawn, L + 0.1)) {
+        const [bx, by] = pointAt(L), p = iso(bx, by, 0.02);
+        if (first) { g.moveTo(p.X, p.Y); first = false; } else g.lineTo(p.X, p.Y);
+        if (L >= drawn) break;
+      }
+      g.stroke(); g.setLineDash([]);
+    }
+    // estações e sujeito, na ordem de profundidade (x + y)
+    const [sx, sy] = pointAt(subjectLen(t));
+    const order = [...S.keys()].sort((a, b) => (S[a].bx + S[a].by) - (S[b].bx + S[b].by));
+    let subjDone = false;
+    const drawSubject = () => {
+      if (subjDone) return; subjDone = true;
+      shadowRect(sx - 0.22, sy - 0.22, 0.44, 0.44, 0.22);
+      box(sx - 0.22, sy - 0.22, 0.3, 0.44, 0.44, 0.44, ...K.sub, true);
+      // anel "você está aqui" com MICRO-VIDA (correção do hold morto de 23 q em 3,24–4,16):
+      // raio e alfa pulsam em fases complementares (KIT.pulsePx/pulse, período 1,12 s),
+      // em espaço de TELA para a amplitude não sumir no pull-back. Determinístico em t.
+      const rp = iso(sx, sy, 0.02);
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+      const RX = c.ox + c.s * rp.X, RY = c.oy + c.s * rp.Y;
+      const rr = 40 * c.s + KIT.pulsePx(t, 10, 1.12);
+      g.strokeStyle = col(C.accent, true); g.lineWidth = 5;
+      g.globalAlpha = KIT.pulse(t, 1.12, 0.55, 1);
+      g.beginPath(); g.ellipse(RX, RY, rr, rr * SA * 1.15, 0, 0, Math.PI * 2); g.stroke();
+      g.globalAlpha = 1; g.restore();
+    };
+    for (const idx of order) { if (!subjDone && (sx + sy) < (S[idx].bx + S[idx].by)) drawSubject(); drawStation(S[idx], idx, t); }
+    drawSubject();
+    // etiqueta do sujeito (tamanho constante na tela)
+    { const rp = iso(sx, sy, 0.02); g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+      const X = q(c.ox + c.s * rp.X), Y = q(c.oy + c.s * rp.Y + 44);
+      g.font = '600 28px JetBrainsMono'; g.textAlign = 'center';
+      const tw = g.measureText(C.subject_label).width + 30;
+      g.fillStyle = col(K.labelBg, true); g.fillRect(X - tw / 2, Y - 2, tw, 40);
+      g.fillStyle = col(THEME.onCard, true); g.fillText(C.subject_label, X, Y + 26); g.restore(); }
+    // rótulos
+    // rótulo i: entra quando a estação nasce, sai quando o sujeito deixa a estação (a câmera vai embora)
+    // e volta no pull-back — em cada imobilidade só o rótulo da estação atual está na tela
+    S.forEach((st, i) => {
+      let u = clamp(sp(t, i === 0 ? -9 : arriveT[i] + 0.02, P.SLOW));          // assenta quando o sujeito chega
+      if (i < legs.length) u *= 1 - easeInOut(clamp(inv(legs[i].t0 + 0.05, legs[i].t0 + 0.35, t)));
+      u = Math.max(u, easeInOut(clamp(inv(C.pull[0] + 0.35, C.pull[0] + 0.8, t))));
+      label(st, i, u, c);
+    });
+    // título + selo no pull-back: o mapa vira infográfico
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const tu = easeInOut(clamp(inv(C.title_in, C.title_in + 0.45, t)));
+    if (tu > 0) {
+      // fonte do título por MEDIDA REAL (KIT.fitText deixa g.font no maior px que cabe em 1640)
+      KIT.fitText(g, 1640, 1, 40, { text: C.title, font: '740 {px}px Archivo', startPx: 58 });
+      const tw = g.measureText(C.title).width, tx0 = 960 - tw / 2 - 24;
+      g.save(); g.beginPath(); g.rect(0, 0, tx0 + tu * (tw + 48), 1080); g.clip();   // máscara na direção da escrita
+      g.textAlign = 'center'; g.fillStyle = col(THEME.label, true);
+      g.fillText(C.title, 960, 112);
+      g.fillStyle = col(C.accent, true); g.fillRect(960 - 70, 140, 140, 6);
+      g.restore();
+      g.globalAlpha = 1;
+    }
+    // selo: sobre cartela (a câmera fechada põe o tabuleiro atrás dele — solta media <2:1 no tema escuro)
+    g.font = '600 28px JetBrainsMono'; g.textAlign = 'right';
+    { const tw2 = g.measureText(C.tag).width;
+      g.fillStyle = col(K.labelBg, true); g.fillRect(1860 - tw2 - 14, 1012, tw2 + 28, 38);
+      g.fillStyle = col(THEME.onCard, true); g.fillText(C.tag, 1860, 1040); }
+    // vinheta leve + grão fixo
+    const vg = g.createRadialGradient(960, 520, 620, 960, 540, 1180);
+    vg.addColorStop(0, rgbaH(C.ink, 0)); vg.addColorStop(1, rgbaH(C.ink, 0.12));
+    g.fillStyle = vg; g.fillRect(0, 0, 1920, 1080);
+    g.drawImage(grain, 0, 0, 1920, 1080);
+  };
+
+  await document.fonts.ready;
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

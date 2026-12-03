@@ -1,5 +1,66 @@
 # Meu Braço Direito — contexto vigente
 
+## 03/12/2026 — Fechamento revisado no Story
+
+O Story passou na revisão do Lab e chegou à aprovação dos novos quadros. A xícara mantém a animação anterior e o convite ocupa uma linha abaixo da assinatura. A decisão humana sobre estes quadros habilita a renderização pelo produto.
+
+## 03/12/2026 — Segunda rodada do Story no Lab
+
+O titular autorizou duas rodadas para este Story, mantendo US$ 7,50. O Lab recapturou o fechamento depois de corrigir a posição do convite. Nos instantes em comum, os quadros anteriores ao fechamento preservaram os hashes da composição apresentada. A segunda revisão ainda pediu mudança no fechamento. As duas rodadas autorizadas foram usadas e o MP4 está pendente.
+
+## 03/12/2026 — Continuidade da revisão visual
+
+O parecer dos 31 quadros localizou a sobreposição do pires, convite e assinatura aos 7,9 s. A captura continua válida, a rodada visual está em 1 de 1 e o Lab ainda não tem MP4 final.
+
+A recaptura qualificada compara os hashes de cada PNG em duas execuções independentes. O pedido de revisão do storyboard passa essa evidência ao crítico, com a ordem de amostragem explícita. Uma lacuna isolada de repetibilidade pode voltar ao crítico com essa prova. O parecer original é conservado e o novo parecer ainda precisa passar pelos validadores.
+
+A revisão do Story reutiliza os 30 quadros do mesmo ensaio. As revisões estruturadas do storyboard e do MP4 pedem um parecer completo. Na primeira retomada, o provedor confirmou saldo esgotado. O titular informou a reposição e autorizou a retomada pelo Lab sob o teto original.
+
+## 02/12/2026 — Retomada do plano de Story
+
+O worker do Lab recapturou a revisão aprovada e verificou os 30 hashes. O crítico visual encerrou sem resposta terminal (MOTION_AI_STREAM_INCOMPLETE). O recibo de revisão contém apenas o pedido e mantém US$ 0,85 reservados com cobrança indeterminada. O checkpoint revisado e o MP4 dependem de um parecer completo.
+
+O titular aprovou a prancha revisada de 30 quadros. A retomada foi enfileirada no mesmo ensaio depois que o renderer reproduziu os 30 hashes. A entrega segue pelo worker do Lab.
+
+O Story do Café Aurora revelou uma diferença entre a cobertura declarada e o papel efetivamente pintado. A normalização agora dimensiona o retângulo de base em relação ao SVG. A comparação visual e a aprovação do Story precedem a entrega do MP4 pelo Lab.
+
+A montagem com a referência foi recebida. A captura parou em MOTION_CREATIVE_BRIEF_DRIFT. O HTML declarava o arquivo DejaVuSerif.ttf como AuroraSerif. A normalização do nome de família pelo arquivo do kit passou nos testes locais. A validação no Lab e o aceite do MP4 continuam pendentes.
+
+O novo planejamento preserva a continuidade da filmagem durante a passagem para o papel. O comparativo de qualidade depende dos novos quadros e do áudio do MP4.
+
+O titular recusou os 32 quadros desse checkpoint. A direção de qualidade agora segue uma sequência da prévia escolhida por ele. A execução continua no Lab, com o vídeo original como fonte.
+
+O render normaliza o contêiner neutro também nas cenas intermediárias sem texto. Isso impede que rótulos ocultos de outras cenas sejam interpretados como sobreposição. O Lab capturou 32 quadros no ensaio 3cf23c96 e chegou ao checkpoint de aprovação do storyboard.
+
+O Story 3cf23c96 voltou à implementação no mesmo ensaio. O Lab reutilizou o plano corrigido e a gravação original do cliente. O aceite continua dependendo dos quadros e do MP4 do produto.
+
+## 02/12/2026 — Voz e trilha no Story
+
+A orientação visual “sem outras pessoas” segue ao intérprete com a mensagem completa. A exclusão de um ingrediente continua pedindo esclarecimento de catálogo.
+
+Story e Reel preservam a voz original na mixagem do produto. O aceite do Story do Café exige escutar o MP4 entregue pelo Lab.
+
+## Geração local dos formatos restantes
+
+Story em vídeo e Reel com direção de cena compartilham o planejamento das passagens e a revisão do movimento a partir dos quadros. No ensaio 72a0e987, a construção parte da gravação do Café Aurora e da relação entre gesto filmado e desenho pedida pelo titular.
+
+No Story, uma abertura curta pode mostrar o gesto do cliente antes da primeira frase. O título continua sujeito ao tempo de leitura, à entrada antes de dois segundos e ao limite de oito palavras.
+
+O vídeo integral do carrossel do Café está disponível como versão privada em Peças e avaliação. O parecer final e a seleção automática das três páginas continuam pendentes.
+
+As fontes editáveis das skills de Instagram ficam no repositório meu-braco-direito-skills. O perfil de novas peças tem 21 referências de direção e 65 estilos de cena do Finalizador. Os IDs S08, S09, S10, S28 e S38 foram excluídos a pedido do proprietário porque o pacote não inclui seus projetos. Os ensaios existentes conservam as versões que deram origem às composições.
+
+Os dois ensaios do Café já têm planos e composições retornados pelos modelos. A revisão dos quadros e a avaliação do MP4 são os próximos marcos de aceite.
+
+O Story em vídeo entrou no caminho de interpretação, planejamento, storyboard e retomada do Lab. O renderizador do produto codificou uma amostra sintética vertical. O aceite criativo exige acompanhar um pedido pela UI até o MP4 avaliado. O carrossel já é identificado pela mensagem. O worker planeja de três a cinco páginas, captura a composição 4:5, exporta os MP4s e conserva as outras páginas quando a continuação pede um ajuste seletivo. A validação de entrega com modelos reais está em curso. O ambiente de validação segue local.
+
+## Ponto de retomada em 01/12/2026
+
+Feed estático, Story estático e Reel já foram ensaiados. A próxima implementação é Story em vídeo, seguida do carrossel com motion. No Reel do Café, a versão 0 foi registrada e o parecer pós-render ficou pendente. As últimas transições têm evidência em prévia local.
+
+Consultar o [estado por formato no SDD](SDD.md#estado-da-implementação-em-01122026) e os [passos técnicos e critérios de aceite na BL04](phases/BL04-context-and-ai-production.md#plano-tecnico-de-entrega). As notas seguintes registram o histórico de desenvolvimento.
+
+
 ## 01/12/2026 — Continuidade nas passagens do Reel
 
 A revisão editorial recebe a ordem de atenção por cena e avalia as duas bordas da inserção visual. A prévia local de Café Aurora liga o aro da xícara ao traço do coador e passa da xícara filmada à foto em tela cheia com deslocamento até o croissant. A versão registrada no Lab permanece a v0 até aprovação da nova montagem.

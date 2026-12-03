@@ -1,0 +1,14 @@
+{
+  "duration": 7.5,
+  "bpm": 132,
+  "inks": { "black": "#1B1714", "paper": "#EFE4C9", "red": "#D23A22", "mustard": "#E2A52A" },
+  "credit1": "SUA MARCA APRESENTA",
+  "credit2": "UMA INVESTIGAÇÃO",
+  "title1": "OS ARQUIVOS",
+  "title2": "DA",
+  "title3": "IA",
+  "byline": "UM DOSSIÊ · SUA MARCA",
+  "cuts": [1.82, 3.64],
+  "stopTime": [65, 15],
+  "t": { "glyphs": 3.8, "keyIn": 4.55, "keyLand": 4.95, "byline": 5.46, "pushA": 5.74, "pushB": 6.8, "hardCut": 6.82 }
+}

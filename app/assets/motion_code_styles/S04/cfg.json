@@ -1,0 +1,50 @@
+{
+  "duration": 7.6,
+  "caption": "SUA MARCA",
+  "caption_t": 6.45,
+  "holds": [
+    [
+      0,
+      0.2
+    ],
+    [
+      1.9,
+      2.6
+    ],
+    [
+      4.3,
+      5.0
+    ],
+    [
+      6.7,
+      7.6
+    ]
+  ],
+  "R": 6.6,
+  "portal_r": 175,
+  "cx": 960,
+  "cy": 520,
+  "ink": "#2f2822",
+  "accent": "#c65a32",
+  "climax": "#d9a441",
+  "white": "#f5f0e4",
+  "photo": "#e9e1cf",
+  "w0_sky": "#efe6d4",
+  "w0_kraft": "#c9ab88",
+  "w0_kraft2": "#b08f6c",
+  "w0_front": "#5b4a3a",
+  "w1_sky": "#dfe3de",
+  "w1_sea": [
+    "#b2bcbc",
+    "#a2aeaf",
+    "#93a0a2",
+    "#859295"
+  ],
+  "w1_rock": "#4d5051",
+  "w2_sky": "#ebe5d8",
+  "w2_tower": "#bcb09a",
+  "w2_roof": "#6e604f",
+  "w2_front": "#3b352f",
+  "w3_sky": "#2e3137",
+  "w3_star": "#efe6d4"
+}

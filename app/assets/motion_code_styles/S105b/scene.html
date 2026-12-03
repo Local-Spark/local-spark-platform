@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>S105b · phone-ad-ending</title>
+<!-- S105a · celular pseudo-3D + apps/telas 100% por cfg (home com ícones, abrir app a partir do ícone,
+     telas prontas desenhadas em código ou screenshots reais com rolagem, callouts opcionais).
+     Variação S105b: callouts + final de anúncio (card de marca/CTA) ligado por padrão.
+     Canvas 2D redesenhado a cada seek(t); sem relógio, sem Math.random. -->
+<style>
+@font-face{font-family:"Inter";src:url("fonts/Inter.ttf") format("truetype");font-weight:100 900}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f2f7}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="cv"></canvas>
+<script src="player.js"></script>
+<script id="defcfg" type="application/json">
+{
+  "duration": 9.0,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#f4f2f7",
+    "ink": "#141218",
+    "accent": "#8a5cf6",
+    "accent2": "#6a2fd6",
+    "halo": "rgba(190,160,250,.20)"
+  },
+  "fonts": {
+    "display": "Inter",
+    "body": "Inter"
+  },
+  "texts": {
+    "clock": "9:41",
+    "brand_name": "Maestro Clip.",
+    "tagline": "Já disponível.",
+    "cta": "Teste grátis",
+    "cta_sub": "link na descrição"
+  },
+  "images": {
+    "brand_icon": null,
+    "screens": [
+      null
+    ]
+  },
+  "t_phone_in": 0.1,
+  "t_phone_out": null,
+  "t_ending": 5.0,
+  "d_callout_delay": 1.2,
+  "d_callout_gap": 0.45,
+  "show_ending": true,
+  "show_callout_numbers": true,
+  "callout_side": "right",
+  "callout_scale": 1,
+  "phone": {
+    "height_land": 0.74,
+    "height_port": 0.5,
+    "x_land": 0.5,
+    "scale": 1,
+    "tilt_in": 0.55,
+    "float": 0.03,
+    "body": "#121014",
+    "rim": "#3a3640"
+  },
+  "home": {
+    "wallpaper": [
+      "#b9a2ff",
+      "#f3b9d3"
+    ],
+    "cols": 4,
+    "dock": 0,
+    "apps": [
+      {
+        "label": "Maestro Clip",
+        "glyph": "play",
+        "color": [
+          "#8a5cf6",
+          "#6a2fd6"
+        ]
+      }
+    ]
+  },
+  "screens": [
+    {
+      "kind": "ui",
+      "ui": "editor",
+      "t": 0,
+      "app": 0,
+      "title": "Maestro Clip",
+      "subtitle": "REF-B · Agentes",
+      "clips": [
+        "#f29a6b",
+        "#9b7bf0",
+        "#f2c46b"
+      ],
+      "button": "Cortando…",
+      "callouts": [
+        {
+          "text": "Acha os melhores trechos sozinho",
+          "y": 0.22
+        },
+        {
+          "text": "Legenda automática em PT-BR",
+          "y": 0.5
+        },
+        {
+          "text": "Exporta para todas as redes",
+          "y": 0.8
+        }
+      ]
+    }
+  ],
+  "ending": {
+    "icon": {
+      "glyph": "play",
+      "color": [
+        "#8a5cf6",
+        "#6a2fd6"
+      ]
+    },
+    "splash": [
+      "#9a6cfa",
+      "#6a2fd6"
+    ],
+    "tag_grad": [
+      "#7c4df2",
+      "#c23bd4"
+    ],
+    "name_scale": 1,
+    "glow": [
+      "#f7c9a8",
+      "#f3b7c6",
+      "#e6dcf5"
+    ]
+  }
+}
+</script>
+<script>
+(async function () {
+const DEF = JSON.parse(document.getElementById('defcfg').textContent);
+let C, FD = '"Inter"', FB = '"Inter"';
+const cv = document.getElementById('cv'), g = cv.getContext('2d');
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, u) => a + (b - a) * u;
+const inv = (a, b, x) => clamp((x - a) / (b - a));
+const eo = u => 1 - Math.pow(1 - u, 3), eio = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+function spring(t, w = 14, z = .7) { if (t <= 0) return 0; const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); }
+let W, H, U, PORT;
+function size() { W = innerWidth; H = innerHeight; cv.width = W; cv.height = H; U = Math.min(W, H) / 1080; PORT = H > W; }
+function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+const IMG = {};
+function loadImages() {
+  const srcs = new Set();
+  (C.screens || []).forEach(s => { if (s.src) srcs.add(s.src); });
+  ((C.home || {}).apps || []).forEach(a => { if (a.image) srcs.add(a.image); });
+  if (C.ending && C.ending.icon_image) srcs.add(C.ending.icon_image);
+  return Promise.all([...srcs].map(s => IMG[s] ? 0 : new Promise(r => { const im = new Image(); im.onload = () => { IMG[s] = im; r(); };
+    im.onerror = () => { IMG[s] = null; r(); }; im.src = s; })));
+}
+// ---------- glifos de ícone (vetor, em caixa s×s centrada)
+function glyph(name, cx, cy, s, col) {
+  g.save(); g.translate(cx, cy); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = s * .09; g.lineCap = 'round'; g.lineJoin = 'round';
+  const L = (pts, close) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0] * s, p[1] * s) : g.moveTo(p[0] * s, p[1] * s)); if (close) g.closePath(); };
+  switch (name) {
+    case 'play': L([[-.24, -.32], [.34, 0], [-.24, .32]], 1); g.fill(); break;
+    case 'chat': rr(-.36 * s, -.3 * s, .72 * s, .5 * s, .16 * s); g.fill(); L([[-.16, .18], [-.26, .36], [.02, .18]], 1); g.fill(); break;
+    case 'check': L([[-.28, 0], [-.08, .2], [.3, -.22]]); g.stroke(); break;
+    case 'chart': [[-.28, .1], [-.06, -.08], [.16, -.28]].forEach(([x, y]) => { rr(x * s, y * s, .14 * s, (.32 - y) * s, .03 * s); g.fill(); }); break;
+    case 'mail': rr(-.34 * s, -.24 * s, .68 * s, .48 * s, .06 * s); g.stroke(); L([[-.34, -.2], [0, .06], [.34, -.2]]); g.stroke(); break;
+    case 'music': g.beginPath(); g.arc(-.14 * s, .2 * s, .1 * s, 0, 7); g.fill(); g.beginPath(); g.arc(.2 * s, .12 * s, .1 * s, 0, 7); g.fill();
+      L([[-.05, .2], [-.05, -.28], [.29, -.36], [.29, .12]]); g.stroke(); break;
+    case 'camera': rr(-.34 * s, -.2 * s, .68 * s, .46 * s, .1 * s); g.fill(); rr(-.12 * s, -.3 * s, .24 * s, .14 * s, .04 * s); g.fill();
+      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(0, .03 * s, .13 * s, 0, 7); g.fill(); break;
+    case 'spark': L([[0, -.36], [.09, -.09], [.36, 0], [.09, .09], [0, .36], [-.09, .09], [-.36, 0], [-.09, -.09]], 1); g.fill(); break;
+    case 'calendar': rr(-.32 * s, -.26 * s, .64 * s, .56 * s, .08 * s); g.stroke(); L([[-.32, -.08], [.32, -.08]]); g.stroke();
+      L([[-.16, -.36], [-.16, -.18]]); g.stroke(); L([[.16, -.36], [.16, -.18]]); g.stroke(); break;
+    case 'doc': rr(-.26 * s, -.34 * s, .52 * s, .68 * s, .06 * s); g.stroke(); [-.12, 0, .12].forEach(y => { L([[-.14, y], [.14, y]]); g.stroke(); }); break;
+    case 'bolt': L([[.06, -.38], [-.22, .04], [0, .04], [-.06, .38], [.22, -.06], [0, -.06]], 1); g.fill(); break;
+    case 'globe': g.beginPath(); g.arc(0, 0, .32 * s, 0, 7); g.stroke(); g.beginPath(); g.ellipse(0, 0, .14 * s, .32 * s, 0, 0, 7); g.stroke();
+      L([[-.32, 0], [.32, 0]]); g.stroke(); break;
+    case 'robot': rr(-.28 * s, -.18 * s, .56 * s, .46 * s, .12 * s); g.fill(); L([[0, -.2], [0, -.34]]); g.stroke();
+      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(-.11 * s, .02 * s, .06 * s, 0, 7); g.arc(.11 * s, .02 * s, .06 * s, 0, 7); g.fill(); break;
+    default: g.font = `800 ${s * .5}px ${FB}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(name || '?').slice(0, 2), 0, s * .03);
+  }
+  g.restore();
+}
+function appIcon(app, cx, cy, s, a = 1, shadow = true) {
+  g.save(); g.globalAlpha *= a;
+  if (shadow) { g.shadowColor = 'rgba(30,10,60,.28)'; g.shadowBlur = s * .3; g.shadowOffsetY = s * .1; }
+  const col = app.color || ['#8a5cf6', '#6a2fd6'];
+  const gr = g.createLinearGradient(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2);
+  gr.addColorStop(0, col[0]); gr.addColorStop(1, col[1] || col[0]);
+  g.fillStyle = gr; rr(cx - s / 2, cy - s / 2, s, s, s * .24); g.fill(); g.shadowColor = 'transparent';
+  const im = app.image && IMG[app.image];
+  if (im) { g.save(); rr(cx - s / 2, cy - s / 2, s, s, s * .24); g.clip(); g.drawImage(im, cx - s / 2, cy - s / 2, s, s); g.restore(); }
+  else glyph(app.glyph || 'spark', cx, cy, s * .62, app.glyph_color || '#fff');
+  g.restore();
+}
+function wrap(txt, maxW) { const out = []; let line = '';
+  String(txt).split(' ').forEach(w => { const tst = line ? line + ' ' + w : w; if (g.measureText(tst).width > maxW && line) { out.push(line); line = w; } else line = tst; });
+  if (line) out.push(line); return out; }
+// ---------- telas (coords locais sw×sh, p = sw/300). lt = tempo local da tela
+function statusBar(sw, p, dark) {
+  g.fillStyle = dark ? '#fff' : (C.phone.ui_ink || C.ink); g.font = `700 ${11 * p}px ${FB}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText(C.phone.clock || '9:41', 22 * p, 20 * p);
+  g.fillRect(sw - 52 * p, 16 * p, 20 * p, 9 * p); g.globalAlpha *= .5; g.fillRect(sw - 30 * p, 18 * p, 3 * p, 5 * p); g.globalAlpha /= .5;
+}
+function homeSlots(sw, sh, p) {
+  const apps = (C.home.apps || []), cols = C.home.cols || 4, s = 54 * p, gx = (sw - 28 * p - cols * s) / (cols - 1), dockN = Math.min(C.home.dock || 0, apps.length);
+  const grid = apps.length - dockN, out = [];
+  for (let i = 0; i < apps.length; i++) {
+    if (i < grid) { const c = i % cols, r = (i / cols) | 0; out.push({ x: 14 * p + c * (s + gx) + s / 2, y: 84 * p + r * (s + 34 * p) + s / 2, s, dock: false }); }
+    else { const j = i - grid, dx = (sw - 28 * p - dockN * s) / Math.max(1, dockN - 1 || 1);
+      const x0 = dockN === 1 ? sw / 2 : 14 * p + s / 2 + j * (s + (dockN > 1 ? (sw - 28 * p - dockN * s) / (dockN - 1) : 0));
+      out.push({ x: x0, y: sh - 58 * p, s, dock: true }); }
+  }
+  return out;
+}
+function drawHome(scr, sw, sh, p, lt) {
+  const wp = C.home.wallpaper || ['#c9b6ff', '#f6c1d8'];
+  const gr = g.createLinearGradient(0, 0, sw, sh); wp.forEach((c, i) => gr.addColorStop(i / Math.max(1, wp.length - 1), c));
+  g.fillStyle = gr; g.fillRect(0, 0, sw, sh);
+  const blob = g.createRadialGradient(sw * .8, sh * .25, 0, sw * .8, sh * .25, sw * .9); blob.addColorStop(0, 'rgba(255,255,255,.35)'); blob.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = blob; g.fillRect(0, 0, sw, sh);
+  statusBar(sw, p, C.home.dark_text === false ? false : true);
+  const slots = homeSlots(sw, sh, p), dockN = Math.min(C.home.dock || 0, slots.length);
+  if (dockN) { g.fillStyle = 'rgba(255,255,255,.28)'; rr(8 * p, sh - 92 * p, sw - 16 * p, 68 * p, 26 * p); g.fill(); }
+  const pop = scr.pop_in === false ? 1e9 : 0;
+  C.home.apps.forEach((a, i) => { const sl = slots[i];
+    const k = pop ? 1 : clamp(spring(lt - .05 - i * .045, 15, .62), 0, 1.15);
+    let tap = 0; if (scr.tap === i && scr._tapT != null) { const u = inv(scr._tapT - .35, scr._tapT - .05, lt); tap = Math.sin(u * Math.PI); }
+    g.save(); g.translate(sl.x, sl.y); g.scale(k * (1 - .1 * tap), k * (1 - .1 * tap)); appIcon(a, 0, 0, sl.s, clamp(k)); g.restore();
+    if (!sl.dock && a.label) { g.globalAlpha = clamp(k); g.fillStyle = C.home.label_color || '#fff'; g.font = `600 ${10 * p}px ${FB}`; g.textAlign = 'center';
+      g.fillText(a.label, sl.x, sl.y + sl.s / 2 + 12 * p, sl.s + 18 * p); g.textAlign = 'left'; g.globalAlpha = 1; }
+    if (tap > 0) { g.save(); g.globalAlpha = .45 * tap; g.fillStyle = '#fff'; g.beginPath(); g.arc(sl.x, sl.y, sl.s * (.4 + .5 * inv(scr._tapT - .35, scr._tapT, lt)), 0, 7); g.fill(); g.restore(); }
+  });
+}
+function header(scr, sw, p, title) {
+  const app = (C.home.apps || [])[scr.app] || {};
+  appIcon(app, 28 * p, 56 * p, 26 * p, 1, false);
+  g.fillStyle = (C.phone.ui_ink || C.ink); g.font = `800 ${16 * p}px ${FB}`; g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText(title || app.label || '', 50 * p, 57 * p, sw - 64 * p);
+}
+function drawUI(scr, sw, sh, p, lt) {
+  const bg = scr.bg || '#fbfaff'; g.fillStyle = bg; g.fillRect(0, 0, sw, sh); statusBar(sw, p, false);
+  const A = scr.accent || C.accent, items = scr.items || [];
+  header(scr, sw, p, scr.title);
+  if (scr.ui === 'chat') {
+    let y = 92 * p; g.font = `500 ${12.5 * p}px ${FB}`;
+    items.forEach((it, i) => { const t0 = .25 + i * (scr.step || .7); const k = eo(inv(t0, t0 + .3, lt)); if (k <= 0) return;
+      const me = !!it.me, lines = wrap(it.text, sw * .58), bw = Math.max(...lines.map(l => g.measureText(l).width)) + 22 * p, bh = lines.length * 17 * p + 16 * p;
+      const x = me ? sw - 14 * p - bw : 14 * p;
+      g.save(); g.globalAlpha = k; g.translate(0, (1 - k) * 12 * p);
+      g.fillStyle = me ? A : '#ece8f5'; rr(x, y, bw, bh, 14 * p); g.fill();
+      g.fillStyle = me ? '#fff' : (C.phone.ui_ink || C.ink); lines.forEach((l, j) => g.fillText(l, x + 11 * p, y + 16 * p + j * 17 * p)); g.restore();
+      y += bh + 10 * p; });
+    // digitando…
+    const nt = .25 + items.length * (scr.step || .7); if (scr.typing !== false && lt > nt - .1) {
+      g.fillStyle = '#ece8f5'; rr(14 * p, y, 54 * p, 28 * p, 14 * p); g.fill();
+      for (let d = 0; d < 3; d++) { g.fillStyle = `rgba(80,70,100,${.35 + .5 * Math.max(0, Math.sin(lt * 7 - d))})`; g.beginPath(); g.arc(29 * p + d * 12 * p, y + 14 * p, 3.5 * p, 0, 7); g.fill(); } }
+    g.fillStyle = '#efecf6'; rr(14 * p, sh - 54 * p, sw - 28 * p, 34 * p, 17 * p); g.fill();
+    g.fillStyle = '#9b93ad'; g.font = `500 ${11 * p}px ${FB}`; g.fillText(scr.placeholder || 'Mensagem', 28 * p, sh - 37 * p);
+  } else if (scr.ui === 'list') {
+    items.forEach((it, i) => { const y = 96 * p + i * 46 * p, t0 = .2 + i * (scr.step || .35), k = eo(inv(t0, t0 + .3, lt)), done = inv(t0 + .45, t0 + .7, lt);
+      g.save(); g.globalAlpha = k; g.translate((1 - k) * 20 * p, 0);
+      g.fillStyle = '#f1edf9'; rr(14 * p, y, sw - 28 * p, 38 * p, 10 * p); g.fill();
+      g.strokeStyle = A; g.lineWidth = 2 * p; g.beginPath(); g.arc(34 * p, y + 19 * p, 9 * p, 0, 7); g.stroke();
+      if (done > 0) { g.fillStyle = A; g.beginPath(); g.arc(34 * p, y + 19 * p, 9 * p * done, 0, 7); g.fill(); if (done > .6) glyph('check', 34 * p, y + 19 * p, 16 * p, '#fff'); }
+      g.fillStyle = (C.phone.ui_ink || C.ink); g.font = `600 ${12 * p}px ${FB}`; g.textBaseline = 'middle'; g.fillText(String(it.text || it), 52 * p, y + 19 * p, sw - 80 * p); g.restore(); });
+  } else if (scr.ui === 'stats') {
+    const v = scr.value || 0, k = eo(inv(.2, 1.4, lt)), num = Math.round(v * k).toLocaleString('pt-BR');
+    g.fillStyle = '#7b7290'; g.font = `600 ${12 * p}px ${FB}`; g.fillText(scr.label || '', 16 * p, 100 * p);
+    g.fillStyle = (C.phone.ui_ink || C.ink); g.font = `800 ${46 * p}px ${FB}`; g.fillText((scr.prefix || '') + num + (scr.suffix || ''), 14 * p, 140 * p, sw - 28 * p);
+    const bars = items.length ? items : [.3, .45, .4, .6, .7, .85], bw = (sw - 28 * p) / bars.length, base = 360 * p;
+    bars.forEach((b, i) => { const kk = eo(inv(.3 + i * .08, .8 + i * .08, lt)), h = (+b.v || +b) * 170 * p * kk;
+      g.fillStyle = i === bars.length - 1 ? A : '#ddd3f5'; rr(14 * p + i * bw + bw * .15, base - h, bw * .7, h, 6 * p); g.fill(); });
+    g.fillStyle = '#efeaf9'; rr(14 * p, 392 * p, sw - 28 * p, 70 * p, 14 * p); g.fill();
+    g.fillStyle = (C.phone.ui_ink || C.ink); g.font = `600 ${12 * p}px ${FB}`; g.fillText(scr.note || '', 28 * p, 428 * p, sw - 56 * p);
+  } else { // 'editor' (padrão)
+    const vg = g.createLinearGradient(0, 80 * p, 0, 212 * p); vg.addColorStop(0, '#3a2a4d'); vg.addColorStop(1, '#16121f');
+    g.fillStyle = vg; rr(14 * p, 84 * p, sw - 28 * p, 132 * p, 14 * p); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(sw / 2, 150 * p, 17 * p, 0, 7); g.fill(); glyph('play', sw / 2 + 2 * p, 150 * p, 18 * p, '#3a2a4d');
+    g.fillStyle = (C.phone.ui_ink || C.ink); g.font = `600 ${11 * p}px ${FB}`; g.textBaseline = 'middle'; g.fillText(scr.subtitle || '', 16 * p, 232 * p, sw - 32 * p);
+    const ty = 248 * p; g.fillStyle = '#ebe6f7'; rr(14 * p, ty, sw - 28 * p, 26 * p, 6 * p); g.fill();
+    for (let i = 0; i < 5; i++) { const on = inv(.5 + i * .18, .7 + i * .18, lt); g.globalAlpha = .25 + .75 * on; g.fillStyle = A; rr(22 * p + i * 52 * p, ty + 5 * p, 40 * p, 16 * p, 4 * p); g.fill(); g.globalAlpha = 1; }
+    const clips = scr.clips || ['#f29a6b', '#9b7bf0', '#f2c46b'], cw = (sw - 28 * p - 16 * p) / 3;
+    clips.slice(0, 3).forEach((col, i) => { const x = 14 * p + i * (cw + 8 * p), k = eo(inv(.3 + i * .12, .7 + i * .12, lt)), y = 288 * p + (1 - k) * 20 * p;
+      g.globalAlpha = k; g.fillStyle = col; rr(x, y, cw, 120 * p, 10 * p); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(x + cw / 2, y + 48 * p, 14 * p, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.85)'; rr(x + 8 * p, y + 92 * p, cw - 16 * p, 8 * p, 4 * p); g.fill(); g.globalAlpha = 1; });
+    for (let i = 0; i < 3; i++) { const y = 426 * p + i * 34 * p, k = inv(.9 + i * .4, 1.2 + i * .4, lt);
+      g.fillStyle = '#efeaf9'; rr(14 * p, y, sw - 28 * p, 26 * p, 8 * p); g.fill();
+      g.fillStyle = k >= 1 ? A : '#d5cbee'; g.beginPath(); g.arc(28 * p, y + 13 * p, 6 * p, 0, 7); g.fill();
+      g.fillStyle = '#c9bde9'; rr(42 * p, y + 9 * p, (sw - 90 * p) * (.55 + .15 * (i % 3)), 8 * p, 4 * p); g.fill(); }
+  }
+  if (scr.button) { const bg2 = g.createLinearGradient(0, 0, sw, 0); bg2.addColorStop(0, A); bg2.addColorStop(1, scr.accent_b || C.accent_b);
+    const by = scr.ui === 'chat' ? sh - 100 * p : sh - 66 * p;
+    g.fillStyle = bg2; rr(14 * p, by, sw - 28 * p, 40 * p, 20 * p); g.fill();
+    const prog = scr.progress === false ? 0 : inv(.4, (scr._dur || 3) - .2, lt);
+    g.fillStyle = 'rgba(255,255,255,.22)'; rr(14 * p, by, Math.max(40 * p * (prog > 0), (sw - 28 * p) * prog), 40 * p, 20 * p); g.fill();
+    g.fillStyle = '#fff'; g.font = `700 ${13 * p}px ${FB}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(scr.button, sw / 2, by + 20 * p); g.textAlign = 'left'; }
+}
+function drawImageScreen(scr, sw, sh, p, lt) {
+  g.fillStyle = scr.bg || '#000'; g.fillRect(0, 0, sw, sh);
+  const im = IMG[scr.src];
+  if (!im) { g.fillStyle = '#888'; g.font = `600 ${12 * p}px ${FB}`; g.textAlign = 'center'; g.fillText('imagem não encontrada', sw / 2, sh / 2); g.textAlign = 'left'; return; }
+  const fit = scr.fit || 'width', s = fit === 'cover' ? Math.max(sw / im.width, sh / im.height) : sw / im.width;
+  const dh = im.height * s, extra = Math.max(0, dh - sh);
+  const sc = scr.scroll ? eio(inv(scr.scroll[0], scr.scroll[1], lt)) * (scr.scroll[2] == null ? 1 : scr.scroll[2]) : 0;
+  g.drawImage(im, (sw - im.width * s) / 2, (fit === 'cover' ? (sh - dh) / 2 : 0) - extra * sc, im.width * s, dh);
+}
+function drawScreen(scr, sw, sh, lt) {
+  const p = sw / 300;
+  if (scr.kind === 'home') drawHome(scr, sw, sh, p, lt);
+  else if (scr.kind === 'image') drawImageScreen(scr, sw, sh, p, lt);
+  else drawUI(scr, sw, sh, p, lt);
+}
+function screenTimes() { const S = C.screens; return S.map((s, i) => ({ s, t0: s.t, t1: i + 1 < S.length ? S[i + 1].t : C.duration + 1 })); }
+function phoneScreen(sw, sh, t, brandMix) {
+  const ST = screenTimes();
+  ST.forEach(o => { o.s._dur = o.t1 - o.t0; const nx = C.screens[C.screens.indexOf(o.s) + 1]; o.s._tapT = nx && nx.transition === 'launch' ? o.t1 - o.t0 : null; });
+  let cur = 0; ST.forEach((o, i) => { if (t >= o.t0) cur = i; });
+  const o = ST[cur], prev = ST[cur - 1], tr = o.s.transition || 'fade', td = o.s.transition_dur || (tr === 'launch' ? .55 : .45);
+  const u = eio(inv(o.t0, o.t0 + td, t));
+  if (prev && u < 1) {
+    if (tr === 'slide') { g.save(); g.translate(-sw * .3 * u, 0); drawScreen(prev.s, sw, sh, t - prev.t0); g.restore();
+      g.save(); g.translate(sw * (1 - u), 0); g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 20; drawScreen(o.s, sw, sh, t - o.t0); g.restore(); }
+    else if (tr === 'launch' && prev.s.kind === 'home') {
+      drawScreen(prev.s, sw, sh, t - prev.t0);
+      const sl = homeSlots(sw, sh, sw / 300)[o.s.app != null ? o.s.app : prev.s.tap] || { x: sw / 2, y: sh / 2, s: 40 };
+      const x = lerp(sl.x - sl.s / 2, 0, u), y = lerp(sl.y - sl.s / 2, 0, u), w = lerp(sl.s, sw, u), h = lerp(sl.s, sh, u);
+      g.save(); rr(x, y, w, h, lerp(sl.s * .24, 0, u)); g.clip(); g.translate(x, y); g.scale(w / sw, h / sh);
+      drawScreen(o.s, sw, sh, t - o.t0);
+      const app = C.home.apps[o.s.app != null ? o.s.app : prev.s.tap] || {}; // ícone se dissolve no app
+      g.globalAlpha = 1 - inv(.15, .7, u); g.setTransform(g.getTransform()); g.restore();
+      g.save(); g.globalAlpha = 1 - inv(.1, .6, u); appIcon(app, x + w / 2, y + h / 2, lerp(sl.s, sl.s * 1.6, u), 1, false); g.restore();
+    } else { drawScreen(prev.s, sw, sh, t - prev.t0); g.save(); g.globalAlpha = u; drawScreen(o.s, sw, sh, t - o.t0); g.restore(); }
+  } else drawScreen(o.s, sw, sh, t - o.t0);
+  if (brandMix > 0 && C.ending) { // tela de splash da marca
+    const p = sw / 300, E = C.ending; g.save(); g.globalAlpha = brandMix;
+    const pg = g.createLinearGradient(0, 0, 0, sh); pg.addColorStop(0, E.splash[0]); pg.addColorStop(1, E.splash[1]);
+    g.fillStyle = pg; g.fillRect(0, 0, sw, sh);
+    appIcon(E.icon || {}, sw / 2, sh / 2 - 30 * p, 96 * p, 1, false);
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 3 * p; rr(sw / 2 - 48 * p, sh / 2 - 78 * p, 96 * p, 96 * p, 23 * p); g.stroke();
+    g.fillStyle = '#fff'; g.font = `800 ${24 * p}px ${FB}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(E.name, sw / 2, sh / 2 + 52 * p, sw - 30 * p);
+    g.textAlign = 'left'; g.restore();
+  }
+}
+function drawPhone(cx, cy, ph, t, rotY, brandMix, shadowA) {
+  const pw = ph * .49, sw = pw * .9, sh = ph - pw * .1;
+  g.save(); g.globalAlpha = shadowA; const sg = g.createRadialGradient(cx, cy + ph * .62, 1, cx, cy + ph * .62, pw * .6);
+  sg.addColorStop(0, 'rgba(40,20,60,.35)'); sg.addColorStop(1, 'rgba(40,20,60,0)');
+  g.fillStyle = sg; g.setTransform(1, 0, 0, .16, 0, (cy + ph * .62) * .84); g.beginPath(); g.arc(cx, cy + ph * .62, pw * .6, 0, 7); g.fill(); g.restore();
+  g.save();
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  g.setTransform(c, s * .18, 0, 1, cx, cy);
+  g.shadowColor = 'rgba(50,20,90,.28)'; g.shadowBlur = 60 * U; g.shadowOffsetY = 30 * U;
+  g.fillStyle = C.phone.body; rr(-pw / 2, -ph / 2, pw, ph, pw * .17); g.fill(); g.shadowColor = 'transparent';
+  g.strokeStyle = C.phone.rim; g.lineWidth = 2 * U; rr(-pw / 2 + 1, -ph / 2 + 1, pw - 2, ph - 2, pw * .17); g.stroke();
+  g.fillStyle = C.phone.body; rr(-pw / 2 - 4 * U, -ph * .22, 5 * U, ph * .08, 2 * U); g.fill(); rr(pw / 2 - 1, -ph * .26, 5 * U, ph * .12, 2 * U); g.fill();
+  g.save(); rr(-sw / 2, -sh / 2, sw, sh, pw * .13); g.clip(); g.translate(-sw / 2, -sh / 2);
+  phoneScreen(sw, sh, t, brandMix); g.restore();
+  g.fillStyle = '#0b0a0d'; rr(-pw * .14, -sh / 2 + pw * .04, pw * .28, pw * .075, pw * .04); g.fill();
+  const rg = g.createLinearGradient(-pw / 2, -ph / 2, pw / 2, ph / 2); rg.addColorStop(0, 'rgba(255,255,255,.10)'); rg.addColorStop(.45, 'rgba(255,255,255,0)');
+  g.fillStyle = rg; rr(-pw / 2, -ph / 2, pw, ph, pw * .17); g.fill();
+  g.restore();
+  return { pw, sw, sh };
+}
+// callouts ativos: os da tela atual (some ao trocar de tela)
+function activeCallouts(t) {
+  const out = []; screenTimes().forEach(o => (o.s.callouts || []).forEach((c, i) => {
+    const cc = typeof c === 'string' ? { text: c } : c; const t0 = o.t0 + (cc.t != null ? cc.t : (C.callout_delay + i * C.callout_gap));
+    const fade = 1 - inv(o.t1 - .35, o.t1 - .05, t);
+    if (t >= t0 && fade > 0) out.push({ text: cc.text, y: cc.y, t0, fade, i, n: o.s.callouts.length }); }));
+  return out;
+}
+function seek(t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  const E = C.ending && C.ending.enabled ? C.ending : null;
+  const brandK = E ? eio(inv(E.t, E.t + 1.0, t)) : 0;
+  const halo = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .5);
+  halo.addColorStop(0, C.halo); halo.addColorStop(1, 'rgba(190,160,250,0)'); g.fillStyle = halo; g.fillRect(0, 0, W, H);
+  if (brandK > 0) {
+    const r = Math.max(W, H) * lerp(.05, .75, brandK), gl = E.glow;
+    const gg = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, r);
+    gg.addColorStop(0, gl[0]); gg.addColorStop(.5, gl[1]); gg.addColorStop(1, gl[2] + '00');
+    g.globalAlpha = brandK; g.fillStyle = gg; g.fillRect(0, 0, W, H);
+    const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75);
+    v.addColorStop(0, gl[2] + '00'); v.addColorStop(1, gl[2]); g.fillStyle = v; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+  }
+  const P = C.phone;
+  const up = clamp(spring(t - P.t_in, 7.5, .82), 0, 1.05);
+  const outK = P.t_out != null ? eio(inv(P.t_out, P.t_out + .7, t)) : 0;
+  const phHeight = (PORT ? Math.min(P.height_port * H, W * .98) : P.height_land * H) * (P.scale || 1);
+  const CO = activeCallouts(t), hasCO = CO.length ? 1 : 0;
+  // empurra o celular para o lado dos callouts (paisagem), suavizado pela vida dos callouts
+  const anyCO = screenTimes().reduce((m, o) => { const n = (o.s.callouts || []).length; if (!n) return m;
+    const a = o.t0 + C.callout_delay - .5, b = o.t1; return Math.max(m, eio(inv(a, a + .6, t)) * (1 - eio(inv(b - .4, b + .2, t)))); }, 0);
+  let cx = W * (PORT ? .5 : P.x_land), cy = (PORT ? (anyCO || (E && E.enabled) ? .42 : .5) : .5) * H + (1 - up) * H * .8 + outK * H * .9;
+  const side = C.callout_side === 'left' ? -1 : 1;
+  if (!PORT) cx -= side * anyCO * W * .13 * (1 - brandK);
+  const rotY = lerp(P.tilt_in, 0, eio(inv(P.t_in, P.t_in + 1.3, t))) + Math.sin(t * .9) * P.float - outK * .4;
+  const scale = lerp(1, PORT ? .92 : .86, brandK);
+  const brandMix = E ? eio(inv(E.t + .1, E.t + .6, t)) : 0;
+  const geo = drawPhone(cx, cy, phHeight * scale, t, rotY, brandMix, up * (1 - outK));
+  // ---- callouts
+  if (CO.length && brandK < 1) {
+    g.save(); const fs = (PORT ? 40 : 32) * U * (C.callout_scale || 1);
+    CO.forEach((co, k) => {
+      const ln = eo(inv(co.t0, co.t0 + .45, t)), tx = eo(inv(co.t0 + .3, co.t0 + .7, t)), A = co.fade * (1 - brandK);
+      const yf = co.y != null ? co.y : (.3 + .4 * (co.n > 1 ? co.i / (co.n - 1) : .5));
+      let ax, ay, bx, by, lx;
+      g.font = `650 ${fs}px ${FB}`;
+      if (!PORT) { ay = cy - geo.sh / 2 + yf * geo.sh; ax = cx + side * geo.sw * .3; bx = cx + side * (geo.pw / 2 + 110 * U); by = ay; lx = bx + side * 22 * U; }
+      else { bx = W * .1; by = cy + phHeight * scale * .58 + co.i * fs * 1.9; ax = bx; ay = by; lx = bx + 30 * U; }
+      g.globalAlpha = A; g.strokeStyle = C.accent; g.lineWidth = 2.5 * U; g.fillStyle = C.accent;
+      if (!PORT) { g.beginPath(); g.arc(ax, ay, 6 * U * clamp(ln * 3), 0, 7); g.fill(); g.beginPath(); g.moveTo(ax, ay); g.lineTo(lerp(ax, bx, ln), ay); g.stroke(); }
+      else { const tw = Math.min(g.measureText(co.text).width, W * .8); g.beginPath(); g.moveTo(lx, by + fs * .72); g.lineTo(lx + tw * ln, by + fs * .72); g.stroke(); }
+      if (C.callout_numbers !== false && ln > .95) { g.beginPath(); g.arc(bx, by, 12 * U, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = `800 ${14 * U}px ${FB}`;
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(co.i + 1), bx, by + 1); }
+      else if (ln > .95) { g.beginPath(); g.arc(bx, by, 6 * U, 0, 7); g.fill(); }
+      g.globalAlpha = A * tx; g.fillStyle = C.ink; g.font = `650 ${fs}px ${FB}`; g.textBaseline = 'middle';
+      g.textAlign = (!PORT && side < 0) ? 'right' : 'left';
+      const maxW = PORT ? W * .8 : (side > 0 ? W - lx - 40 * U : lx - 40 * U);
+      g.fillText(co.text, lx + side * (1 - tx) * 18 * U, by, maxW); g.textAlign = 'left';
+    });
+    g.restore();
+  }
+  // ---- card de marca / CTA (só com ending.enabled)
+  if (brandK > 0) {
+    const fs = (PORT ? 116 : 108) * U * (E.name_scale || 1), k1 = clamp(spring(t - E.t - .35, 11, .8), 0, 1.1), k2 = clamp(spring(t - E.t - .6, 11, .8), 0, 1.1), k3 = clamp(spring(t - E.t - .95, 11, .75), 0, 1.1);
+    g.font = `800 ${fs}px ${FD}`; g.letterSpacing = (-.035 * fs) + 'px'; g.textBaseline = 'middle';
+    const nameW = g.measureText(E.name).width, ic = fs * .95, gap = 24 * U;
+    const leftEdge = cx - geo.pw / 2 - 70 * U, rightEdge = cx + geo.pw / 2 + 70 * U;
+    // nome + ícone
+    let sc = 1, nx, ny;
+    if (!PORT) { const need = nameW + ic + gap; if (need > leftEdge - 50 * U) sc = (leftEdge - 50 * U) / need; ny = H / 2 - (E.cta ? fs * .25 : 0); }
+    else { const need = nameW + ic + gap; if (need > W * .9) sc = W * .9 / need; ny = H * .1; }
+    g.save(); g.globalAlpha = clamp(k1);
+    if (!PORT) { g.translate(leftEdge + (1 - k1) * -60 * U, ny); g.scale(sc, sc); appIcon(E.icon || {}, -nameW - gap - ic / 2, 0, ic, 1); g.fillStyle = C.ink; g.textAlign = 'right'; g.fillText(E.name, 0, fs * .04); }
+    else { g.translate(W / 2, ny + (1 - k1) * -40 * U); g.scale(sc, sc); const tot = nameW + ic + gap; appIcon(E.icon || {}, -tot / 2 + ic / 2, 0, ic, 1); g.fillStyle = C.ink; g.fillText(E.name, -tot / 2 + ic + gap, fs * .04); }
+    g.restore(); g.textAlign = 'left';
+    // tagline em degradê
+    const tw = g.measureText(E.tagline).width; let tsc = 1, tgx, tgy;
+    if (!PORT) { tgx = rightEdge; tgy = H / 2 - (E.cta ? fs * .25 : 0); const room = W - tgx - 90 * U; if (tw > room) tsc = room / tw; }
+    else { tgy = H * .86 - (E.cta ? fs * .45 : 0); if (tw > W * .9) tsc = W * .9 / tw; tgx = W / 2 - tw * tsc / 2; }
+    g.save(); g.globalAlpha = clamp(k2); g.translate(tgx + (1 - k2) * 60 * U, tgy); g.scale(tsc, tsc);
+    const tg = g.createLinearGradient(0, 0, tw, 0); tg.addColorStop(0, E.tag_grad[0]); tg.addColorStop(1, E.tag_grad[1]);
+    g.fillStyle = tg; g.fillText(E.tagline, 0, fs * .04); g.restore(); g.letterSpacing = '0px';
+    // CTA (pílula) + sub-linha
+    if (E.cta) {
+      const cf = (PORT ? 44 : 38) * U; g.font = `700 ${cf}px ${FB}`; const cw = g.measureText(E.cta).width + cf * 1.6, chh = cf * 1.9;
+      let x0 = !PORT ? tgx : W / 2 - cw / 2, y0 = !PORT ? tgy + fs * .62 : tgy + fs * .62;
+      const kk = clamp(k3); g.save(); g.globalAlpha = kk; g.translate(x0 + cw / 2, y0 + chh / 2); g.scale(lerp(.85, 1, kk), lerp(.85, 1, kk));
+      const pg = g.createLinearGradient(-cw / 2, 0, cw / 2, 0); pg.addColorStop(0, E.tag_grad[0]); pg.addColorStop(1, E.tag_grad[1]);
+      g.shadowColor = 'rgba(106,47,214,.3)'; g.shadowBlur = 24 * U; g.shadowOffsetY = 8 * U;
+      g.fillStyle = pg; rr(-cw / 2, -chh / 2, cw, chh, chh / 2); g.fill(); g.shadowColor = 'transparent';
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(E.cta, 0, 2 * U);
+      if (E.cta_sub) { g.fillStyle = C.ink; g.globalAlpha = kk * .7; g.font = `600 ${cf * .62}px ${FB}`; g.textAlign = PORT ? 'center' : 'left';
+        g.fillText(E.cta_sub, PORT ? 0 : -cw / 2, chh / 2 + cf * .8); }
+      g.restore(); g.textAlign = 'left';
+    }
+  }
+}
+// núcleo CFG-CORE (palette/fonts/texts/images + t_/d_/show_) → modelo interno
+function core(cfg) {
+  cfg = JSON.parse(JSON.stringify(cfg || {})); const P = cfg.palette || {}, F = cfg.fonts || {}, T = cfg.texts || {}, I = cfg.images || {};
+  if (P.bg) cfg.bg = P.bg; if (P.ink) cfg.ink = P.ink; if (P.accent) cfg.accent = P.accent; if (P.accent2) cfg.accent_b = P.accent2;
+  if (P.halo) cfg.halo = P.halo;
+  cfg.phone = cfg.phone || {}; cfg.ending = cfg.ending || {};
+  if (T.clock != null) cfg.phone.clock = T.clock;
+  if (cfg.t_phone_in != null) cfg.phone.t_in = cfg.t_phone_in; if (cfg.t_phone_out !== undefined) cfg.phone.t_out = cfg.t_phone_out;
+  const E = cfg.ending;
+  if (T.brand_name != null) E.name = T.brand_name; if (T.tagline != null) E.tagline = T.tagline;
+  if (T.cta != null) E.cta = T.cta; if (T.cta_sub != null) E.cta_sub = T.cta_sub;
+  if (I.brand_icon !== undefined) { E.icon_image = I.brand_icon; E.icon = Object.assign({}, E.icon || {}, { image: I.brand_icon }); }
+  if (cfg.t_ending != null) E.t = cfg.t_ending; if (cfg.show_ending != null) E.enabled = cfg.show_ending;
+  if (cfg.d_callout_delay != null) cfg.callout_delay = cfg.d_callout_delay; if (cfg.d_callout_gap != null) cfg.callout_gap = cfg.d_callout_gap;
+  if (cfg.show_callout_numbers != null) cfg.callout_numbers = cfg.show_callout_numbers;
+  if (I.screens) (cfg.screens || []).forEach((s, i) => { if (I.screens[i]) s.src = I.screens[i]; });
+  FD = F.display ? `"${F.display}"` : '"Inter"'; FB = F.body ? `"${F.body}"` : FD;
+  return cfg;
+}
+async function apply(cfg) {
+  cfg = core(cfg); const D0 = core(DEF);
+  C = Object.assign({}, D0, cfg);
+  C.phone = Object.assign({}, D0.phone, cfg.phone || {}); C.home = Object.assign({}, D0.home, cfg.home || {});
+  if (D0.ending || cfg.ending) C.ending = Object.assign({}, D0.ending || {}, cfg.ending || {});
+  window.DURATION = C.duration; size(); await loadImages();
+}
+await apply(window.CFG || {});
+await document.fonts.load(`800 100px ${FD}`); await document.fonts.load(`600 20px ${FB}`); await document.fonts.ready;
+window.seek = seek; seek(0); window.READY = true;
+window.PLAYER_BOOT(C, cfg => { apply(cfg).then(() => seek(0)); });
+})();
+</script></body></html>

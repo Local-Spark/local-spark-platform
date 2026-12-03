@@ -145,11 +145,18 @@ class LabMotionOrchestrator(MotionOrchestrator):
     ) -> None:
         if row["id"] != self.run_id or not any(candidate is selected for candidate in candidates):
             raise AuthError("CREATION_LAB_RESULT_INVALID", 409)
+        from app.services.creation_lab_carousel import export_pages, write_pages
+
+        pages = ()
+        if row.get("format") == "carousel_motion":
+            pages = await export_pages(self, row, token, selected.artifact.id, selected.artifact)
         async with self.requests.database.transaction(ZERO, row["actor_id"]) as session:
             current = await self.execution.guard(
                 session, row["actor_id"], self.run_id, "admin.creation_lab.artifact.select"
             )
             self.execution.fence(current, token)
+            if pages:
+                await write_pages(session, selected.artifact.id, pages)
             changed = await session.scalar(
                 text("""UPDATE creation_lab_versions SET selected=true
               WHERE run_id=:run AND id=:id AND review_verdict='adequate' RETURNING 1"""),
@@ -167,3 +174,7 @@ class LabMotionOrchestrator(MotionOrchestrator):
             raise AuthError("CREATION_LAB_RUN_MISMATCH", 409)
         safe_code = code if isinstance(code, str) and code.isupper() and len(code) <= 100 else "MOTION_EXECUTION_FAILED"
         await self.execution.finish(row["actor_id"], self.run_id, token, "failed", safe_code)
+        if safe_code == "CREATION_LAB_TRACE_TOO_LARGE":
+            from app.services.creation_lab_uploaded_version import recover_uploaded_version
+
+            await recover_uploaded_version(self.execution, self.store, row["actor_id"], self.run_id)

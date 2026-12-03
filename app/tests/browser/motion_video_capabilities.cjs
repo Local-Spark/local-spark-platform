@@ -8,7 +8,7 @@ const sources={
  edit:fs.readFileSync('app/assets/motion_video/edit-v1.js','utf8'),
  helper:fs.readFileSync('app/assets/motion_repertoire/business-video-reel-v3/examples/action-type.js','utf8'),
  editHelper:fs.readFileSync('app/assets/motion_repertoire/business-video-reel-v3/examples/edit.js','utf8'),
- scrim:fs.readFileSync('app/assets/motion_skills/instagram-reel-video-v20.md','utf8').split('```javascript\n')[1].split('```')[0]
+ scrim:require('node:child_process').execFileSync('unzip',['-p','app/assets/instagram-skills.zip','instagram-reel-video-v20.md'],{encoding:'utf8'}).split('```javascript\n')[1].split('```')[0]
 };
 const plan=JSON.parse(fs.readFileSync('app/tests/fixtures/motion_video_capabilities.json','utf8')).motion_plan;
 test('C executes declared PIP/layers, source EDL, reverse seeks and rejects undeclared paint',{timeout:180000},async()=>{

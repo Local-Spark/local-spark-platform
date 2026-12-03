@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S41 · spy-title-sequence — gramática Saul Bass / Catch Me If You Can (FACTS S41, lote E) · rodada 2.
+  Quatro tintas opacas (preto, papel creme, vermelho sinal, mostarda) — nada de gradiente,
+  sombra ou contorno. Silhuetas de papel recortado CHAPADAS (~300 px): o agente de chapéu de
+  aba curta com a gravata vermelha (única cor, esvoaça na corrida) e o vilão 1,2× mais alto,
+  aba larga, sobretudo em A com forro vermelho que só aparece correndo e a CHAVE mostarda
+  (o MacGuffin, sempre sobre fundo preto). Peças fundidas numa silhueta só, com fendas finas
+  nas juntas; arestas de tesoura (contorno reamostrado a cada ~9 px e deslocado por ruído
+  fixo da peça — o corte não "anda"). Bonecos e posições "on twos" (12 poses/s); câmera
+  em quadros inteiros. Os CRÉDITOS SÃO O CENÁRIO: vagões de palavras no plano 1, telhados
+  de palavras diante da lua no plano 2 (herói em stop-time de 15 quadros); no corte, o plano
+  se fatia em tiras diagonais e as letras do TÍTULO voam pela mesma diagonal, pousando em
+  semicolcheias — a chave entra na fechadura do "I" e o título é a última coisa montada.
+-->
+<style>
+  @font-face { font-family: "Anton"; src: url("../_fonts/Anton-Regular.ttf"); }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #cv { position: absolute; inset: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, easeInOut, easeOut, rand, logLerp } = window.CM;
+  const D = {
+    duration: 7.5, bpm: 132,
+    inks: { black: "#1B1714", paper: "#EFE4C9", red: "#D23A22", mustard: "#E2A52A" },
+    credit1: "SUA MARCA APRESENTA",
+    credit2: "UMA INVESTIGAÇÃO",
+    title1: "OS ARQUIVOS", title2: "DA", title3: "IA",
+    byline: "UM DOSSIÊ · SUA MARCA",
+    cuts: [1.82, 3.64],                 // cortes secos no beat (132 BPM: 4 e 8 beats)
+    stopTime: [65, 15],                 // quadro inicial e duração do stop-time do plano 2
+    t: { glyphs: 3.8, keyIn: 4.55, keyLand: 4.95, byline: 5.46, pushA: 5.74, pushB: 6.8, hardCut: 6.82 }
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  C.inks = Object.assign({}, D.inks, CFG.inks || {});
+  C.t = Object.assign({}, D.t, CFG.t || {});
+  C.cuts = CFG.cuts || D.cuts;
+  window.DURATION = C.duration;
+  const I = C.inks, FPS = 25;
+
+  const cv = document.getElementById('cv'), X = cv.getContext('2d');
+  const W = 1920, H = 1080;
+
+  // ---------- geometria de papel recortado ----------
+  const up = (a, L) => [Math.sin(a * Math.PI / 180) * L, -Math.cos(a * Math.PI / 180) * L];
+  const dn = (a, L) => [Math.sin(a * Math.PI / 180) * L, Math.cos(a * Math.PI / 180) * L];
+  const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
+  const sub = (p, q) => [p[0] - q[0], p[1] - q[1]];
+  const mul = (p, s) => [p[0] * s, p[1] * s];
+  function noise1(x, seed) {                    // ruído de baixa frequência, determinístico
+    const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f);
+    return lerp(rand(seed * 71.3 + i * 13.7) * 2 - 1, rand(seed * 71.3 + (i + 1) * 13.7) * 2 - 1, u);
+  }
+  // aresta de tesoura: reamostra a cada ~9 px e desloca pela normal com ruído FIXO da peça
+  function scissor(poly, seed, amp) {
+    const out = []; let s = 0;
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k], b = poly[(k + 1) % poly.length];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 9));
+      const nx = (b[1] - a[1]) / (L || 1), ny = -(b[0] - a[0]) / (L || 1);
+      for (let i = 0; i < n; i++) {
+        const u = i / n, d = noise1((s + u * L) / 38, seed) * amp;
+        out.push([lerp(a[0], b[0], u) + nx * d, lerp(a[1], b[1], u) + ny * d]);
+      }
+      s += L;
+    }
+    return out;
+  }
+  function fillPoly(c, poly) { c.beginPath(); c.moveTo(poly[0][0], poly[0][1]); for (let i = 1; i < poly.length; i++) c.lineTo(poly[i][0], poly[i][1]); c.closePath(); c.fill(); }
+  function bone(A, B, wa, wb) {                 // peça reta com cortes secos nas pontas
+    const d = sub(B, A), L = Math.hypot(d[0], d[1]) || 1, n = [-d[1] / L, d[0] / L];
+    return [add(A, mul(n, wa / 2)), add(B, mul(n, wb / 2)), add(B, mul(n, -wb / 2)), add(A, mul(n, -wa / 2))];
+  }
+  function circlePoly(c0, r, n = 18) { const p = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283; p.push([c0[0] + Math.cos(a) * r, c0[1] + Math.sin(a) * r]); } return p; }
+
+  // ---------- bonecos (virados para a direita); pose em graus: 0 = para baixo, + = para frente ----------
+  const RUN = [
+    { nT: 38, nS: 8, fT: -34, fS: -78, nA: -45, nF: -20, fA: 48, fF: 92, lean: 16, bob: 0 },
+    { nT: 14, nS: -32, fT: 4, fS: -70, nA: -18, nF: 10, fA: 20, fF: 70, lean: 14, bob: -7 },
+    { nT: -34, nS: -78, fT: 38, fS: 8, nA: 48, nF: 92, fA: -45, fF: -20, lean: 16, bob: 0 },
+    { nT: 4, nS: -70, fT: 14, fS: -32, nA: 20, nF: 70, fA: -18, fF: 10, lean: 14, bob: -7 }
+  ];
+  const LEAP = { nT: 74, nS: 30, fT: -38, fS: -92, nA: 118, nF: 138, fA: -62, fF: -34, lean: 22, bob: 0 };
+  const PEEK = { nT: 4, nS: 2, fT: -4, fS: -2, nA: 8, nF: 30, fA: -6, fF: 10, lean: -12, bob: 0 };
+  // monta a silhueta: peças numa camada, fundidas; fendas finas nas juntas; retorna âncoras
+  const LAY = document.createElement('canvas'); LAY.width = 900; LAY.height = 900; const L2 = LAY.getContext('2d');
+  function puppet(c, px, py, sc, pose, kind, tt, flip) {
+    const villain = kind === 'villain', s = sc * (villain ? 1.2 : 1);
+    const hip = [0, pose.bob || 0];
+    const neck = add(hip, up(pose.lean, 92)), sho = add(hip, up(pose.lean, 84));
+    const head = add(neck, up(pose.lean * 0.6, 26));
+    const kN = add(hip, dn(pose.nT, 72)), fN = add(kN, dn(pose.nS, 70));
+    const kF = add(hip, dn(pose.fT, 72)), fF = add(kF, dn(pose.fS, 70));
+    const eN = add(sho, dn(pose.nA + pose.lean, 50)), hN = add(eN, dn(pose.nF + pose.lean, 46));
+    const eF = add(sho, dn(pose.fA + pose.lean, 50)), hF = add(eF, dn(pose.fF + pose.lean, 46));
+    const pieces = [];
+    const P = (poly, seed, amp = 1.4) => pieces.push(scissor(poly, seed, amp));
+    P(bone(hip, kF, 26, 20), 1); P(bone(kF, fF, 19, 12), 2);
+    P([add(fF, [-6, -5]), add(fF, [26, 3]), add(fF, [-8, 6])], 3, 0.8);          // sapato bicudo
+    P(bone(sho, eF, 17, 14), 4); P(bone(eF, hF, 13, 9), 5);
+    P([add(hF, [-5, -3]), add(hF, [15, 4]), add(hF, [-3, 6])], 6, 0.6);           // mão em cunha
+    if (villain) {                                                                 // sobretudo em A até o joelho
+      const w0 = up(pose.lean + 90, 1);
+      const hem = add(hip, dn(pose.lean * 0.4, 88));
+      P([add(sho, mul(w0, -36)), add(sho, mul(w0, 36)), add(hem, mul(w0, 60)), add(hem, mul(w0, -60))], 7, 2.0);
+    } else {                                                                       // paletó de ombro largo
+      const w0 = up(pose.lean + 90, 1);
+      P([add(sho, mul(w0, -32)), add(sho, mul(w0, 34)), add(hip, mul(w0, 22)), add(hip, mul(w0, -21))], 7, 1.6);
+    }
+    P(bone(hip, kN, 26, 20), 8); P(bone(kN, fN, 19, 12), 9);
+    P([add(fN, [-6, -5]), add(fN, [26, 3]), add(fN, [-8, 6])], 10, 0.8);
+    P(circlePoly(head, 19), 11, 1.0);
+    // chapéu: copa trapezoidal + aba (curta no agente, larga e reta no vilão)
+    const hb = add(head, up(pose.lean * 0.6, 10)), hw = up(pose.lean * 0.6 + 90, 1), hu = up(pose.lean * 0.6, 1);
+    const brim = villain ? 58 : 34;
+    P([add(hb, mul(hw, -brim)), add(hb, mul(hw, brim + 6)), add(add(hb, mul(hw, brim + 6)), mul(hu, 6)), add(add(hb, mul(hw, -brim)), mul(hu, 6))], 12, 0.7);
+    P([add(add(hb, mul(hw, -20)), mul(hu, 5)), add(add(hb, mul(hw, 22)), mul(hu, 5)), add(add(hb, mul(hw, 17)), mul(hu, 26)), add(add(hb, mul(hw, -15)), mul(hu, 26))], 13, 0.9);
+    P(bone(sho, eN, 17, 14), 14); P(bone(eN, hN, 13, 9), 15);
+    P([add(hN, [-5, -3]), add(hN, [15, 4]), add(hN, [-3, 6])], 16, 0.6);
+    // camada própria: peças na mesma tinta (fundem), fendas nas juntas por destination-out
+    L2.setTransform(1, 0, 0, 1, 0, 0); L2.clearRect(0, 0, 900, 900);
+    L2.setTransform(s * (flip ? -1 : 1), 0, 0, s, 450, 560);
+    L2.fillStyle = I.black;
+    for (const p of pieces) fillPoly(L2, p);
+    L2.globalCompositeOperation = 'destination-out';
+    L2.strokeStyle = '#000'; L2.lineWidth = 1.7 / s;
+    const slit = (a, b) => { L2.beginPath(); L2.moveTo(a[0], a[1]); L2.lineTo(b[0], b[1]); L2.stroke(); };
+    slit(add(sho, [-10, 4]), add(sho, [8, 10]));                                   // ombro
+    slit(add(eN, [-7, -4]), add(eN, [7, 4]));                                      // cotovelo
+    slit(add(kN, [-9, 2]), add(kN, [9, -2]));                                      // joelho
+    slit(add(add(hb, mul(hu, 7)), mul(hw, -16)), add(add(hb, mul(hu, 7)), mul(hw, 18)));   // fita do chapéu
+    L2.globalCompositeOperation = 'source-over';
+    // cor: gravata vermelha (agente) esvoaçando; forro vermelho do vilão só correndo
+    const running = pose !== PEEK && pose !== LEAP;
+    if (!villain) {
+      const knot = add(neck, up(pose.lean, -8));
+      const pts = [knot];
+      const back = running ? 64 : 20;                                              // ~65° para trás na corrida
+      for (let i = 1; i <= 7; i++) {
+        const u = i / 7, wv = Math.sin(tt * 18 - i * 1.1) * 5 * u;
+        pts.push(add(knot, [-Math.sin(back * Math.PI / 180) * 58 * u + wv * 0.4, Math.cos(back * Math.PI / 180) * 58 * u + wv]));
+      }
+      L2.fillStyle = I.red;
+      const poly = [];
+      pts.forEach((p, i) => { const w = lerp(5, 8 - (i % 2), i / 7); poly.push(add(p, [w, 0])); });
+      for (let i = pts.length - 1; i >= 0; i--) { const w = lerp(5, 8 - (i % 2), i / 7); poly.push(add(pts[i], [-w, 0])); }
+      fillPoly(L2, scissor(poly, 21, 0.6));
+    } else if (running) {
+      const hem = add(hip, dn(pose.lean * 0.4, 88)), w0 = up(pose.lean + 90, 1);
+      L2.fillStyle = I.red;
+      fillPoly(L2, scissor([add(hem, mul(w0, -58)), add(hem, mul(w0, -8)), add(add(hip, mul(w0, -24)), [0, 30])], 22, 1.2));
+    }
+    // a chave mostarda (MacGuffin) no pulso do vilão, sempre sobre recorte preto
+    let key = null;
+    if (villain) {
+      const k0 = add(hF, dn(20 + Math.sin(tt * 14) * 18, 34));
+      L2.strokeStyle = I.black; L2.lineWidth = 3; L2.beginPath(); L2.moveTo(hF[0], hF[1]); L2.lineTo(k0[0], k0[1]); L2.stroke();
+      drawKey(L2, k0[0], k0[1], 0.55, Math.sin(tt * 14) * 0.4 + 0.3);
+      key = k0;
+    }
+    L2.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(LAY, px - 450, py - 560);
+    return { key };
+  }
+  function drawKey(c, x, y, s, rot) {           // chave: argola + haste + dentes, mostarda sobre preto
+    c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
+    c.fillStyle = I.black;
+    fillPoly(c, scissor(circlePoly([0, 0], 30, 16), 31, 1.2)); c.fillRect(20, -13, 118, 26); c.fillRect(104, 6, 40, 34);
+    c.fillStyle = I.mustard;
+    fillPoly(c, scissor(circlePoly([0, 0], 22, 16), 32, 0.9));
+    c.fillStyle = I.black; c.beginPath(); c.arc(0, 0, 9, 0, 6.283); c.fill();
+    c.fillStyle = I.mustard; c.fillRect(26, -6, 106, 12); c.fillRect(110, 6, 12, 26); c.fillRect(126, 6, 10, 18);
+    c.restore();
+  }
+
+  // ---------- tipografia recortada: letra a letra, ±0,8° e ±1,5 px de linha de base ----------
+  function cutText(c, text, x, y, px, col, seed, spacing = 0) {
+    c.font = `400 ${px}px "Anton"`; c.fillStyle = col; c.textBaseline = 'alphabetic';
+    let cx = x; const boxes = [];
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i], w = c.measureText(ch).width;
+      if (ch !== ' ') {
+        const r = (rand(seed + i * 3.1) * 2 - 1) * 0.8 * Math.PI / 180, dy = (rand(seed + i * 5.3) * 2 - 1) * 1.5;
+        c.save(); c.translate(cx + w / 2, y + dy); c.rotate(r); c.fillText(ch, -w / 2, 0); c.restore();
+        boxes.push({ ch, x0: cx, x1: cx + w });
+      } else boxes.push({ ch, x0: cx, x1: cx + w });
+      cx += w + spacing;
+    }
+    return { boxes, end: cx };
+  }
+  function measure(text, px, spacing = 0) { X.font = `400 ${px}px "Anton"`; let w = 0; for (const ch of text) w += X.measureText(ch).width + spacing; return w; }
+
+  // ---------- relógio "on twos" para bonecos ----------
+  const twos = (t) => Math.floor(t * 12) / 12;
+
+  // ---------- PLANO 1: vagões de palavras sobre fundo vermelho, câmera acompanha L→R ----------
+  const P1 = { px: 250, base: 830 };
+  function shot1(c, t) {
+    c.fillStyle = I.mustard; c.fillRect(0, 0, W, H);                // chão mostarda: silhuetas pretas sobre as letras pretas
+    const lineW = measure(C.credit1, P1.px, 6);
+    X.font = `400 ${P1.px}px "Anton"`; const cap = X.measureText('M').actualBoundingBoxAscent;
+    const top = P1.base - cap;
+    // câmera: abre larga (linha inteira legível) e fecha na perseguição (em quadros inteiros)
+    const u = easeInOut(clamp(t / 1.3));
+    const sc = lerp(W * 0.9 / lineW, 1.0, u);
+    const tq = twos(t);
+    const vx = 520 + 980 * (tq / C.cuts[0]), ax = 250 + 900 * (tq / C.cuts[0]);   // posições "on twos"
+    const camX = lerp(lineW / 2, (vx + ax) / 2 + 120, u);
+    c.save(); c.translate(W / 2, H * 0.56); c.scale(sc, sc); c.translate(-camX, -(top + 40));
+    const L = cutText(c, C.credit1, 0, P1.base, P1.px, I.black, 11, 6);
+    // teto = topo da letra sob o x (vãos entre palavras = pulo)
+    const roofAt = (wx) => { for (const b of L.boxes) if (b.ch !== ' ' && wx >= b.x0 - 4 && wx <= b.x1 + 4) return top; return null; };
+    const fig = (wx, kind, phase) => {
+      const r = roofAt(wx);
+      const inGap = r === null;
+      const d = Math.floor((tq * 12 + phase) % 4);
+      const y = inGap ? top - 46 : top;
+      return puppet(c, wx, y, 0.95, inGap ? LEAP : RUN[d], kind, tq, false);
+    };
+    fig(vx, 'villain', 0);
+    fig(ax, 'agent', 2);
+    c.restore();
+  }
+
+  // ---------- PLANO 2: noite, lua creme gigante, telhados de palavras; herói em stop-time ----------
+  const ST0 = C.stopTime[0] / FPS, STL = C.stopTime[1] / FPS;
+  function clock2(t) {                        // relógio do plano 2 com stop-time (tudo congela)
+    const fr = Math.round(t * FPS);
+    if (fr >= C.stopTime[0] && fr < C.stopTime[0] + C.stopTime[1]) return ST0;
+    return fr >= C.stopTime[0] + C.stopTime[1] ? t - STL : t;
+  }
+  function shot2(c, t) {
+    const tc = clock2(t), l = tc - C.cuts[0];                 // tempo local (congelado no stop-time)
+    c.fillStyle = I.red; c.fillRect(0, 0, W, H);                // céu vermelho: a silhueta preta lê contra ele e contra a lua
+    const camX = 40 * l;                                      // truck lento, em quadros inteiros
+    c.save(); c.translate(-camX, 0);
+    const px = Math.min(240, Math.floor(240 * 1780 / measure(C.credit2, 240, 22))), base = 1040;
+    X.font = `400 ${px}px "Anton"`; const cap = X.measureText('M').actualBoundingBoxAscent, top = base - cap;
+    // geometria do salto primeiro: a lua fica exatamente atrás do ápice
+    const Lm = (() => { let cx = 70; const b = []; X.font = `400 ${px}px "Anton"`;
+      for (const ch of C.credit2) { const w = X.measureText(ch).width; b.push({ ch, x0: cx, x1: cx + w }); cx += w + 22; } return b; })();
+    const gapM = Lm.find(b => b.ch === ' ');
+    const moonX = gapM ? (gapM.x0 + gapM.x1) / 2 + 40 : 900;
+    c.fillStyle = I.paper; fillPoly(c, scissor(circlePoly([moonX, top - 380], 320, 64), 41, 2.2));   // a lua
+    const L = cutText(c, C.credit2, 70, base, px, I.black, 23, 22);
+    // o vilão se esconde atrás do "I" (aba e chave sobrando) — desenhado ANTES da letra da frente
+    const iBoxes = L.boxes.filter(b => b.ch === 'I');
+    const iBox = iBoxes.length ? iBoxes[iBoxes.length - 1] : L.boxes[L.boxes.length - 3];
+    const tq = twos(l);
+    // agente: corre nos telhados, salta o vão diante da lua, pousa
+    const gapA = L.boxes.find(b => b.ch === ' ');
+    const xStart = 120, xJump = gapA ? gapA.x0 - 90 : 600, xLand = gapA ? gapA.x1 + 170 : 1200;
+    const tJ0 = ST0 - C.cuts[0] - 0.42, tJ1 = ST0 - C.cuts[0] + 0.32;
+    let ax, ay, pose;
+    if (tq < tJ0) { ax = lerp(xStart, xJump, tq / tJ0); ay = top; pose = RUN[Math.floor(tq * 12) % 4]; }
+    else if (tq < tJ1) { const u = (tq - tJ0) / (tJ1 - tJ0); ax = lerp(xJump, xLand, u); ay = top - Math.sin(Math.PI * u) * 400; pose = LEAP; }
+    else { ax = xLand + (tq - tJ1) * 420; ay = top; pose = RUN[Math.floor(tq * 12) % 4]; }
+    // vilão atrás do I: espia (a aba e a chave sobram para fora do pilar)
+    const peekX = (iBox.x0 + iBox.x1) / 2 + 6;
+    puppet(c, peekX, base - 150, 1.0, PEEK, 'villain', tq, true);          // de pé ATRÁS do pilar do "I"
+    // redesenha o "I" na frente, com a fenda de corte na cor do chão (papel sobre papel)
+    c.font = `400 ${px}px "Anton"`;
+    c.save(); c.translate((iBox.x0 + iBox.x1) / 2, base);
+    c.lineJoin = 'miter'; c.strokeStyle = I.red; c.lineWidth = 6;
+    c.strokeText('I', -(iBox.x1 - iBox.x0) / 2, 0);
+    c.fillStyle = I.black; c.fillText('I', -(iBox.x1 - iBox.x0) / 2, 0); c.restore();
+    puppet(c, ax, ay, 1.08, pose, 'agent', tq, false);
+    c.restore();
+  }
+
+  // ---------- PLANO 3: fatias diagonais, letras voam pela diagonal, chave na fechadura ----------
+  const OFF = document.createElement('canvas'); OFF.width = W; OFF.height = H; const off = OFF.getContext('2d');
+  const DIAG = [Math.cos(-30 * Math.PI / 180), Math.sin(-30 * Math.PI / 180)];   // 30°
+  function titleLayout() {
+    const px1 = 250, px2 = 250;
+    const w1 = measure(C.title1, px1, 8);
+    const x0 = (W - w1) / 2, b1 = 520, b2 = 800;
+    return { px1, px2, x0, b1, b2, w1 };
+  }
+  function glyphList(TL) {
+    const out = []; let k = 0;
+    const put = (text, x, b, px, lineIdx) => {
+      X.font = `400 ${px}px "Anton"`; let cx = x;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], w = X.measureText(ch).width;
+        if (ch !== ' ') out.push({ ch, x: cx, b, px, k: k++, line: lineIdx, w });
+        cx += w + 8;
+      }
+      return cx;
+    };
+    put(C.title1, TL.x0, TL.b1, TL.px1, 0);
+    const e2 = put(C.title2 + ' ', TL.x0, TL.b2, TL.px2, 1);
+    // "IA": o I é a placa-fechadura (desenhada à parte), o A segue
+    X.font = `400 ${TL.px2}px "Anton"`;
+    const iw = X.measureText('I').width;
+    out.push({ ch: '#LOCK', x: e2, b: TL.b2, px: TL.px2, k: k++, line: 1, w: iw * 1.5 });
+    put(C.title3.slice(1), e2 + iw * 1.5 + 8, TL.b2, TL.px2, 1);
+    return out;
+  }
+  function shot3(c, t) {
+    const l = t - C.cuts[1];
+    const TL = titleLayout(), GL = glyphList(TL);
+    const hard = t >= C.t.hardCut;
+    // push final na fechadura (constante em log), depois corte seco de volta ao título inteiro
+    let zc = 1, fx = 960, fy = 560;
+    const lock = GL.find(g => g.ch === '#LOCK');
+    const lockCx = lock.x + lock.w / 2, lockCy = lock.b - 90;
+    if (!hard && t > C.t.pushA) zc = logLerp(1, 1.1, clamp(inv(C.t.pushA, C.t.pushB, t)));
+    c.fillStyle = I.paper; c.fillRect(0, 0, W, H);
+    c.save();
+    c.translate(lockCx, lockCy); c.scale(zc, zc); c.translate(-lockCx, -lockCy);
+    // letras: voam pela diagonal de 30° e pousam em fusas consecutivas (sem quique)
+    const step = (60 / C.bpm) / 8;
+    for (const g of GL) {
+      const tl = t - (C.t.glyphs + g.k * step);
+      const u = clamp(tl / 0.2);
+      if (u <= 0) continue;
+      const e = 1 - Math.pow(1 - u, 3);                       // para seco
+      const dist = (1 - e) * 1500;
+      const gx = g.x - DIAG[0] * dist, gy = g.b - DIAG[1] * dist;
+      if (g.ch === '#LOCK') {                                  // placa-fechadura preta com buraco mostarda
+        c.fillStyle = I.black;
+        fillPoly(c, scissor([[gx, gy - 184], [gx + g.w, gy - 184], [gx + g.w, gy], [gx, gy]], 51, 1.6));
+        const keyIn = clamp((t - C.t.keyLand) / 0.001);
+        c.fillStyle = I.mustard;                                 // buraco da fechadura
+        const kx = gx + g.w / 2, ky = gy - 110;
+        c.beginPath(); c.arc(kx, ky, 17, 0, 6.283); c.fill();
+        c.beginPath(); c.moveTo(kx - 9, ky + 6); c.lineTo(kx + 9, ky + 6); c.lineTo(kx + 14, ky + 58); c.lineTo(kx - 14, ky + 58); c.closePath(); c.fill();
+        if (keyIn >= 1) {                                         // chave encaixada: a argola fica para fora
+          drawKey(c, kx + 2, ky + 40, 0.62, Math.PI / 2);
+        }
+      } else {
+        c.font = `400 ${g.px}px "Anton"`; c.fillStyle = g.line === 0 ? I.black : I.black;
+        const r = (rand(61 + g.k * 3.1) * 2 - 1) * 0.8 * Math.PI / 180, dy = (rand(61 + g.k * 5.3) * 2 - 1) * 1.5;
+        c.save(); c.translate(gx + g.w / 2, gy + dy); c.rotate(r); c.fillText(g.ch, -g.w / 2, 0); c.restore();
+      }
+    }
+    // faixa vermelha sob "DA": bloco recortado (4ª tinta do plano)
+    // a chave voa pela mesma diagonal até a fechadura
+    if (t >= C.t.keyIn && t < C.t.keyLand) {
+      // voa grande pela mesma diagonal e para SECO na fechadura (sem desaceleração longa)
+      const u = clamp(inv(C.t.keyIn, C.t.keyLand, t)), e = 1 - Math.pow(1 - u, 1.4), dist = (1 - e) * 1700;
+      const kx = lockCx + 2 + DIAG[0] * dist, ky = lock.b - 110 + 40 + DIAG[1] * dist;
+      drawKey(c, kx, ky, lerp(1.25, 0.62, e), lerp(0.9, Math.PI / 2, e));
+    }
+    // linha fina vermelha + byline em vermelho: desliza pela linha da grade e para seco no beat
+    const ub = clamp((t - C.t.byline) / 0.2), eb = 1 - Math.pow(1 - ub, 3);
+    if (ub > 0) {
+      c.fillStyle = I.red;
+      c.font = '800 46px "Inter"'; c.textBaseline = 'alphabetic';
+      const bw = c.measureText(C.byline).width;
+      const bx = lerp(-bw - 40, TL.x0, eb);
+      c.fillRect(bx, 872, bw, 6);
+      c.fillText(C.byline, bx, 940);
+    }
+    c.restore();
+    // fatias diagonais: o plano 2 congelado sai em tiras alternadas pela diagonal
+    if (l < 0.62) {
+      off.setTransform(1, 0, 0, 1, 0, 0);
+      shot2(off, C.cuts[1] - 0.001);
+      const n = 9, u = clamp(l / 0.6);
+      for (let i = 0; i < n; i++) {
+        const e = easeInOut(clamp(u * 1.35 - i * 0.04));
+        const dirv = i % 2 ? 1 : -1, d = e * 2400 * dirv;
+        c.save();
+        c.beginPath();
+        // faixa paralela à diagonal de 30°: largura 260 px
+        const w = 260, cx0 = -600 + i * w / Math.cos(30 * Math.PI / 180);
+        const p = (a, b) => [cx0 + a * DIAG[0] - b * DIAG[1], H + a * DIAG[1] + b * DIAG[0]];
+        const q = [p(-400, 0), p(3200, 0), p(3200, w / 1), p(-400, w / 1)];
+        c.moveTo(q[0][0], q[0][1]); for (let k = 1; k < 4; k++) c.lineTo(q[k][0], q[k][1]); c.closePath();
+        c.translate(DIAG[0] * d, DIAG[1] * d);
+        c.clip();
+        c.translate(-DIAG[0] * d, -DIAG[1] * d);
+        c.drawImage(OFF, DIAG[0] * d, DIAG[1] * d);
+        c.restore();
+      }
+    }
+  }
+
+  window.seek = function (t) {
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    if (t < C.cuts[0]) shot1(X, t);
+    else if (t < C.cuts[1]) shot2(X, t);
+    else shot3(X, t);
+  };
+
+  await Promise.all([document.fonts.load('400 250px "Anton"'), document.fonts.load('800 46px "Inter"')]);
+  await document.fonts.ready;
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

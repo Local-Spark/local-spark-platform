@@ -1,0 +1,70 @@
+{
+  "duration": 6.5,
+  "aspect": "auto",
+  "palette": {
+    "bg": "#e8e4dc",
+    "ink": "#1d1a17",
+    "accent": "#c0262d",
+    "accent2": "#d9b65a",
+    "muted": "#c9a77c"
+  },
+  "fonts": {
+    "display": "Anton",
+    "body": "JBMono",
+    "hand": "ISerif"
+  },
+  "texts": {
+    "title": "TODO LIVRO",
+    "handwritten": "copiado à mão",
+    "circle_word": "mão",
+    "typed": "1 página por dia. Agora, 1 livro por minuto."
+  },
+  "images": {
+    "figure": null,
+    "manuscript": null
+  },
+  "seed": 7,
+  "papers": [
+    "#f4efe2",
+    "accent",
+    "#151311",
+    "accent2",
+    "muted",
+    "#ffffff",
+    "#e7d9b8"
+  ],
+  "hand_ink": "#3a342d",
+  "cutout_fonts": [
+    [
+      "400",
+      "display"
+    ],
+    [
+      "400",
+      "DMSerif"
+    ],
+    [
+      "900",
+      "Archivo"
+    ],
+    [
+      "900",
+      "Fraunces"
+    ],
+    [
+      "400",
+      "DMSerif"
+    ]
+  ],
+  "show_manuscript": true,
+  "t_figure": 0.15,
+  "t_manuscript": 0.45,
+  "t_letters": 0.6,
+  "letter_gap": 0.11,
+  "t_hand": 2.05,
+  "hand_dur": 1.0,
+  "t_circle": 3.15,
+  "t_typed": 3.8,
+  "typed_cps": 26,
+  "push": 1.04
+}

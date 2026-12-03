@@ -7,6 +7,10 @@ a [versão anterior integral](../history/2026-10-28-pre-documentation-reconcilia
 preserva entregas F02.1–F02.2c6, migrations, contagens e premissas substituídas.
 Ver [SDD geral](../SDD.md), [decisões](../DECISIONS.md) e [BL04](BL04-context-and-ai-production.md).
 
+## Integração com a criação em 01/12/2026
+
+O adaptador local consome material processado de um vínculo ativo no mesmo tenant e negócio, verifica expiração e encaminha o pedido ao coordenador compartilhado. O próximo ensaio de canal deve correlacionar mensagem, peça e decisão sobre a versão e comprovar entrega ao destinatário autorizado. A homologação com a Meta segue pendente. [Adaptador WhatsApp](../../app/services/message_creation_whatsapp.py) · [Ordem de entrega](BL04-context-and-ai-production.md#plano-tecnico-de-entrega).
+
 ## Jornada e contrato de produto
 
 WhatsApp é o percurso diário do proprietário para o **próprio negócio**, não

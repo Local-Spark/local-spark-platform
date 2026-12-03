@@ -378,8 +378,18 @@ def polish_scene_init(composition: HTMLMotionComposition, context: dict[str, Any
         PHOTO_POLISH_CONTRACT_V7,
         PHOTO_POLISH_CONTRACT,
     )
+    page_starts = (context.get("carousel_sequence") or {}).get("page_starts_ms", [])
+    page_cuts = page_starts[1:] if context.get("request", {}).get("format") == "carousel_motion" else []
+    if page_cuts:
+        # The sample exactly on a swipe belongs to the incoming page. Keep the
+        # original interval for interpolation up to the last outgoing sample.
+        source = source.replace(
+            b"if (ms < b.start || ms > b.end) continue;",
+            b"if (ms < b.start || ms > b.end || (ms === b.end && plan.page_cuts.includes(ms))) continue;",
+        )
     payload = json.dumps(
         {
+            **({"page_cuts": page_cuts} if page_cuts else {}),
             **(
                 {
                     "cover": [

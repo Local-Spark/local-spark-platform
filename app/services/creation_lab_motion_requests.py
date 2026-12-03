@@ -20,7 +20,7 @@ from app.services.motion_requests import MotionRequestService
 
 
 class LabMotionRequests(MotionRequestService):
-    formats = {"reel"}
+    formats = {"reel", "story_video", "carousel_motion"}
 
     def minimum_budget(self) -> int:
         # plan + implement + storyboard gauntlet (replan + redo); was 2× and Café $3 runs
@@ -39,6 +39,8 @@ class LabMotionRequests(MotionRequestService):
     async def ensure_reel_budget(self, session: AsyncSession, row: Any) -> dict[str, Any]:
         """Flow v2 never hits legacy start(); lift before plan_motion's 3× admit."""
         current = dict(row)
+        if current.get("parent_run_id") and current["format"] == "carousel_motion":
+            return current
         lifted = self._reel_budget_ceiling(int(current["budget_usd_micros"]))
         if lifted == int(current["budget_usd_micros"]):
             return current
@@ -145,7 +147,7 @@ class LabMotionRequests(MotionRequestService):
                 return CreationLabDrafts(self.settings, self.database).present(dict(row))
             if row["state"] != "draft" or row["format"] not in self.formats:
                 raise AuthError("CREATION_LAB_REEL_DRAFT_REQUIRED", 409)
-            if row["format"] == "reel" and body.source_attachment_id is None:
+            if body.source_attachment_id is None:
                 raise AuthError("CREATION_LAB_VIDEO_REQUIRED", 422)
             await self.scope(session, row)
             await self._admission(session, row["tenant_id"], row["business_id"])
@@ -210,11 +212,29 @@ class LabMotionRequests(MotionRequestService):
 
         # Lab origin only: pause on storyboard frames before MP4. WhatsApp/PRD keeps direct render.
         lab_frame_gate = row.get("origin") == "lab"
+        if row["format"] == "story_video" and body.source_attachment_id is None:
+            raise AuthError("CREATION_LAB_VIDEO_REQUIRED", 422)
+        duration = None
+        pages = row.get("carousel_pages")
+        if pages is not None:
+            from app.services.creation_lab_carousel import page_duration_ms
+
+            revision = row.get("carousel_revision")
+            duration = (
+                revision["pages"][revision["position"] - 1]["duration_ms"]
+                if revision
+                else pages * page_duration_ms(message)
+            )
+        elif body.source_attachment_id is None:
+            duration = photo_duration_ms(message)
         request = MotionRequest(
             operation_id=self.run_id,
+            format=row["format"],
             instruction=message,
             source_asset_id=body.source_attachment_id,
-            photo_duration_ms=photo_duration_ms(message) if body.source_attachment_id is None else None,
+            photo_duration_ms=duration,
+            carousel_pages=pages,
+            carousel_page=(row.get("carousel_revision") or {}).get("position"),
         )
         if request.source_asset_id is not None:
             from app.services.motion_video_requests import planned_video_request

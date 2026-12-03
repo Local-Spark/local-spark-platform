@@ -4,7 +4,7 @@ const {chromium}=require(process.env.MOTION_PLAYWRIGHT_PATH||'playwright');
 const scope=fs.readFileSync('app/assets/motion_video/scene-visibility-v1.js','utf8');
 const guard=fs.readFileSync('app/assets/motion_video/video-reel-v1.js','utf8');
 const helper=fs.readFileSync('app/assets/motion_repertoire/business-video-reel-v2/examples/action-type.js','utf8');
-const scrim=fs.readFileSync('app/assets/motion_skills/instagram-reel-video-v19.md','utf8').split('```javascript\n')[1].split('```')[0];
+const scrim=require('node:child_process').execFileSync('unzip',['-p','app/assets/instagram-skills.zip','instagram-reel-video-v19.md'],{encoding:'utf8'}).split('```javascript\n')[1].split('```')[0];
 const template=JSON.parse(fs.readFileSync('app/tests/fixtures/motion_video_reel.json','utf8')).scenes[0].elements[2];
 const plan={duration_ms:11200,scenes:[[0,6780,['title','body']],[6780,11200,['cta']]].map(([start,end,ids],i)=>({
  id:'scene'+i,start_ms:start,end_ms:end,video_layout:{video_element_id:'video'+i,brand_element_id:'logo'+i,text_element_ids:ids},

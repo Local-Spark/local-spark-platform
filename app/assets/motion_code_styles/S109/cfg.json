@@ -1,0 +1,16 @@
+{
+  "duration": 6.0,
+  "aspect": "auto",
+  "palette": { "bg": "#0a0a0b", "ink": "#e9e4dc", "accent": "#ff3b1f",
+               "strokes": ["#ff7a1a", "#ffb14a", "#ff5a2a", "#ffd9a0", "#f0563c", "#ffffff", "#7fd6c8"] },
+  "fonts": { "display": "Archivo", "body": "JetBrains Mono", "numerals": "Space Grotesk" },
+  "texts": { "word": "TEMPO", "big_text": "12:09", "hud_left": "SUA MARCA / MOTION REEL '26", "label": "04 — TEMPO" },
+  "t_tc_start": 734,
+  "n_rings": 7,
+  "n_particles_per_ring": 150,
+  "t_word_out": 1.4,
+  "t_rings": 0.7,
+  "t_break": 2.3,
+  "spin": 1.0,
+  "seed": 3
+}

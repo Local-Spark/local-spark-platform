@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S22 · bar-chart-race — dados-infográfico (FACTS S22, lote C).
+  Ranking animado: 6 barras horizontais correm no tempo; posição = rank interpolado,
+  largura = valor interpolado entre snapshots mensais; relógio de período em canto fixo.
+  Eixo oculto; valores com tabular-nums; dados ilustrativos com rótulo em todos os frames.
+  Movimento entre meses + dwell parado em cada mês (imobilidade real).
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Space Grotesk"; src: url("../_fonts/SpaceGrotesk.ttf"); font-weight: 300 700; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #title { position: absolute; left: 120px; top: 92px; font: 740 54px/1.1 "Inter", sans-serif; letter-spacing: -0.02em; white-space: nowrap; }
+  #subtitle { position: absolute; left: 122px; top: 164px; font: 460 30px/1 "Inter", sans-serif; white-space: nowrap; }
+  #clock { position: absolute; right: 120px; top: 76px; text-align: right;
+           font: 700 108px/1 "Space Grotesk", sans-serif; letter-spacing: -0.01em; }
+  #clockyear { position: absolute; right: 122px; top: 190px; text-align: right;
+               font: 500 30px/1 "JetBrains Mono", monospace; letter-spacing: .22em; }
+  .row { position: absolute; left: 0; top: 0; width: 1920px; height: 84px; }
+  .lab { position: absolute; right: 1512px; top: 22px; font: 640 40px/1 "Inter", sans-serif; white-space: nowrap; text-align: right; }
+  .bar { position: absolute; left: 430px; top: 8px; height: 68px; border-radius: 6px; transform-origin: 0 50%; }
+  .val { position: absolute; top: 20px; font: 560 38px/1 "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+  #foot { position: absolute; right: 120px; bottom: 54px; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .14em; }
+  #concl { position: absolute; left: 120px; bottom: 44px; font: 560 46px/1 "Inter", sans-serif; letter-spacing: -0.01em; white-space: nowrap; }
+  #concl b { font-weight: 800; }
+</style></head>
+<body>
+<div id="title"></div><div id="subtitle"></div>
+<div id="clock"></div><div id="clockyear"></div>
+<div id="rows"></div>
+<div id="foot"></div>
+<div id="concl"></div>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.018*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script src="../_kit/kit.js"></script>
+<script>
+(function () {
+  const D = {
+    duration: 9.0,
+    paper: "#f4f0e6", ink: "#262019", accent: "#d94f1e",   // neutral (barras) opcional no CFG: derivado se ausente
+    title: "O que dominou o noticiário de IA",
+    subtitle: "índice de menções por assunto (0–100)",
+    foot: "DADOS ILUSTRATIVOS",
+    year: "2026",
+    months: ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN"],
+    series: [
+      { name: "AGENTES",   v: [32, 45, 58, 74, 86, 97] },
+      { name: "VÍDEO IA",  v: [55, 61, 66, 70, 73, 78] },
+      { name: "CHIPS",     v: [40, 44, 52, 60, 71, 84] },
+      { name: "REGULAÇÃO", v: [28, 35, 42, 47, 50, 55] },
+      { name: "ROBÔS",     v: [22, 26, 33, 41, 48, 58] },
+      { name: "VOZ IA",    v: [18, 21, 24, 28, 31, 36] }
+    ],
+    conclusion: "{lider} na liderança desde {mes}",   // calculado das séries; "" desliga
+    t_concl: 7.0, d_concl: 0.5,
+    t_start: 0.9,    // fim do hold inicial (JAN parado)
+    d_move: 0.55, d_dwell: 0.65,
+    top: 264, pitch: 118, bar_x: 430, bar_w: 1240
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  const U = window.CFG || {};
+  const { clamp, lerp, inv, easeInOut } = window.CM;
+  // ---- cores: TODA cor secundária derivada de paper/ink/accent pelo _kit (contraste WCAG medido)
+  const TH = window.KIT.theme({ paper: C.paper, ink: C.ink, accent: C.accent });
+  const rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    return [0, 2, 4].map(k => parseInt(h.slice(k, k + 2), 16)); };
+  const mixc = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * t));
+  const PAPER = rgb(C.paper), INK = rgb(C.ink);
+  const css = (c, al) => "rgba(" + c.join(",") + "," + al + ")";
+  const K = { soft: U.ink_soft || TH.soft, ghost: U.ghost || css(INK, 0.13) };   // fantasma decorativo: alfa < 0,92
+
+  document.body.style.background = C.paper;
+  const $ = id => document.getElementById(id);
+  $("title").textContent = C.title; $("title").style.color = TH.label;
+  $("subtitle").textContent = C.subtitle; $("subtitle").style.color = K.soft;
+  $("foot").textContent = C.foot; $("foot").style.color = K.soft;
+  $("clock").style.color = K.ghost; $("clockyear").style.color = K.soft;
+
+  const N = C.series.length, M = C.months.length;
+  const rowsEl = $("rows"), rows = [];
+  for (let i = 0; i < N; i++) {
+    const r = document.createElement("div"); r.className = "row";
+    const lab = document.createElement("div"); lab.className = "lab"; lab.textContent = C.series[i].name; lab.style.color = TH.label;
+    const bar = document.createElement("div"); bar.className = "bar"; bar.style.width = C.bar_w + "px";
+    const val = document.createElement("div"); val.className = "val"; val.style.color = TH.label;
+    r.appendChild(lab); r.appendChild(bar); r.appendChild(val); rowsEl.appendChild(r);
+    rows.push({ r, bar, val });
+  }
+  // ranks por snapshot (0 = líder)
+  const ranks = [];
+  for (let m = 0; m < M; m++) {
+    const order = C.series.map((s, i) => [s.v[m], i]).sort((a, b) => b[0] - a[0]);
+    const rk = new Array(N); order.forEach(([_, i], pos) => rk[i] = pos); ranks.push(rk);
+  }
+  const ACC = rgb(C.accent);
+  const NEU = U.neutral ? rgb(U.neutral) : mixc(mixc(PAPER, INK, 0.22), ACC, 0.08);   // barra neutra: entre papel e tinta
+  const mix = (a, b, u) => "rgb(" + Math.round(lerp(a[0], b[0], u)) + "," + Math.round(lerp(a[1], b[1], u)) + "," + Math.round(lerp(a[2], b[2], u)) + ")";
+
+  // posição contínua no tempo: segura em cada mês, move entre meses
+  function moveState(t) {                            // m0 = mês de partida; lin = fração linear do movimento
+    if (t < C.t_start) return { m0: 0, lin: 0 };
+    let tt = C.t_start;
+    for (let m = 0; m < M - 1; m++) {
+      if (t < tt + C.d_move) return { m0: m, lin: inv(tt, tt + C.d_move, t) };
+      tt += C.d_move; if (t < tt + C.d_dwell) return { m0: m, lin: 1 }; tt += C.d_dwell;
+    }
+    return { m0: M - 2, lin: 1 };
+  }
+  // reordenação por mola criticamente amortecida (ω = 11): ~0,4 s de deslize em vez de 2 quadros;
+  // termina exatamente em 0,5 s (antes do fim do movimento) — o dwell continua parado
+  const rankU = lin => {
+    const tau = lin * C.d_move; if (tau >= 0.5) return 1;
+    const sp = 1 - Math.exp(-11 * tau) * (1 + 11 * tau), k = clamp((tau - 0.3) / 0.2);
+    return sp + (1 - sp) * k * k * (3 - 2 * k);
+  };
+
+  // rótulo de conclusão no hold final — derivado das séries (nada escrito à mão)
+  (function () {
+    const el = $("concl");
+    if (!C.conclusion) { el.style.display = "none"; return; }
+    const leaderAt = m => ranks[m].indexOf(0);
+    const L = leaderAt(M - 1); let since = M - 1;
+    while (since > 0 && leaderAt(since - 1) === L) since--;
+    const esc = x => String(x).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    el.innerHTML = esc(C.conclusion).split("{lider}").join("<b>" + esc(C.series[L].name) + "</b>").split("{mes}").join(esc(C.months[since]));
+    el.style.color = TH.label;
+  })();
+  let conclW = 0, PITCH = C.pitch;
+
+  window.DURATION = C.duration;
+  window.seek = function (t) {
+    const ms = moveState(t), m0 = ms.m0, u = easeInOut(ms.lin), p = m0 + u, ur = rankU(ms.lin);
+    let maxv = 0; const vals = [];
+    for (let i = 0; i < N; i++) {
+      const v = lerp(C.series[i].v[m0], C.series[i].v[m0 + 1], u);
+      vals.push(v); if (v > maxv) maxv = v;
+    }
+    for (let i = 0; i < N; i++) {
+      const rk = lerp(ranks[m0][i], ranks[m0 + 1][i], ur);
+      const y = C.top + rk * PITCH;
+      rows[i].r.style.transform = "translateY(" + Math.round(y) + "px)";
+      // abertura: barras crescem já em velocidade (líder primeiro) e valores em count-up;
+      // termina antes de t_start — o dwell de leitura de JAN continua parado
+      const ue = window.KIT.enter(t, 0.02 + ranks[0][i] * 0.055, 0.42);
+      const w = (vals[i] / maxv) * ue;
+      rows[i].bar.style.transform = "scaleX(" + w.toFixed(4) + ")";
+      const lead = clamp(0.5 + (0.5 - rk) * 4); // handoff rápido: só um acento por quadro
+      rows[i].bar.style.background = mix(NEU, ACC, lead);
+      rows[i].val.textContent = Math.round(vals[i] * ue);
+      rows[i].val.style.left = Math.round(C.bar_x + w * C.bar_w + 26) + "px";
+    }
+    // conclusão entra por máscara na direção da escrita (pixel inteiro), depois do último mês
+    const uc = easeInOut(inv(C.t_concl, C.t_concl + C.d_concl, t)), ce = $("concl");
+    ce.style.visibility = uc <= 0 ? "hidden" : "visible";
+    ce.style.clipPath = uc >= 1 ? "none" : "inset(-20px " + Math.round((1 - uc) * conclW) + "px -20px -8px)";
+    // relógio: rótulo do mês troca no meio do movimento
+    $("clock").textContent = C.months[Math.round(p)];
+    $("clockyear").textContent = C.year + " · " + String(Math.round(p) + 1).padStart(2, "0") + "/" + String(M).padStart(2, "0");
+  };
+
+  Promise.all([
+    document.fonts.load('740 54px "Inter"'), document.fonts.load('640 40px "Inter"'),
+    document.fonts.load('700 108px "Space Grotesk"'), document.fonts.load('560 38px "JetBrains Mono"'),
+    document.fonts.load('560 46px "Inter"'), document.fonts.load('800 46px "Inter"'), document.fonts.load('460 30px "Inter"'),
+    document.fonts.load('500 30px "JetBrains Mono"'), document.fonts.load('500 28px "JetBrains Mono"')
+  ]).then(() => document.fonts.ready).then(() => {
+    // conclusão: termina antes de "DADOS ILUSTRATIVOS" (46 -> 32 px; senão 2 linhas, crescendo para cima)
+    const ce = $("concl"), cmax = 1800 - $("foot").offsetWidth - 48 - 120;
+    let cf = 46; ce.style.fontSize = cf + "px";
+    while (ce.scrollWidth > cmax && cf > 32) { cf -= 1; ce.style.fontSize = cf + "px"; }
+    if (ce.scrollWidth > cmax) { ce.style.whiteSpace = "normal"; ce.style.width = cmax + "px"; ce.style.textWrap = "balance"; ce.style.lineHeight = "1.1"; }
+    conclW = ce.offsetWidth + 16;                     // largura medida uma vez, com a fonte carregada
+    // passo e altura das linhas derivados de N (6–10 séries cabem entre o topo e a conclusão)
+    const reserve = Math.max(108, (C.conclusion ? ce.offsetHeight : 0) + 44 + 18);
+    PITCH = Math.min(C.pitch, Math.floor((1080 - C.top - reserve) / N));
+    const rs = Math.min(1, PITCH / 118), rowH = Math.round(84 * rs), barT = Math.round(8 * rs);
+    const labF = Math.max(28, Math.round(40 * rs)), valF = Math.max(28, Math.round(38 * rs));
+    rows.forEach(({ r, bar, val }) => {
+      r.style.height = rowH + "px"; bar.style.top = barT + "px"; bar.style.height = (rowH - 2 * barT) + "px";
+      val.style.fontSize = valF + "px"; val.style.top = Math.round(20 * rs) + "px";
+    });
+    // rótulos das séries: coluna x 60–408 (348 px). labF -> 28 px; se ainda não couber, 2 linhas (≥ 28 px)
+    rowsEl.querySelectorAll(".lab").forEach(lab => {
+      let f = labF; lab.style.fontSize = f + "px";
+      while (lab.scrollWidth > 348 && f > 28) { f -= 1; lab.style.fontSize = f + "px"; }
+      if (lab.scrollWidth > 348) {
+        f = Math.min(34, labF); lab.style.whiteSpace = "normal"; lab.style.width = "348px"; lab.style.textWrap = "balance";
+        lab.style.lineHeight = "1.02"; lab.style.fontSize = f + "px";
+        while ((lab.scrollWidth > 348 || lab.offsetHeight > f * 1.02 * 2 + 2) && f > 28) { f -= 1; lab.style.fontSize = f + "px"; }
+      }
+      lab.style.top = Math.round((rowH - lab.offsetHeight) / 2) + "px";
+    });
+    // título e subtítulo terminam antes do relógio (largura do mês mais largo, medida)
+    const ck = $("clock"); let cw = 0;
+    C.months.forEach(mn => { ck.textContent = mn; cw = Math.max(cw, ck.offsetWidth); });
+    const maxW = 1800 - cw - 56 - 120, ti = $("title"), su = $("subtitle");
+    let f = 54; ti.style.fontSize = f + "px";
+    while (ti.scrollWidth > maxW && f > 40) { f -= 1; ti.style.fontSize = f + "px"; }
+    if (ti.scrollWidth > maxW) {                     // 2 linhas equilibradas (≥ 40 px)
+      f = 48; ti.style.whiteSpace = "normal"; ti.style.width = maxW + "px"; ti.style.textWrap = "balance"; ti.style.fontSize = f + "px";
+      while ((ti.scrollWidth > maxW || ti.offsetHeight > f * 1.1 * 2 + 2) && f > 40) { f -= 1; ti.style.fontSize = f + "px"; }
+    }
+    let fs = 30; su.style.fontSize = fs + "px";
+    while (su.scrollWidth > maxW && fs > 28) { fs -= 1; su.style.fontSize = fs + "px"; }
+    if (su.scrollWidth > maxW) { su.style.whiteSpace = "normal"; su.style.width = maxW + "px"; su.style.lineHeight = "1.15"; }
+    su.style.top = Math.round(92 + ti.offsetHeight + 14) + "px";
+    window.seek(0); window.READY = true;
+  });
+})();
+</script>
+</body></html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S42 · trust-logo-wall — prova social em duas batidas (FACTS S42, lote E) · rodada 2.
+  Batida 1: manchete + PAREDE 4×2 de marcas em cascata (stagger 0,06 s, mola suave), numa
+  grade de células com divisórias finas que se desenham desde o quadro 0; cada empresa ganha
+  um WORDMARK TIPOGRÁFICO PRÓPRIO (família, peso, caixa e espaçamento diferentes — desenho
+  nosso, nunca o logotipo registrado), todos num só tom (tinta a 0,85). Pausa de leitura +
+  push lento; a parede sai (escala 0,96 + desfoque) e SÓ ENTÃO sobe o TRIO de números
+  (tabular-nums, contagem 1,2 s desacelerando, rótulo depois do número) com a fonte/rótulo
+  "dados ilustrativos" na tela junto dos números. Parede e números nunca no mesmo quadro.
+  Slot opcional: logos[i].img = arquivo de logo oficial (desenhado como veio: sem esticar,
+  sem recolorir). Tudo função de t via window.seek(t).
+-->
+<style>
+  @font-face { font-family: "Fraunces"; src: url("../_fonts/Fraunces.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  @font-face { font-family: "Space Grotesk"; src: url("../_fonts/SpaceGrotesk.ttf"); font-weight: 300 700; }
+  @font-face { font-family: "Anton"; src: url("../_fonts/Anton-Regular.ttf"); }
+  @font-face { font-family: "DM Serif Display"; src: url("../_fonts/DMSerifDisplay-Regular.ttf"); }
+  @font-face { font-family: "Instrument Serif"; src: url("../_fonts/InstrumentSerif-Italic.ttf"); font-style: italic; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #kicker { position: absolute; left: 120px; top: 92px; font: 600 28px/1 "JetBrains Mono", monospace; letter-spacing: .22em; }
+  #headline { position: absolute; left: 116px; top: 142px; width: 1700px; font: 560 96px/1.04 "Fraunces", serif;
+              font-variation-settings: "opsz" 144; letter-spacing: -0.02em; }
+  #wallbox { position: absolute; left: 120px; top: 360px; width: 1680px; height: 540px; transform-origin: 50% 50%; }
+  #rules { position: absolute; left: 0; top: 0; width: 1680px; height: 540px; }
+  .cell { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+  .cell img { max-width: 300px; max-height: 110px; object-fit: contain; }
+  #stats { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 50% 55%; }
+  .stat { position: absolute; width: 520px; }
+  .stat .num { font: 800 250px/0.92 "Archivo", sans-serif; font-stretch: 96%; font-variant-numeric: tabular-nums;
+               letter-spacing: -0.03em; }
+  .stat .bar { height: 6px; margin: 26px 0 22px; }
+  .stat .lbl { font: 600 44px/1.15 "Inter", sans-serif; letter-spacing: -0.01em; }
+  #source { position: absolute; left: 120px; top: 952px; font: 500 28px/1 "JetBrains Mono", monospace; letter-spacing: .12em; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="kicker"></div>
+  <div id="headline"></div>
+  <div id="wallbox"><canvas id="rules" width="1680" height="540"></canvas></div>
+  <div id="stats"></div>
+  <div id="source"></div>
+  <canvas id="grain" width="960" height="540"></canvas>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, easeInOut, easeOut, logLerp } = window.CM;
+  // estilos de wordmark (desenho tipográfico nosso; nenhuma arte de marca registrada)
+  const STYLES = {
+    geo:    { font: '600 64px "Inter"', ls: '-0.035em', tt: 'none' },
+    wide:   { font: '500 50px "Space Grotesk"', ls: '0.30em', tt: 'uppercase' },
+    grot:   { font: '800 60px "Archivo"', ls: '-0.02em', tt: 'none', stretch: '88%' },
+    cond:   { font: '400 70px "Anton"', ls: '0.06em', tt: 'uppercase' },
+    heavy:  { font: '900 66px "Inter"', ls: '-0.05em', tt: 'none' },
+    mono:   { font: '700 68px "JetBrains Mono"', ls: '-0.02em', tt: 'none' },
+    serif:  { font: '400 76px "DM Serif Display"', ls: '-0.01em', tt: 'lowercase' },
+    italic: { font: 'italic 400 78px "Instrument Serif"', ls: '0em', tt: 'none' }
+  };
+  const D = {
+    duration: 7.5,
+    ink: "#262019", paper0: "#F6F1E6", paper1: "#EDE5D3", accent: "#C8511D",
+    kicker: "SUA MARCA · RADAR DA SEMANA",
+    headline: "Quem esteve na pauta da semana",
+    logos: [
+      { name: "OpenAI", style: "geo" }, { name: "Anthropic", style: "wide" }, { name: "DeepMind", style: "grot" },
+      { name: "Mistral AI", style: "cond" }, { name: "Meta AI", style: "heavy" }, { name: "xAI", style: "mono" },
+      { name: "Cohere", style: "serif" }, { name: "Hugging Face", style: "italic" }
+    ],
+    cols: 4,
+    stats: [ { value: 31, prefix: "", suffix: "", label: "lançamentos cobertos" },
+             { value: 8, prefix: "", suffix: "", label: "labs na pauta" },
+             { value: 5, prefix: "", suffix: "", label: "dias de cobertura" } ],
+    source: "dados ilustrativos · Sua Marca",
+    t: { rules: -0.15, wall: 0.12, stagger: 0.06, pushA: 1.45, pushB: 3.05, wallOut: 3.1, count: 3.45, countDur: 1.2,
+         labels: 4.7, pushC: 5.6, pushD: 6.82 }
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  C.t = Object.assign({}, D.t, CFG.t || {});
+  window.DURATION = C.duration;
+  const $ = (id) => document.getElementById(id);
+  $('stage').style.background = `radial-gradient(ellipse at 50% 40%, ${C.paper0} 0%, ${C.paper1} 100%)`;
+  $('kicker').textContent = C.kicker; $('kicker').style.color = C.accent;
+  const headline = $('headline'); headline.textContent = C.headline; headline.style.color = C.ink;
+
+  // ---------- parede: grade de células com divisórias ----------
+  const wallbox = $('wallbox');
+  const cols = C.cols, rows = Math.ceil(C.logos.length / cols);
+  const WW = 1680, WH = rows > 2 ? 600 : 540;
+  const cw = WW / cols, ch = WH / rows;
+  wallbox.style.height = WH + 'px';                             // 3+ fileiras: a parede cresce, as células não encolhem
+  $('rules').height = WH; $('rules').style.height = WH + 'px';
+  const cells = C.logos.map((lg0, i) => {
+    const lg = typeof lg0 === 'string' ? { name: lg0, style: Object.keys(STYLES)[i % 8] } : lg0;
+    const el = document.createElement('div'); el.className = 'cell';
+    Object.assign(el.style, { left: ((i % cols) * cw) + 'px', top: (Math.floor(i / cols) * ch) + 'px',
+      width: cw + 'px', height: ch + 'px', color: C.ink, opacity: '0' });
+    if (lg.img) {                                            // slot de logo oficial: desenhado como veio
+      const im = document.createElement('img'); im.src = lg.img; el.appendChild(im);
+    } else {
+      const s = STYLES[lg.style] || STYLES.geo;
+      const sp1 = document.createElement('span'); sp1.textContent = lg.name;
+      Object.assign(sp1.style, { font: s.font, letterSpacing: s.ls, textTransform: s.tt, fontStretch: s.stretch || '100%' });
+      el.appendChild(sp1);
+    }
+    wallbox.appendChild(el);
+    return { el, t0: C.t.wall + i * C.t.stagger };
+  });
+  const rules = $('rules').getContext('2d');
+  function drawRules(u) {                                    // divisórias que se desenham
+    rules.clearRect(0, 0, WW, WH);
+    rules.strokeStyle = 'rgba(38,32,25,.16)'; rules.lineWidth = 2;
+    const e = easeOut(clamp(u));
+    rules.beginPath();
+    for (let r = 1; r < rows; r++) { rules.moveTo(0, r * ch); rules.lineTo(WW * e, r * ch); }
+    for (let c = 1; c < cols; c++) { rules.moveTo(c * cw, 0); rules.lineTo(c * cw, WH * e); }
+    rules.stroke();
+    rules.strokeStyle = 'rgba(38,32,25,.28)';
+    rules.beginPath(); rules.moveTo(0, 1); rules.lineTo(WW * e, 1); rules.moveTo(WW, WH - 1); rules.lineTo(WW - WW * e, WH - 1); rules.stroke();
+  }
+
+  // ---------- trio de números ----------
+  const statsBox = $('stats');
+  const stats = C.stats.map((s, i) => {
+    const el = document.createElement('div'); el.className = 'stat';
+    const n = C.stats.length, x = 120 + i * (1680 / n);
+    el.style.left = x + 'px'; el.style.top = '420px'; el.style.width = (1680 / n - 60) + 'px';
+    const num = document.createElement('div'); num.className = 'num'; num.style.color = C.accent;
+    const bar = document.createElement('div'); bar.className = 'bar'; bar.style.background = C.ink;
+    const lbl = document.createElement('div'); lbl.className = 'lbl'; lbl.style.color = C.ink; lbl.textContent = s.label;
+    el.appendChild(num); el.appendChild(bar); el.appendChild(lbl); statsBox.appendChild(el);
+    return { num, bar, lbl, s };
+  });
+  const source = $('source'); source.textContent = C.source; source.style.color = 'rgba(38,32,25,.66)';
+
+  // grão FIXO (textura de papel, alfa ≤ 8/255): re-sortear 12×/s zerava toda janela calma
+  // de leitura (qa: 0 holds ≥15 q) — a textura fica, o fervor sai
+  const g = $('grain'), gx = g.getContext('2d'), gid = gx.createImageData(960, 540);
+  {                                            // pintado UMA vez: estático, nada depende de t
+    let s = (7 * 9301 + 49297) % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) { s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 8; }
+    gx.putImageData(gid, 0, 0);
+  }
+
+  window.seek = function (t) {
+    const T = C.t;
+    // parede: divisórias desde o quadro 0, marcas em cascata; pausa; push lento; saída .96 + blur
+    drawRules(clamp((t - T.rules) / 0.55));
+    const uOut = clamp(inv(T.wallOut, T.wallOut + 0.32, t));
+    const push = logLerp(1, 1.035, clamp(inv(T.pushA, T.pushB, t)));
+    wallbox.style.opacity = (1 - uOut).toFixed(3);
+    wallbox.style.filter = uOut > 0 ? `blur(${(uOut * 8).toFixed(2)}px)` : 'none';
+    wallbox.style.transform = `scale(${(push * lerp(1, 0.96, easeInOut(uOut))).toFixed(5)})`;
+    for (const c of cells) {
+      const u = clamp(sp(t, c.t0, P.SLOW));
+      c.el.style.transform = `translateY(${lerp(34, 0, u).toFixed(2)}px)`;
+      c.el.style.opacity = (clamp(inv(c.t0, c.t0 + 0.2, t)) * 0.85).toFixed(3);
+      const b = (1 - clamp(inv(c.t0, c.t0 + 0.3, t))) * 6;
+      c.el.style.filter = b > 0.01 ? `blur(${b.toFixed(2)}px)` : 'none';
+    }
+    // números (só depois da parede sair): contam desacelerando; rótulo depois; fonte junto
+    const on = t >= T.count;
+    statsBox.style.visibility = on ? 'visible' : 'hidden';
+    source.style.visibility = on ? 'visible' : 'hidden';
+    const push2 = logLerp(1, 1.03, clamp(inv(T.pushC, T.pushD, t)));
+    statsBox.style.transform = `scale(${push2.toFixed(5)})`;
+    for (const st of stats) {
+      const uc = clamp(inv(T.count, T.count + T.countDur, t));
+      const v = Math.round(st.s.value * easeOut(uc));
+      st.num.textContent = st.s.prefix + v + st.s.suffix;
+      const ue = clamp(sp(t, T.count, P.SOFT));
+      st.num.style.opacity = clamp(inv(T.count, T.count + 0.16, t)).toFixed(3);
+      st.num.style.transform = `translateY(${lerp(40, 0, ue).toFixed(2)}px)`;
+      const ub = easeOut(clamp(inv(T.count + 0.2, T.count + 0.9, t)));
+      st.bar.style.width = (ub * 100).toFixed(2) + '%';
+      const ul = clamp(sp(t, T.labels, P.SLOW));
+      st.lbl.style.opacity = clamp(inv(T.labels, T.labels + 0.22, t)).toFixed(3);
+      st.lbl.style.transform = `translateY(${lerp(18, 0, ul).toFixed(2)}px)`;
+    }
+    source.style.opacity = clamp(inv(T.count, T.count + 0.25, t)).toFixed(3);
+  };
+
+  await Promise.all([
+    document.fonts.load('560 96px "Fraunces"'), document.fonts.load('600 64px "Inter"'), document.fonts.load('900 66px "Inter"'),
+    document.fonts.load('500 50px "Space Grotesk"'), document.fonts.load('800 60px "Archivo"'), document.fonts.load('400 70px "Anton"'),
+    document.fonts.load('700 68px "JetBrains Mono"'), document.fonts.load('400 76px "DM Serif Display"'),
+    document.fonts.load('italic 400 78px "Instrument Serif"'), document.fonts.load('800 250px "Archivo"'),
+    document.fonts.load('600 44px "Inter"'), document.fonts.load('600 28px "JetBrains Mono"'), document.fonts.load('500 28px "JetBrains Mono"')
+  ]);
+  await document.fonts.ready;
+  await Promise.all([...document.images].map(im => im.decode().catch(() => {})));
+  // wordmark cabe SEMPRE na célula (nome 2× do cfg hostil / nome longo): corpo reduz até caber
+  for (const c of cells) {
+    const sp1 = c.el.querySelector('span');
+    if (!sp1) continue;
+    let f = parseFloat(getComputedStyle(sp1).fontSize) || 64;
+    while (sp1.offsetWidth > cw - 36 && f > 20) { f -= 2; sp1.style.fontSize = f + 'px'; }
+  }
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

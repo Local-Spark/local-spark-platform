@@ -1,0 +1,36 @@
+{
+  "duration": 8.0,
+  "aspect": "auto",
+  "palette": { "bg": "#1e1c19", "ink": "#24211c", "accent": "#c8432f", "accent2": "#3a352c", "muted": "#6b6354",
+               "paper": "#ece4d2", "muted2": "#5b5446", "face_l": "#e2d8c2", "face_r": "#d3c7ad", "face_t": "#f1eadb" },
+  "fonts": { "display": "Fraunces", "body": "Archivo", "mono": "JBM" },
+  "texts": {
+    "header_serif": "Planta", "header": "FÁBRICA DE AGENTES", "sheet_no": "FOLHA A-01",
+    "title_serif": "Vista", "title": "AXONOMETRIA",
+    "callouts": [
+      { "tag": "04", "label": "ORQUESTRADOR", "sub": "1 MODELO-MAESTRO" },
+      { "tag": "03", "label": "MEMÓRIA", "sub": "CONTEXTO vídeo longo" },
+      { "tag": "02", "label": "AGENTES", "sub": "12 TRABALHADORES" },
+      { "tag": "01", "label": "FERRAMENTAS", "sub": "MCP · APIs" }
+    ],
+    "base_callout": { "tag": "00", "label": "DADOS", "sub": "BASE DE CONHECIMENTO" },
+    "dimension": "84,0 m",
+    "scale_labels": ["0", "50", "100 m"],
+    "footer_big": "IA",
+    "footer_title": "FÁBRICA DE AGENTES · SUA MARCA",
+    "footer_lines": ["MAESTRO + 12 AGENTES · 4 CAMADAS · 1 BASE", "CONSTRUÍDA EM 2026 · ESCALA 1:200"],
+    "stamp": "M"
+  },
+  "images": {},
+  "tiers": [
+    { "w": 1.00, "d": 0.80, "h": 0.30, "kind": "base",  "rows": 6 },
+    { "w": 0.70, "d": 0.56, "h": 0.20, "kind": "block", "rows": 2 },
+    { "w": 0.56, "d": 0.44, "h": 0.17, "kind": "block", "rows": 2 },
+    { "w": 0.42, "d": 0.32, "h": 0.15, "kind": "block", "rows": 1 },
+    { "w": 0.28, "d": 0.22, "h": 0.16, "kind": "roof",  "rows": 0 }
+  ],
+  "callout_tiers": [4, 3, 2, 1],
+  "t_frame": 0.0, "t_header": 0.4, "t_draw": 0.9, "d_draw": 2.6, "t_fill": 2.0,
+  "t_callouts": 3.5, "d_callout_gap": 0.32, "t_footer": 4.6, "t_stamp": 5.9,
+  "seed": 3
+}

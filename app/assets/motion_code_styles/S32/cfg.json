@@ -1,0 +1,52 @@
+{
+  "duration": 5.74,
+  "kicker": "OPUS 5.5 · COLEÇÃO AWESOME-OPUS-5-5-VIDEOS",
+  "title": "Vídeos por estilo",
+  "legend": "1 ícone = 25 vídeos",
+  "unit_per_icon": 25,
+  "rows": [
+    {
+      "label": "motion graphics / UI",
+      "value": 350
+    },
+    {
+      "label": "3D",
+      "value": 324
+    },
+    {
+      "label": "flat cartoon",
+      "value": 162
+    },
+    {
+      "label": "pixel art",
+      "value": 58
+    },
+    {
+      "label": "desenho à mão",
+      "value": 52
+    },
+    {
+      "label": "papel recortado",
+      "value": 39
+    },
+    {
+      "label": "tinta, areia e pintura",
+      "value": 37
+    }
+  ],
+  "t_rows": [
+    0.18,
+    1.66,
+    3.18,
+    3.3,
+    3.42,
+    3.54,
+    3.66
+  ],
+  "t_dim": 4.66,
+  "source_line": "Fonte: github.com/athemeroy/awesome-opus-5-5-videos · coleta de 26/09/2026",
+  "ink": "#2b2218",
+  "accent": "#c65a2e",
+  "paper": "#ece3cf",
+  "seed": 5
+}

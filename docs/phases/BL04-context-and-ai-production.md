@@ -1,5 +1,95 @@
 # BL04 — contexto seletivo e produção visual com IA
 
+## 03/12/2026 — Fechamento revisado no Story
+
+A frase final do Story coube em uma linha de 54 px no espaço de 560 px em y=922. Plano e HTML registram a mesma quebra. O renderizador confirmou a captura e a revisão do Lab liberou os quadros para aprovação. A próxima etapa é decidir sobre este manifesto, renderizar pelo worker e verificar o áudio e o arquivo do resultado.
+
+## 03/12/2026 — Segunda rodada do Story no Lab
+
+A retomada do Story reutilizou o parecer persistido e a autorização local de segunda rodada. O primeiro passe de implementação sem HTML custou US$ 0,170173 e pediu a base. A operação correct com a base custou US$ 0,277188. O candidato removeu o posicionamento de leitura do convite; o renderer detectou o problema. O ajuste localizado do Lab preservou o JavaScript e passou pela captura, com 30 instantes do manifesto e uma amostra suplementar para o crítico. O parecer identificou cruzamento do desenho com “tomar” aos 7,9 s e hierarquia invertida no repouso. A posição solicitada pelo plano (topo 922 px mais duas linhas de 54 px) chega a 1030 px em um Story de 1280 px, além do limite de leitura de 998,4 px do renderer. Próximo passo técnico: validar conjuntamente o grupo assinatura, régua e convite no planejamento e encaminhar incompatibilidade geométrica para revisão do plano antes de pagar por implementação. A segunda rodada encerrou com US$ 5,806221 comprometidos, sem aprovação nem MP4.
+
+## 03/12/2026 — Continuidade da revisão visual
+
+Último resultado do Story: needs_revision, lacuna de implementação em cena3 de 7.840 a 11.176 ms. O pires cruza a frase aos 7,9 s e a assinatura encosta na segunda linha do convite. O Lab registrou o parecer, com 1 de 1 rodada visual e US$ 5,041677 comprometidos no teto de US$ 7,50. A próxima revisão precisa de autorização para exceder o número de rodadas deste ensaio. Ainda faltam verificação visual e de áudio do MP4 final.
+
+A revisão exige evidência a até 200 ms dos dois lados dos cortes. No Story, a próxima amostra após o primeiro corte estava a 220 ms. O Lab capturou um PNG suplementar aos 4,5 s para o crítico, preservando a composição e o manifesto de aprovação. O serviço registra a operação local e os hashes dos dados e dos quadros.
+
+A recaptura qualificada compara os hashes de cada PNG em duas execuções independentes. O pedido de revisão do storyboard passa essa evidência ao crítico, com a ordem de amostragem explícita. Uma lacuna isolada de repetibilidade pode voltar ao crítico com essa prova. O parecer original é conservado e o novo parecer ainda precisa passar pelos validadores.
+
+O Gauntlet no aceite do plano admite até três reparos locais e um replanejamento quando habilitado. No storyboard, uma lacuna acionável segue para reimplementação ou nova direção conforme o parecer, o limite de correções e o orçamento. Uma revisão recuperada a partir de parecer salvo também usa esse caminho. Na tentativa autorizada só para obter parecer, o Lab guarda a lacuna e limita o gasto a essa etapa. Permanecem caminhos terminais para parecer inconclusivo, falha do renderer após aceite e exaustão do orçamento. Uma operação financeira anterior incerta pode manter o ensaio em estado incerto mesmo após selecionar um artefato adequado. O teste de entrega deve conferir versão e estado separadamente.
+
+## 02/12/2026 — Retomada do plano de Story
+
+O worker do Lab recapturou a revisão aprovada e verificou os 30 hashes. O crítico visual encerrou sem resposta terminal (MOTION_AI_STREAM_INCOMPLETE). O recibo de revisão contém apenas o pedido e mantém US$ 0,85 reservados com cobrança indeterminada. O checkpoint revisado e o MP4 dependem de um parecer completo.
+
+A retomada agora valida a identidade do ensaio, o recibo de origem, o briefing congelado, os hashes de insumos, a composição e os 30 quadros aprovados. O efeito permanece distinto da aprovação e do render final. O checkpoint anterior só é substituído após a revisão visual.
+
+No ensaio 3cf23c96, o SVG do papel passou de 100 × 100 para 720 × 1280 unidades. O retângulo original ocupava só o canto. A correção é selecionada pela geometria declarada. O teste local também isolou a perda de cobertura aos 11,167 s na dissolução final. A composição revisada mantém a animação de retorno e encerra sobre a filmagem. Ainda é necessário registrar a nova composição no Lab, obter aprovação e verificar o áudio no MP4.
+
+A montagem com a referência foi recebida. A captura parou em MOTION_CREATIVE_BRIEF_DRIFT. O HTML declarava o arquivo DejaVuSerif.ttf como AuroraSerif. A normalização do nome de família pelo arquivo do kit passou nos testes locais. A validação no Lab e o aceite do MP4 continuam pendentes.
+
+O plano recebido 70b88a92 contém papel frontal que entra entre 4,24 e 4,48 s e retorna à filmagem entre 7,84 e 8,08 s. O implementador recebeu os mesmos pixels de referência usados pelo planejador. A retomada mantém o checkpoint anterior até o novo passar pela revisão.
+
+O trace da primeira captura apontava barco-e-montanha e nenhum quadro da prévia aprovada. A revisão posterior recebeu seis amostras da prévia do titular. O pedido real de planejamento foi conferido byte a byte. Avaliar o desenvolvimento do traço em papel, a volta ao gesto, o contraste, o convite e depois o MP4 com voz e música.
+
+O render normaliza o contêiner neutro também nas cenas intermediárias sem texto. Isso impede que rótulos ocultos de outras cenas sejam interpretados como sobreposição. O Lab capturou 32 quadros no ensaio 3cf23c96 e chegou ao checkpoint de aprovação do storyboard.
+
+No ensaio 3cf23c96 o plano corrigido compõe a xícara em camadas, anima a borda e a sustenta de 5,58 a 6,78 s. A retomada usa o efeito já recebido generate:plan:repair:1 da execução original e revalida o plano, os assets e o teto antes da implementação. Conferir leitura da xícara, fala, música e SFX no arquivo entregue.
+
+## 02/12/2026 — Voz e trilha no Story
+
+A orientação visual “sem outras pessoas” segue ao intérprete com a mensagem completa. A exclusão de um ingrediente continua pedindo esclarecimento de catálogo.
+
+Nos ensaios bbdf804b e 72a0e987, a consulta ao Lab em 02/12 encontrou bloqueios de storyboard e plano editorial respectivamente. A prévia externa com jazz não constitui aceite do formato. Validar voz, trilha, efeito do leite e composição no mesmo MP4 produzido pelo Lab.
+
+## Execução local da etapa de formatos
+
+A nova direção do Story foi submetida no ensaio 72a0e987-d43e-5e6d-88b1-b96d973125e0. O primeiro pedido real de planejamento registrou o formato story_video, os contratos motion-video-reel-v5, motion-staging-v1 e motion-direction-loop-v2 e a referência de galeria aviao-em-codigo. Na página 2 do carrossel a revisão usa a textura da foto do croissant com aproximação contínua. Conferir a área do título e a ausência do marcador no arquivo decodificado.
+
+O Story bbdf804b gerou 29 quadros na revisão. O titular rejeitou a composição. Dos 11,176 s, os primeiros 960 ms mostram o preparo em tela cheia. Nos 10,216 s seguintes repetem-se a faixa marrom, o logo, o vídeo encaixado e a frase no alto. As três janelas ocupam cerca de 45%, 61% e 46% da área. A mudança de escala e a leitura correta das frases passaram pelos testes locais; a peça ainda perdeu força editorial. Para a próxima direção, confrontar o que aparece entre dois cortes com a referência: no Reel aprovado, o traço constrói o coador e a xícara desenhada conduz de volta à filmagem. No Story, experimentar uma passagem motivada pelo fio de leite, resolver a palavra na ação e reservar um instante legível para o convite. A escolha do gesto, do objeto, da tipografia e dos ativos depende de cada briefing.
+
+No carrossel do Café, o render e o upload terminaram antes de uma falha no trace de quadros. A versão integral foi recuperada e conferida no serviço de listagem e download usado pela UI. O próximo marco é concluir a revisão pós-render e o manifesto de páginas no Lab.
+
+Para conferir a biblioteca, validar a seleção de todas as 21 fichas e a leitura das prévias e dos quadros; verificar os 65 IDs individualmente e que o payload do construtor inclui apenas os estilos escolhidos. A avaliação visual do Café identificou texto perdido no uniforme e conflito entre elipse, frase e faixa no segundo card do Story. Na revisão, observar em tamanho final se o gesto conduz a entrada, a sustentação e a saída da tipografia. Para o carrossel, manter as três páginas autônomas e verificar hierarquia, tratamento das etiquetas, movimento e legibilidade no arquivo de cada página.
+
+Na captura real do Café, o guard fotográfico herdava a proporção do Reel e verificava o último movimento da página anterior no primeiro quadro da próxima. A qualificação passou a usar a proporção do encoder e os limites declarados das páginas. No Story, a captura diagnóstica de 31 quadros confirmou a leitura com contorno fino na cor de tinta do kit.
+
+O Story em vídeo usa a direção do Story junto às instruções versionadas de construção do Reel. O formato acompanha o snapshot, a aprovação de quadros e a retomada. O teste com PostgreSQL restrito retomou um Story. A UI exibiu os quadros autenticados de Story e Reel. Falta concluir e inspecionar um Story criado pela mensagem no Lab.
+
+O perfil do carrossel passou para a preparação, captura e codificação. O Lab persiste um manifesto ordenado por versão e entrega um MP4 privado por posição. Os testes cobrem ordem, posição inexistente e divergência de bytes. O Docker local codificou amostras sintéticas de cinco segundos nos perfis 720 × 1280 e 1080 × 1350 com movimento em três amostras temporais. O worker já liga o pedido à quantidade interpretada, ao plano e ao relógio das páginas. A passagem manual permite corte instantâneo na fronteira exata entre páginas. Uma continuação com posição restringe a implementação e o encoder a uma página. O teste de exportação verifica uma única codificação e upload e compara os hashes das demais. Em validação local com FFmpeg, os três arquivos de cinco segundos apresentaram 150 frames de H.264 por página, em 1080 × 1350 com AAC. No Café Aurora o Story retornou um plano de 11,2 segundos e o carrossel um plano de 3 × 6 segundos. A retomada automática passa pela mesma aceitação de plano e revisão de storyboard da primeira execução. A avaliação criativa depende da captura e dos MP4s reais.
+
+## Balanço da BL04 em 01/12/2026
+
+**Evidência local.** Consulta de leitura a `creation_lab_runs` e `creation_lab_versions`, agrupada pelo formato persistido. A contagem inclui tentativas de desenvolvimento e execuções históricas; versões selecionadas não constituem uma taxa de aprovação humana nem uma medida de qualidade comercial.
+
+| Formato | Ensaios | Versões registradas | Versões selecionadas |
+| --- | ---: | ---: | ---: |
+| `photo` | 12 | 5 | 5 |
+| `story` | 8 | 4 | 4 |
+| `reel` | 101 | 19 | 7 |
+| `auto` | 14 | 0 | 0 |
+
+**Caso de referência.** No ensaio `1285d943-dd42-58c3-abd7-5ba4fef7b525`, os 48 quadros corrigidos chegaram ao checkpoint. Após aprovação, o Lab registrou a versão 0, com MP4 H.264 de 720 × 1280, 336 quadros a 30 fps, 11,20 s e áudio AAC. O custo registrado foi US$ 3,548433. O desenho do coador está no arquivo. A execução terminou em `failed / MOTION_AI_REQUEST_TOO_LARGE` depois do registro de 2.407.808 bytes. A consulta confirmou `selected=false` e `review_verdict=NULL`.
+
+**Direção visual.** A revisão editorial recebe a ordem de atenção da cena e avalia a entrada e a saída de uma inserção. O Gauntlet prioriza uma lacuna de direção com evidência temporal e trabalha dentro da verba de correção. Neste Reel o clipe do coador foi reaproveitado por decisão do operador. A prévia local mais recente acrescenta entrada do traço sobre a xícara, foto em tela cheia com movimento até o croissant e duas transições nas bordas da foto. Ela recebeu retorno favorável do proprietário. A geração autônoma desses mecanismos e a prévia em movimento de cada passagem dentro da UI continuam por demonstrar. [Direção e revisão](../../app/services/motion_direction_loop.py) · [Contexto editorial](../../app/services/motion_editorial.py).
+
+<a id="plano-tecnico-de-entrega"></a>
+## Plano técnico de entrega
+
+O titular confirmou os ensaios de feed estático, Story estático e Reel. O contrato de peça da v0 tem cinco valores. Os dois formatos seguintes são **Story em vídeo** e **carrossel com motion**. O termo `carousel` nas propostas editoriais identifica a intenção; a saída prevista para esta fatia é `carousel_motion`. Carrossel de imagens estáticas pode ser especificado como variante futura. [Matriz original dos formatos](../design/v0-motion-etapa-0-formatos-e-casos.md) · [Contrato de peça](../../app/schemas/content_pieces.py).
+
+| Ordem | Implementação necessária | Critério de aceite no Lab |
+| --- | --- | --- |
+| 1. Story em vídeo | Resolver o pedido como `story_video` da interpretação ao registro da versão. Reutilizar materiais, relógio da animação, composição, mixagem, render e retomada do Reel. Aplicar direção de Story 9:16 com área de leitura e convite adequados ao enquadramento. | Um pedido com gravação autorizada chega à prévia, à aprovação dos quadros, ao MP4 vertical reproduzível e à avaliação final na UI. Conferir cortes, leitura e áudio decodificado. |
+| 2. Carrossel com motion | Ligar `carousel_motion` ao plano de sequência e ao render por página. A v0 prevê 3–5 páginas 4:5, cada uma com um MP4 de 5–8 s. Preservar posição, hash e identidade de operação por página. Integrar galeria ordenada, ajuste seletivo e retomada após falha parcial. | O operador vê capa, desenvolvimento e fechamento na ordem proposta, pede ajuste em uma página e aprova a sequência revisada. Conferir que as demais mantêm os mesmos hashes e que o retry não duplica os custos delas. |
+| Em paralelo. Pendências do Reel | Medir a requisição serializada do parecer final e dimensionar a evidência dentro dos 45 MiB do adaptador. Preservar amostras dos cortes. Verificar retomada da avaliação sobre o MP4 salvo. Levar a direção da prévia local para a geração pelo produto. | Parecer e decisão de seleção vinculados ao hash já renderizado. Em futuras gerações, o operador consegue conferir a continuidade no vídeo entregue. |
+| Depois. Canais | Correlacionar pedido, anexos, entrega e decisão por WhatsApp; homologar posteriormente a publicação Instagram da versão autorizada. | Entrega ao destinatário correto e publicação conciliável pelo ID remoto, inclusive em repetição da operação. |
+
+**Processo criativo comum.** Escolher a referência pelo significado da peça, descrever seu mecanismo observável e planejar o foco do olhar. Aprovar quadros-chave antes do render. Na revisão, comparar o movimento decodificado e a leitura com a referência. O Gauntlet prioriza a lacuna sustentada por evidência temporal dentro da verba disponível. No carrossel, examinar também a relação entre o último quadro de uma página e a abertura da próxima, respeitando que o leitor controla o avanço. A referência orienta a escolha de movimento em cada pedido.
+
+**Validação desta reconciliação.** Foram conferidos contratos, dispatchers, leitura das versões, histórico local e os resultados registrados dos ensaios. O comando `make ci` parou em 61 apontamentos de lint; a execução integral e a cobertura de branches de 100% seguem pendentes. Homologação externa e deploy requerem evidência própria.
+
+
 ## 01/12/2026 — Continuidade nas passagens do Reel
 
 A revisão editorial recebe a ordem de atenção por cena e avalia as duas bordas da inserção visual. A prévia local de Café Aurora liga o aro da xícara ao traço do coador e passa da xícara filmada à foto em tela cheia com deslocamento até o croissant. A versão registrada no Lab permanece a v0 até aprovação da nova montagem.
@@ -5695,6 +5785,8 @@ Os testes C08/C09 permanecem a
 evidência das suas demais condições; esta única imagem não as demonstra novamente.
 
 ## Próxima fatia de desenvolvimento
+
+Este é o roteiro registrado para a fatia histórica abaixo. A sequência vigente está no [plano técnico de entrega](#plano-tecnico-de-entrega).
 
 Esta seção registra o plano de 30/10 e as pendências então observadas; a frente
 ativa é o ciclo de revisão de Reel no início do documento. A integração de

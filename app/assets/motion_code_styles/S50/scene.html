@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S50 · before-after-wipe — comparação por cortina (FACTS S50, lote E) · rodada 2.
+  Dois estados da MESMA cena com registro perfeito e DELTA DE CONTEÚDO: o ANTES é a
+  ilustração em 160×90 (blocos — a placa, o letreiro "ABERTO" e os pássaros não existem
+  como informação), o DEPOIS é a mesma cena vetorial nítida (tudo legível). Exemplo do uso
+  "imagem sem/com upscale"; é SIMULAÇÃO (rótulo na tela). Em produção, CFG.beforeImg /
+  CFG.afterImg recebem as duas imagens reais alinhadas e a demo some.
+  Cortina = recorte da camada de cima animado por molas criticamente amortecidas (sem
+  overshoot); linha de 2 px com sombra de 1 px + alça; etiquetas nos cantos que saem
+  quando a cortina passa por elas; pausa de leitura em 50%; depois a câmera vai ao detalhe
+  (o letreiro) e a cortina volta para comparar de perto. O quadro 0 já tem a cortina entrando.
+-->
+<style>
+  @font-face { font-family: "Archivo"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #cv { position: absolute; inset: 0; }
+  .tag { position: absolute; top: 52px; font: 700 30px/1 "JetBrains Mono", monospace; letter-spacing: .16em;
+         padding: 12px 18px 13px; border-radius: 6px; white-space: nowrap; }
+  #note { position: absolute; left: 60px; bottom: 48px; font: 600 28px/1 "JetBrains Mono", monospace; letter-spacing: .1em;
+          padding: 11px 16px 12px; border-radius: 6px; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<div class="tag" id="tagA"></div>
+<div class="tag" id="tagB"></div>
+<div id="note"></div>
+<canvas id="grain" width="960" height="540"></canvas>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.018*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, spring, easeInOut, rand, logLerp } = window.CM;
+  const D = {
+    duration: 5.6,
+    ink: "#1E2430", paper: "#F2E8D6", accent: "#E3683A",
+    labels: { before: "ANTES · 160×90", after: "DEPOIS · 1920×1080" },
+    note: "simulação · ilustração em código",
+    billboard: ["SUA MARCA", "NOTÍCIAS DE IA"],
+    shopSign: "ABERTO",
+    lowW: 160,                               // largura do "antes" (px); altura pela proporção
+    beforeImg: "", afterImg: "",             // produção: duas imagens reais alinhadas (1920×1080)
+    focus: [520, 402], zoomTo: 1.8,          // detalhe para a comparação de perto
+    // cortina (fração da tela) em alvos com molas criticamente amortecidas: [t, alvo]
+    wipe: [[0.05, 0.5], [1.45, 1.0], [2.66, 0.45], [4.3, 1.0]], wipeW: 12,
+    t: { zoomA: 2.66, zoomB: 3.66 }
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  C.labels = Object.assign({}, D.labels, CFG.labels || {});
+  C.t = Object.assign({}, D.t, CFG.t || {});
+  C.wipe = CFG.wipe || D.wipe;
+  window.DURATION = C.duration;
+  const W = 1920, H = 1080;
+  const hx = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const mix = (a, b, u) => { const A = hx(a), B = hx(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], u))).join(',')})`; };
+  const INK = C.ink, PAP = C.paper, ACC = C.accent;
+  const ink2 = mix(INK, PAP, 0.18), haze = mix(INK, PAP, 0.55);
+
+  // ---------- a cena (vetor, coordenadas de mundo 1920×1080) ----------
+  function world(c, clipX = Infinity) {   // clipX: só desenha texto do DEPOIS totalmente revelado
+    // base OPACA em toda a área que a câmera pode ver (nenhum pixel transparente: sem isso o quadro
+    // anterior aparecia pelos vãos e o resultado dependia da ordem dos seeks)
+    c.lineJoin = 'miter'; c.lineCap = 'butt';
+    c.fillStyle = mix(PAP, ACC, 0.46); c.fillRect(-2000, -2000, W + 4000, H + 4000);
+    // céu em faixas chapadas (serigrafia), sem gradiente
+    const bands = [0, 0.1, 0.2, 0.32, 0.46];
+    bands.forEach((u, i) => { c.fillStyle = mix(PAP, ACC, u); c.fillRect(0, i * 128, W, 140); });
+    c.fillStyle = ACC; c.beginPath(); c.arc(1230, 560, 150, 0, 6.283); c.fill();                    // sol
+    c.strokeStyle = INK; c.lineWidth = 4; c.lineCap = 'round';                                     // pássaros
+    for (const [bx, by, s] of [[860, 190, 1], [905, 222, 0.8], [950, 176, 0.9], [1510, 250, 0.7], [1552, 272, 0.6]]) {
+      c.beginPath(); c.moveTo(bx - 16 * s, by - 6 * s); c.quadraticCurveTo(bx - 6 * s, by - 10 * s, bx, by);
+      c.quadraticCurveTo(bx + 6 * s, by - 10 * s, bx + 16 * s, by - 6 * s); c.stroke();
+    }
+    // chão distante sob o horizonte (fecha o vão entre a névoa e a rua)
+    c.fillStyle = mix(INK, PAP, 0.42); c.fillRect(-2000, 700, W + 4000, 260);
+    // horizonte distante (névoa)
+    c.fillStyle = haze;
+    for (let i = 0; i < 16; i++) {
+      const bw = 70 + rand(i * 3.3) * 80, bh = 60 + rand(i * 7.1) * 120, bx = i * 124 - 20;
+      c.fillRect(bx, 700 - bh, bw, bh + 40);
+      if (rand(i * 9.9) > 0.6) c.fillRect(bx + bw * 0.5, 700 - bh - 40, 4, 40);
+    }
+    // prédios do meio com janelas
+    const mids = [[140, 330, 250], [420, 250, 520], [700, 190, 400], [930, 260, 470], [1420, 210, 440], [1660, 280, 380]];
+    for (const [bx, bw, top] of mids) {
+      c.fillStyle = ink2; c.fillRect(bx, top, bw, 900 - top);
+      for (let wy = top + 26; wy < 880; wy += 40) for (let wx = bx + 18; wx < bx + bw - 26; wx += 34) {
+        const r = rand(wx * 0.37 + wy * 1.91);
+        c.fillStyle = r > 0.72 ? ACC : (r > 0.45 ? mix(ink2, PAP, 0.3) : mix(ink2, INK, 0.4));
+        c.fillRect(wx, wy, 16, 22);
+      }
+    }
+    // caixa d'água num telhado
+    c.fillStyle = INK; c.fillRect(1470, 150, 90, 60); c.beginPath(); c.moveTo(1460, 150); c.lineTo(1515, 118); c.lineTo(1570, 150); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 6; for (const lx of [1478, 1552]) { c.beginPath(); c.moveTo(lx, 210); c.lineTo(lx, 250); c.stroke(); }
+    // OUTDOOR: estrutura + painel com texto (só existe como informação no "depois")
+    c.fillStyle = INK; c.fillRect(250, 300, 540, 214); for (const lx of [330, 700]) c.fillRect(lx, 514, 14, 60);
+    c.fillStyle = PAP; c.fillRect(264, 314, 512, 186);
+    c.fillStyle = ACC; c.fillRect(264, 314, 22, 186);
+    c.fillStyle = INK; c.textBaseline = 'alphabetic';
+    const fitPx = (txt, font, px, maxW) => { c.font = font.replace('{px}', px); const w = c.measureText(txt).width;
+      const p2 = w > maxW ? Math.floor(px * maxW / w) : px; c.font = font.replace('{px}', p2); return p2; };
+    if (clipX > 264 + 512 + 24) {                     // painel do outdoor 100% dentro da cortina
+      fitPx(C.billboard[0], '900 {px}px "Archivo"', 58, 430); c.fillText(C.billboard[0], 312, 402); // cabe no painel (medido)
+      fitPx(C.billboard[1], '600 {px}px "Inter"', 30, 430); c.fillText(C.billboard[1], 314, 458);
+    }
+    // prédios da frente nas bordas com escada de incêndio
+    c.fillStyle = INK; c.fillRect(0, 420, 170, 660); c.fillRect(1760, 380, 160, 700);
+    c.strokeStyle = mix(INK, PAP, 0.28); c.lineWidth = 4;
+    for (let y = 470; y < 860; y += 70) { c.beginPath(); c.moveTo(20, y); c.lineTo(150, y); c.moveTo(1780, y - 20); c.lineTo(1900, y - 20); c.stroke(); }
+    for (const [wx, wy] of [[40, 500], [100, 640], [1800, 470], [1850, 610]]) { c.fillStyle = ACC; c.fillRect(wx, wy, 26, 34); }
+    // rua
+    c.fillStyle = mix(INK, PAP, 0.1); c.fillRect(-2000, 900, W + 4000, 1200);
+    c.fillStyle = PAP; for (let x = 20; x < W; x += 150) c.fillRect(x, 1000, 80, 8);
+    // loja com toldo listrado e letreiro
+    c.fillStyle = INK; c.fillRect(1300, 700, 420, 200);
+    for (let i = 0; i < 10; i++) { c.fillStyle = i % 2 ? PAP : ACC; c.beginPath(); c.moveTo(1300 + i * 42, 700); c.lineTo(1342 + i * 42, 700); c.lineTo(1336 + i * 42, 752); c.lineTo(1294 + i * 42, 752); c.fill(); }
+    c.fillStyle = PAP; c.fillRect(1560, 780, 120, 120);
+    c.fillStyle = ACC; c.fillRect(1340, 790, 180, 56);
+    if (clipX > 1340 + 180 + 12) { c.fillStyle = INK; fitPx(C.shopSign, '800 {px}px "Archivo"', 40, 156); c.fillText(C.shopSign, 1352, 832); }
+    // bonde
+    c.fillStyle = ACC; c.fillRect(640, 790, 540, 150);
+    c.fillStyle = PAP; for (let i = 0; i < 6; i++) c.fillRect(664 + i * 84, 812, 62, 56);
+    c.fillStyle = INK; c.fillRect(640, 900, 540, 14);
+    for (const wx of [720, 1100]) { c.beginPath(); c.arc(wx, 944, 26, 0, 6.283); c.fill(); }
+    c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(900, 790); c.lineTo(960, 700); c.lineTo(1400, 700); c.stroke();
+    // postes
+    for (const lx of [560, 1240]) { c.fillStyle = INK; c.fillRect(lx, 720, 10, 180); c.fillRect(lx - 30, 712, 70, 12); c.fillStyle = PAP; c.fillRect(lx - 26, 724, 26, 10); }
+  }
+
+  // ---------- as duas camadas ----------
+  const LOWW = C.lowW, LOWH = Math.round(C.lowW * 9 / 16);
+  const LOW = document.createElement('canvas'); LOW.width = LOWW; LOW.height = LOWH;
+  const AFT = document.createElement('canvas'); AFT.width = W; AFT.height = H;
+  let beforeImg = null, afterImg = null;
+  if (C.beforeImg) { beforeImg = new Image(); beforeImg.src = C.beforeImg; }
+  if (C.afterImg) { afterImg = new Image(); afterImg.src = C.afterImg; }
+
+  const cv = document.getElementById('cv'), X = cv.getContext('2d');
+  const tagA = document.getElementById('tagA'), tagB = document.getElementById('tagB'), note = document.getElementById('note');
+  tagA.textContent = C.labels.after; tagB.textContent = C.labels.before;
+  Object.assign(tagA.style, { left: '60px', background: INK, color: PAP });
+  Object.assign(tagB.style, { right: '60px', background: 'rgba(242,232,214,.92)', color: INK });
+  note.textContent = C.note; Object.assign(note.style, { background: 'rgba(30,36,48,.82)', color: PAP });
+
+  // grão FIXO (textura, alfa ≤ 8/255): re-sortear 12×/s zerava as pausas de leitura da
+  // cortina (qa: 0 holds ≥15 q) — a textura fica, o fervor sai
+  const g = document.getElementById('grain'), gx = g.getContext('2d'), gid = gx.createImageData(960, 540);
+  {                                            // pintado UMA vez: estático, nada depende de t
+    let s = (7 * 9301 + 49297) % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) { s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 8; }
+    gx.putImageData(gid, 0, 0);
+  }
+  // cortina: soma de molas criticamente amortecidas (sem overshoot) entre alvos
+  function wipeAt(t) {
+    let x = 0, prev = 0;
+    for (const [t0, target] of C.wipe) { x += (target - prev) * clamp(spring(t - t0, C.wipeW, 1)); prev = target; }
+    return clamp(x);
+  }
+  function camAt(t) {
+    const u0 = clamp(inv(C.t.zoomA, C.t.zoomB, t)), u = u0 * u0 * (3 - 2 * u0);   // cúbica: sem cauda morta longa
+    const z = logLerp(1, C.zoomTo, u);
+    return { z, fx: lerp(960, C.focus[0], u), fy: lerp(540, C.focus[1], u) };
+  }
+  const camT = (c, cam) => c.setTransform(cam.z, 0, 0, cam.z, 960 - cam.fx * cam.z, 540 - cam.fy * cam.z);
+
+  window.seek = function (t) {
+    const cam = camAt(t), wx = wipeAt(t) * W;
+    X.save();                                                    // nenhum estado vaza de um seek para o outro
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    X.globalAlpha = 1; X.fillStyle = PAP; X.fillRect(0, 0, W, H);  // fundo opaco antes de tudo
+    // ANTES: a mesma cena em baixa resolução, blocos fixos no mundo (zoom = foto pequena ampliada)
+    camT(X, cam); X.imageSmoothingEnabled = false;
+    if (beforeImg) X.drawImage(beforeImg, 0, 0, W, H); else X.drawImage(LOW, 0, 0, W, H);
+    X.imageSmoothingEnabled = true;
+    // DEPOIS: vetor nítido em qualquer zoom, recortado pela cortina (espaço de tela)
+    if (wx > 0.5) {
+      X.setTransform(1, 0, 0, 1, 0, 0); X.save(); X.beginPath(); X.rect(0, 0, wx, H); X.clip();
+      camT(X, cam);
+      // fronteira da cortina em coordenadas de MUNDO (o hook de medição não vê o clip)
+      const clipXw = (wx - 960 + cam.fx * cam.z) / cam.z;
+      if (afterImg) X.drawImage(afterImg, 0, 0, W, H); else world(X, clipXw);
+      X.restore();
+    }
+    // linha divisória 2 px + sombra 1 px + alça (some quando a cortina está fechada/aberta de todo)
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    const vis = wx > 2 && wx < W - 2;
+    if (vis) {
+      X.fillStyle = 'rgba(30,36,48,.35)'; X.fillRect(wx + 1, 0, 1, H);
+      X.fillStyle = PAP; X.fillRect(wx - 1, 0, 2, H);
+      X.fillStyle = INK; X.beginPath(); X.arc(wx, 540, 34, 0, 6.283); X.fill();
+      X.strokeStyle = PAP; X.lineWidth = 3; X.lineCap = 'round'; X.lineJoin = 'round';
+      X.beginPath(); X.moveTo(wx - 8, 528); X.lineTo(wx - 16, 540); X.lineTo(wx - 8, 552);
+      X.moveTo(wx + 8, 528); X.lineTo(wx + 16, 540); X.lineTo(wx + 8, 552); X.stroke();
+    }
+    // etiquetas: DEPOIS só existe no lado revelado; ANTES sai quando a cortina passa por ela
+    const aW = tagA.offsetWidth, bW = tagB.offsetWidth;
+    tagA.style.clipPath = `inset(0 ${Math.max(0, 60 + aW - wx).toFixed(1)}px 0 0)`;
+    const bL = W - 60 - bW;
+    tagB.style.clipPath = `inset(0 0 0 ${clamp(wx - bL, 0, bW + 2).toFixed(1)}px)`;
+    X.restore();
+  };
+
+  await Promise.all([document.fonts.load('900 58px "Archivo"'), document.fonts.load('800 40px "Archivo"'),
+    document.fonts.load('600 30px "Inter"'), document.fonts.load('700 30px "JetBrains Mono"'), document.fonts.load('600 28px "JetBrains Mono"')]);
+  await document.fonts.ready;
+  if (beforeImg) await beforeImg.decode();
+  if (afterImg) await afterImg.decode();
+  // gera o "antes": a mesma cena desenhada e reduzida a 160×90 (média por área)
+  if (!beforeImg) {
+    const a = AFT.getContext('2d'); world(a);
+    const l = LOW.getContext('2d'); l.imageSmoothingEnabled = true; l.imageSmoothingQuality = 'high';
+    // redução em etapas (média real, sem serrilhado)
+    const mid = document.createElement('canvas'); mid.width = W / 4; mid.height = H / 4;
+    const m = mid.getContext('2d'); m.imageSmoothingQuality = 'high'; m.drawImage(AFT, 0, 0, mid.width, mid.height);
+    l.drawImage(mid, 0, 0, LOWW, LOWH);
+  }
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

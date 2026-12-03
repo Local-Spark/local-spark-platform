@@ -1,0 +1,22 @@
+{
+  "duration": 5.02,
+  "kicker": "GEOGRAFIA DA NOTÍCIA",
+  "title": "A ilha que fabrica a IA",
+  "label": "TAIWAN",
+  "callout": {
+    "place": "Taiwan · fabricação de chips",
+    "stat": 92,
+    "statbar": 0.92,
+    "caption": "dos chips mais avançados do mundo saem daqui",
+    "note": "dado ilustrativo"
+  },
+  "credit": "Dados do mapa: Natural Earth · domínio público",
+  "sea": "#0d141c",
+  "land": "#1d2833",
+  "lit": "#3a4856",
+  "paper": "#eef2ef",
+  "accent": "#e8a33d",
+  "t_arrive": 1.3,
+  "t_border": 1.4,
+  "t_callout": 2.78
+}

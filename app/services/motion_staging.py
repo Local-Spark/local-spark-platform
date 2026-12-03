@@ -135,17 +135,27 @@ def validate_staging(artifact: "MotionConstructionPlan | HTMLMotionComposition",
             continue
         following = plan.scenes[index + 1]
         targets = set(elements) | {e.id for e in following.elements}
+        # A swipe advances between two independently playable MP4s at an exact frame boundary.
+        manual_cut = (
+            transition is not None
+            and context.get("request", {}).get("format") == "carousel_motion"
+            and following.start_ms in context.get("carousel_sequence", {}).get("page_starts_ms", ())
+            and scene.end_ms == following.start_ms == transition.start_ms == transition.end_ms
+        )
         if (
             transition is None
             or transition.next_scene_id != following.id
             or len(set(transition.element_ids)) != len(transition.element_ids)
             or not set(transition.element_ids) <= targets
-            or not scene.start_ms <= transition.start_ms < transition.end_ms <= following.end_ms
-            # An overlapping handoff may start exactly when the incoming scene starts.
-            # It must then cover the overlap through the outgoing scene's end.
             or not (
-                transition.start_ms < following.start_ms < transition.end_ms
-                or transition.start_ms <= following.start_ms < scene.end_ms <= transition.end_ms
+                manual_cut
+                or (
+                    scene.start_ms <= transition.start_ms < transition.end_ms <= following.end_ms
+                    and (
+                        transition.start_ms < following.start_ms < transition.end_ms
+                        or transition.start_ms <= following.start_ms < scene.end_ms <= transition.end_ms
+                    )
+                )
             )
         ):
             raise AuthError("MOTION_STAGING_TRANSITION_INVALID", 409)

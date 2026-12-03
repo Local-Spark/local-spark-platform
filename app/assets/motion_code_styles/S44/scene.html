@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S44 · dolly-zoom-depth — efeito Vertigo em 2.5D (FACTS S44, lote E) · rodada 2.
+  Herói = PRINT REAL (g1, 25/09/2026 — recorte 2× do pacote de notícias aprovado do repo,
+  print_g1.json com URL, md5 e caixa do recorte). Ele fica FIXO (Z = 0) enquanto o mundo
+  atrás cresce: um arquivo de documentos em duas camadas — FUNDO (Z 1,2): parede de gaveteiros
+  com puxadores e etiquetas; MEIO (Z 0,8): estantes de caixas em perspectiva, pilares, viga e
+  luminárias pendentes. escala = camera^Z em torno do ponto de fuga; camera 1,0 → 1,25 em
+  2,4 s (perfil de velocidade trapezoidal em espaço log); blur crescente só no fundo;
+  vinheta constante. UM movimento por cena. Depois do dolly, o marca-texto cresce atrás de
+  "risco à segurança nacional" (caixas por OCR, multiply). Tudo em canvas por seek(t).
+-->
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #cv { position: absolute; inset: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script>/* push-lento (F2 fin-CE): câmera avança 1,8% na duração inteira -> nenhuma leitura fica
+   congelada >20 q; pura em t (sem estado). */
+(function(){let S=null;Object.defineProperty(window,'seek',{configurable:true,
+  set(f){S=f;},get(){return S&&function(t){S(t);const D=window.DURATION||8,u=Math.min(1,Math.max(0,t/D));
+  const b=document.body;b.style.transformOrigin='50% 50%';b.style.transform='scale('+(1+0.018*u).toFixed(5)+')';};}});})();
+</script>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, rand, logLerp } = window.CM;
+  const D = {
+    duration: 5.88,
+    direction: "in",                 // "in": fundo cresce (ameaça) · "out": fundo recua (alívio)
+    camMax: 1.25, zBack: 1.2, zMid: 0.8,
+    img: "print_g1.png",
+    heroW: 1180, heroCY: 500,
+    // caixas medidas por OCR (engine/ocr_find.py) em px do recorte 2×
+    marks: [ { x: 1126, y: 301, w: 227, h: 62 }, { x: 156, y: 397, w: 700, h: 80 } ],
+    source: "g1 · 25/09/2026",
+    colors: { wall: "#1E0C10", drawer: ["#2E1418", "#38191E", "#432128"], brass: "#8C6A5A", plate: "#9E8A78",
+              shelf: "#2A1216", plank: "#5A2E33", box: ["#6B3A3F", "#7E4A4C", "#55292F", "#8E5C55", "#4A2328"],
+              label: "#C9B49C", dark: "#120608", shade: "#D9C4A5", light: "#EFE1C6", mark: "#F2C14E",
+              chipBg: "#F3ECDF", chipInk: "#241A16" },
+    t: { enter: 0.0, chip: 0.18, dolly: 1.56, dollyDur: 2.4, ramp: 0.2, mark: 4.60, markDur: 0.62 }
+    // 3 janelas de leitura ≥ 15 q: 0,93–1,56 (chip assentado), 3,96–4,60 (fim do dolly) e 5,22–5,88 (cauda)
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  C.colors = Object.assign({}, D.colors, CFG.colors || {});
+  C.t = Object.assign({}, D.t, CFG.t || {});
+  C.marks = CFG.marks || D.marks;
+  window.DURATION = C.duration;
+  const K = C.colors, W = 1920, H = 1080, VP = [960, 500];
+
+  const cv = document.getElementById('cv'), X = cv.getContext('2d');
+  const FAR = document.createElement('canvas'); FAR.width = W; FAR.height = H; const fx = FAR.getContext('2d');
+  // desfoque SEM ctx.filter (o filtro do canvas depende do histórico no Chromium headless e quebra o
+  // determinismo): cópia reduzida a 1/4 e reampliada por bilinear, dissolvida por alfa
+  const FARS = document.createElement('canvas'); FARS.width = W / 4; FARS.height = H / 4; const fs = FARS.getContext('2d');
+  fs.imageSmoothingEnabled = true; fs.imageSmoothingQuality = 'high';
+  const HB = document.createElement('canvas'); const hb = HB.getContext('2d');
+  const HERO = document.createElement('canvas'); const he = HERO.getContext('2d');   // print no tamanho de exibição
+  const img = new Image(); img.src = C.img;
+
+  // ---------- FUNDO (Z 1,2): parede de gaveteiros ----------
+  function drawFar(c) {
+    c.fillStyle = K.wall; c.fillRect(-400, -300, W + 800, H + 600);
+    const cw = 150, ch = 118;
+    for (let gy = -3; gy < 12; gy++) for (let gx = -4; gx < 17; gx++) {
+      const x = gx * cw, y = gy * ch - 20, r = rand(gx * 17.3 + gy * 7.9 + 3);
+      c.fillStyle = K.drawer[Math.floor(r * 3)];
+      c.fillRect(x + 6, y + 6, cw - 12, ch - 12);
+      c.fillStyle = K.plate; c.globalAlpha = 0.55; c.fillRect(x + 48, y + 24, 54, 18); c.globalAlpha = 1;
+      c.fillStyle = K.brass; c.fillRect(x + 52, y + 64, 46, 9);
+      if (r > 0.86) { c.fillStyle = K.dark; c.fillRect(x + 6, y + ch - 30, cw - 12, 24); }   // gaveta entreaberta
+    }
+  }
+  // ---------- MEIO (Z 0,8): estantes em perspectiva + pilares + viga + luminárias ----------
+  function shelfUnit(c, mirror) {
+    const m = (x) => mirror ? W - x : x;
+    const N = [0, 70, 1040], F = [600, 300, 760];          // borda perto (x, topo, base) -> borda longe
+    const quad = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(m(x), y) : c.moveTo(m(x), y)); c.closePath(); c.fill(); };
+    c.fillStyle = K.shelf; quad([[N[0], N[1]], [F[0], F[1]], [F[0], F[2]], [N[0], N[2]]]);
+    const levels = 5;
+    for (let l = 0; l < levels; l++) {
+      const a = l / levels, b = (l + 1) / levels;
+      const yN0 = lerp(N[1], N[2], a), yN1 = lerp(N[1], N[2], b), yF0 = lerp(F[1], F[2], a), yF1 = lerp(F[1], F[2], b);
+      // caixas ao longo da profundidade (largura e altura encolhem para o fundo)
+      let u = 0.02, k = 0;
+      while (u < 0.97) {
+        const r = rand(l * 31.7 + k * 5.3 + (mirror ? 91 : 0));
+        const du = (0.05 + r * 0.05) * (1 - u * 0.55);
+        const u2 = Math.min(0.98, u + du);
+        const x0 = lerp(N[0], F[0], u), x1 = lerp(N[0], F[0], u2);
+        const bot0 = lerp(yN1, yF1, u) - 6 * (1 - u), bot1 = lerp(yN1, yF1, u2) - 6 * (1 - u2);
+        const hh = 0.62 + 0.3 * rand(l * 13.1 + k * 2.9 + (mirror ? 7 : 0));
+        const top0 = lerp(bot0, lerp(yN0, yF0, u), hh), top1 = lerp(bot1, lerp(yN0, yF0, u2), hh);
+        c.fillStyle = K.box[Math.floor(r * K.box.length)];
+        quad([[x0, top0], [x1, top1], [x1, bot1], [x0, bot0]]);
+        if (du > 0.045) {                                       // etiqueta na lombada
+          c.fillStyle = K.label; c.globalAlpha = 0.7;
+          const lx0 = lerp(x0, x1, 0.25), lx1 = lerp(x0, x1, 0.75), ly = (y) => y;
+          const t0 = lerp(top0, bot0, 0.3), t1 = lerp(top1, bot1, 0.3), b0 = lerp(top0, bot0, 0.42), b1 = lerp(top1, bot1, 0.42);
+          quad([[lx0, lerp(t0, t1, 0.25)], [lx1, lerp(t0, t1, 0.75)], [lx1, lerp(b0, b1, 0.75)], [lx0, lerp(b0, b1, 0.25)]]);
+          c.globalAlpha = 1;
+        }
+        u = u2 + 0.006; k++;
+      }
+      // prateleira (tábua) sob o nível
+      c.fillStyle = K.plank;
+      quad([[N[0], yN1 - 8], [F[0], yF1 - 3], [F[0], yF1 + 2], [N[0], yN1 + 8]]);
+    }
+  }
+  function drawMid(c) {
+    shelfUnit(c, false); shelfUnit(c, true);
+    c.fillStyle = K.dark;
+    c.fillRect(-300, -300, 420, H + 600); c.fillRect(W - 120, -300, 420, H + 600);          // pilares
+    c.fillRect(-300, -300, W + 600, 380);                                                   // viga
+    for (const lx of [560, 960, 1360]) {                                                    // luminárias pendentes
+      c.fillRect(lx - 2, 80, 4, 70);
+      c.fillStyle = K.shade; c.beginPath(); c.moveTo(lx - 30, 150); c.lineTo(lx + 30, 150); c.lineTo(lx + 64, 196); c.lineTo(lx - 64, 196); c.closePath(); c.fill();
+      c.fillStyle = K.light; c.fillRect(lx - 60, 196, 120, 7);
+      c.fillStyle = K.dark;
+    }
+  }
+  // ---------- câmera: perfil trapezoidal (acelera, cruza, desacelera: rampas de t.ramp s) em espaço log ----------
+  function progress(t) {
+    const T = C.t.dollyDur, a = C.t.ramp, x = clamp(t - C.t.dolly, 0, T), v = 1 / (T - a);
+    if (x <= a) return 0.5 * v * x * x / a;
+    if (x >= T - a) { const y = T - x; return 1 - 0.5 * v * y * y / a; }
+    return 0.5 * v * a + v * (x - a);
+  }
+
+  window.seek = function (t) {
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    let u = progress(t);
+    if (C.direction === 'out') u = -u;
+    const cam = u >= 0 ? logLerp(1, C.camMax, u) : logLerp(1, 1 / C.camMax, -u);
+    const sB = Math.pow(cam, C.zBack), sM = Math.pow(cam, C.zMid), ua = Math.abs(u);
+    // fundo (em camada própria para o blur crescente, determinístico: filtro do canvas no drawImage)
+    fx.setTransform(1, 0, 0, 1, 0, 0); fx.clearRect(0, 0, W, H);
+    fx.setTransform(sB, 0, 0, sB, VP[0] * (1 - sB), VP[1] * (1 - sB));
+    drawFar(fx);
+    fx.setTransform(1, 0, 0, 1, 0, 0);
+    fx.fillStyle = `rgba(10,3,5,${(0.18 + 0.2 * ua).toFixed(3)})`; fx.fillRect(0, 0, W, H);   // perspectiva atmosférica
+    X.drawImage(FAR, 0, 0);
+    if (ua > 0.001) {                                            // blur crescente: dissolve para a versão macia
+      fs.clearRect(0, 0, W / 4, H / 4); fs.drawImage(FAR, 0, 0, W / 4, H / 4);
+      X.imageSmoothingEnabled = true; X.imageSmoothingQuality = 'high';
+      X.globalAlpha = Math.min(1, ua * 0.9); X.drawImage(FARS, 0, 0, W, H); X.globalAlpha = 1;
+    }
+    // meio
+    X.setTransform(sM, 0, 0, sM, VP[0] * (1 - sM), VP[1] * (1 - sM));
+    drawMid(X);
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    // vinheta constante (sobre o cenário, nunca sobre o herói)
+    const vg = X.createRadialGradient(960, 500, 420, 960, 540, 1180);
+    vg.addColorStop(0, 'rgba(8,2,3,0)'); vg.addColorStop(1, 'rgba(8,2,3,0.62)');
+    X.fillStyle = vg; X.fillRect(0, 0, W, H);
+    // foco na evidência: o arquivo ESCURECE quando o marca-texto acende (luz, não câmera —
+    // o herói continua imóvel) e fica assim; recorta a leitura pós-dolly em duas janelas
+    const ud = clamp((t - C.t.mark) / 0.24, 0, 1);
+    if (ud > 0) { X.fillStyle = `rgba(8,2,3,${(0.12 * (ud * ud * (3 - 2 * ud))).toFixed(4)})`; X.fillRect(0, 0, W, H); }
+
+    // HERÓI (Z = 0): entra por blur em 0,32 s e depois NUNCA se move
+    const hw = HERO.width, hh = HERO.height;
+    const hx = 960 - hw / 2, hy = C.heroCY - hh / 2;
+    const ue = clamp((t - C.t.enter) / 0.32);
+    const es = lerp(0.965, 1, 1 - Math.pow(1 - ue, 3));
+    X.save();
+    X.translate(960, C.heroCY); X.scale(es, es); X.translate(-960, -C.heroCY);
+    X.shadowColor = 'rgba(6,1,2,0.6)'; X.shadowBlur = 70; X.shadowOffsetY = 26;
+    X.fillStyle = '#F3ECDF'; X.fillRect(hx - 16, hy - 16, hw + 32, hh + 32);                 // margem de papel do print
+    X.shadowColor = 'transparent';
+    if (ue < 1) {                                                // entra por desfoque: versão macia -> nítida
+      X.globalAlpha = 1; X.drawImage(HB, hx, hy, hw, hh);
+      X.globalAlpha = Math.max(ue, 0.002); X.drawImage(HERO, hx, hy, hw, hh); X.globalAlpha = 1;
+    } else X.drawImage(HERO, hx, hy);                             // 1:1, sem reamostrar
+    // marca-texto atrás das letras: multiply, cresce da esquerda para a direita (velocidade constante)
+    const um = clamp((t - C.t.mark) / C.t.markDur);
+    if (um > 0) {
+      const sc = hw / img.naturalWidth, total = C.marks.reduce((s, m) => s + m.w, 0);
+      let left = um * total;
+      X.globalCompositeOperation = 'multiply'; X.fillStyle = K.mark;
+      for (const m of C.marks) {
+        const w = Math.min(m.w, left); left -= w;
+        if (w <= 0) break;
+        X.fillRect(hx + (m.x - 10) * sc, hy + (m.y - 6) * sc, (w + 20) * sc, (m.h + 12) * sc);
+      }
+      X.globalCompositeOperation = 'source-over';
+    }
+    X.restore();
+    // fonte: veículo + data (≥ 28 px), entra com mola e fica
+    const uc = clamp(sp(t, C.t.chip, P.SLOW));
+    X.font = '700 30px "JetBrains Mono"';
+    const tw = X.measureText(C.source).width;
+    const cx = lerp(-tw - 80, 72, uc), cy = 960;
+    X.fillStyle = K.chipBg; X.fillRect(cx, cy - 40, tw + 40, 58);
+    X.fillStyle = K.chipInk; X.fillText(C.source, cx + 20, cy);
+  };
+
+  await document.fonts.load('700 30px "JetBrains Mono"');
+  await document.fonts.ready;
+  await img.decode();
+  // print reamostrado UMA vez para o tamanho de exibição + versão macia (1/8 reampliada) — sem ctx.filter
+  HERO.width = Math.round(C.heroW); HERO.height = Math.round(C.heroW * img.naturalHeight / img.naturalWidth);
+  he.imageSmoothingEnabled = true; he.imageSmoothingQuality = 'high'; he.drawImage(img, 0, 0, HERO.width, HERO.height);
+  HB.width = Math.round(HERO.width / 8); HB.height = Math.round(HERO.height / 8);
+  hb.imageSmoothingEnabled = true; hb.imageSmoothingQuality = 'high'; hb.drawImage(HERO, 0, 0, HB.width, HB.height);
+  // aquecimento: todos os caminhos de desenho (escala de entrada, 1:1, fundo macio) passam uma vez
+  // aqui, antes de qualquer seek — a ordem dos seeks depois não muda o caminho de raster
+  const WARM = document.createElement('canvas'); WARM.width = W; WARM.height = H; const wm = WARM.getContext('2d');
+  for (const sc of [0.965, 0.98, 1]) { wm.setTransform(sc, 0, 0, sc, 0, 0); wm.globalAlpha = 0.5;
+    wm.drawImage(HB, 0, 0, HERO.width, HERO.height); wm.drawImage(HERO, 0, 0, HERO.width, HERO.height); }
+  wm.setTransform(1, 0, 0, 1, 0, 0); wm.drawImage(HERO, 0, 0); wm.drawImage(FARS, 0, 0, W, H);
+  window.seek(3.0); window.seek(0.1); window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

@@ -1,0 +1,28 @@
+{
+  "duration": 6.3,
+  "back": {
+    "kicker": "A ONDA DO OPUS 5.5",
+    "title": "Claude Opus 5.5 Just Solved Motion Graphics (No More AI Slop)",
+    "tag": "YouTube · Bart Slodyczka · 25/09/2026"
+  },
+  "front": {
+    "quote": "this entire video is code, 0 after effects",
+    "tag": "@twoclipping · X · 24/09/2026"
+  },
+  "cap_back": {
+    "label": "TRADUÇÃO",
+    "text": "“Claude Opus 5.5 acabou de resolver o motion graphics (chega de AI slop)”"
+  },
+  "cap_front": {
+    "label": "TRADUÇÃO",
+    "text": "“este vídeo inteiro é código, 0 After Effects”"
+  },
+  "t_in": 0.46,
+  "t_out": 4.2,
+  "bg": "#2a1015",
+  "accent": "#c98f3f",
+  "mark": "#b3541e",
+  "paper": "#efe7d6",
+  "ink": "#2e1a13",
+  "t_hl": 2.3
+}

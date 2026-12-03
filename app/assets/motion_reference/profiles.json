@@ -40,5 +40,410 @@
     },
     "filmstrip_sha256": "96e2cb6e0eea6ff9f61c656959267dcd1a996da87019c4c16d6c4b706b3ba8a9",
     "preview_sha256": "4ed5be45a2359f88e25e598060fa3f7f99d621c965538b5f161b38bdb866da98"
+  },
+  "app-de-design": {
+    "slug": "app-de-design",
+    "preview_sha256": "3bb10d8828588a17aedef3b0d346a92d070d489af60a068e161b22e97266a310",
+    "filmstrip_sha256": "4992ec88973dd52ec9683eb23ee819512ed15396ec54362036132f60d2524b43",
+    "video_sha256": "1eb2b871bf66ef4f33f8c42aa3264cc278379e715fba38a9e01e11e52f1f0e9a",
+    "video": "galeria/videos/app-de-design.mp4",
+    "sheet": "estilos/app-de-design/ESTILO.md",
+    "mechanism": "Um cursor de IA monta uma thumbnail de verdade dentro de um app de design, com movimentos reais de designer; no fim, a vencedora sai voando do app e vira um card no feed.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 15.73,
+      "near_still_fraction": 0.548,
+      "peak_times_s": [
+        4.5,
+        5.5,
+        7.0,
+        8.5
+      ]
+    }
+  },
+  "app-de-motion": {
+    "slug": "app-de-motion",
+    "preview_sha256": "87665dc94c0608d080c7cf5d22b341dd488f5b4067e49b16b23c7c5999b797d9",
+    "filmstrip_sha256": "06bc0bbefde7d4981a7d249ba74b0961342747dced4b1b5cedd469e478c42ac9",
+    "video_sha256": "f6435b23e8a4240400f4d30e5649887f5b640e67b237698b0f30086350dd3270",
+    "video": "galeria/videos/app-de-motion.mp4",
+    "sheet": "estilos/app-de-motion/ESTILO.md",
+    "mechanism": "Um cursor de IA anima um plano de verdade dentro de um app escuro de motion: título, curva, rastreamento e nome. No fim, os painéis se desmontam e o plano pronto toma a tela.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 7.28,
+      "near_still_fraction": 0.455,
+      "peak_times_s": [
+        5.0,
+        6.5,
+        10.0
+      ]
+    }
+  },
+  "aviao-em-codigo": {
+    "slug": "aviao-em-codigo",
+    "preview_sha256": "e20a928b4aaa08864ecda52f0d45bf424f54a86a17b74e7309c09cd77cc76078",
+    "filmstrip_sha256": "cdff4205859a95e2d643f2aa534e2b6b7e87206d4d54f131d57811944fa72da9",
+    "video_sha256": "97e9cc91958d7e2c95ac440ee44aaf0266566f24e133c47058970400686549f0",
+    "video": "galeria/videos/aviao-em-codigo.mp4",
+    "sheet": "estilos/aviao-em-codigo/ESTILO.md",
+    "mechanism": "Um cursor mexe num painel e um avião feito só com código responde; um controle chamado Estilo troca o 3D pela ilustração chapada, e o avião decola todo desenhado.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 3.04,
+      "near_still_fraction": 0.089,
+      "peak_times_s": [
+        4.5,
+        6.0,
+        7.5,
+        8.0,
+        18.5,
+        19.0,
+        19.5,
+        20.0,
+        20.5,
+        21.0,
+        21.5,
+        22.0
+      ]
+    }
+  },
+  "cartaz-gritado": {
+    "slug": "cartaz-gritado",
+    "preview_sha256": "761266e75a4da1874a8715f217ad3e4922da7d166f89c33b8d5ed0e687dc425c",
+    "filmstrip_sha256": "15b0ecf57857b97e3eb415d6c23ce04c4e3f3c9d1bc9a7b6fa96d96dd1717dda",
+    "video_sha256": "e29f9d249f7f8853434aa17b3350310adcf6fb3e6e02b5728622ebbaddf43800",
+    "video": "galeria/videos/cartaz-gritado.mp4",
+    "sheet": "estilos/cartaz-gritado/ESTILO.md",
+    "mechanism": "Um cartaz de show gritando uma palavra por batida: cada palavra ou número gigante (maior que o quadro, cortado nas bordas) entra em disparada de fora da tela e para seco, o cartaz inteiro dá um tranco para baixo ao pousar e um soco de escala na batida, o fundo vira de amarelo para preto em corte duro, um cartão branco atravessa o numeral com a palavra de apoio subindo dentro dele, e tudo corta a cada 0,5 a 1 s.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 1.77,
+      "near_still_fraction": 0.16,
+      "peak_times_s": [
+        0.5,
+        1.5,
+        2.0,
+        4.0,
+        4.5,
+        5.5,
+        7.0,
+        7.5,
+        8.0,
+        9.5,
+        10.0,
+        11.5
+      ]
+    }
+  },
+  "cartaz-risografia": {
+    "slug": "cartaz-risografia",
+    "preview_sha256": "fd495b5f2476d50049eaf03227a850b1ecb9ededa22a1993cba2d65f067f4647",
+    "filmstrip_sha256": "973f8a1d2c202c37c65d65841065fba0baa9d4c095c05b90e7e94ab5c6c9eb27",
+    "video_sha256": "0cc6e4427814375e2d5a83b85b0838ff8aaba15194687f4154df3029c134528e",
+    "video": "galeria/videos/cartaz-risografia.mp4",
+    "sheet": "estilos/cartaz-risografia/ESTILO.md",
+    "mechanism": "Três cartazes de 4 s impressos em duas tintas (rosa fluorescente e azul) que carimbam na tela no compasso de 120 BPM: cada forma e palavra entra dura como uma passada de impressão, a chapa azul fica 3 a 6 px fora de registro e dá um tranco a cada carimbo, as tintas se multiplicam onde se sobrepõem, e um rolo de barras varre a folha velha para dar lugar à próxima.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 3.46,
+      "near_still_fraction": 0.12,
+      "peak_times_s": [
+        2.0,
+        6.0,
+        6.5,
+        10.0,
+        10.5
+      ]
+    }
+  },
+  "diagrama-azul-marinho": {
+    "slug": "diagrama-azul-marinho",
+    "preview_sha256": "9a7ba208762781d95c5c9ef9b64374435399753cd3cc9163d9c191d600c20a76",
+    "filmstrip_sha256": "b4950adfb08a31fcf4dab73a6b483bdb22f01e505134a9d7dd99e791155957e4",
+    "video_sha256": "23e0ef60d76f7581569e8dafcbc4173acf03bfce7404b32a37ac625df0a25242",
+    "video": "galeria/videos/diagrama-azul-marinho.mp4",
+    "sheet": "estilos/diagrama-azul-marinho/ESTILO.md",
+    "mechanism": "Um diagrama de fluxo se constrói nó por nó sobre uma grade de pontos: um pulso azul percorre o fio, entrega o azul ao nó que alcança, a câmera desliza um passo para acompanhar; no fim o pulso volta para casa pelo fio de retorno e o fluxo se desmonta ao contrário.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 5.79,
+      "near_still_fraction": 0.24,
+      "peak_times_s": [
+        5.0,
+        9.5,
+        10.0,
+        12.0
+      ]
+    }
+  },
+  "dirigivel-a-lapis": {
+    "slug": "dirigivel-a-lapis",
+    "preview_sha256": "64d160bd6e451acbaae0a4fdbc17b9a25ab3387f04569e830244b5d5dcaa93e6",
+    "filmstrip_sha256": "0fb29731c8e6ca9f3d54b66dd36bfc8d343f4e7ce6c4d1b0a5cbf77dd6dc07d7",
+    "video_sha256": "a8217d2d3e613283048e9ccab82ac5d19485c1262ba92569894744e54066e362",
+    "video": "galeria/videos/dirigivel-a-lapis.mp4",
+    "sheet": "estilos/dirigivel-a-lapis/ESTILO.md",
+    "mechanism": "Um lápis desenha em traço preto, sobre papel claro, uma construção cheia de detalhes; a câmera começa colada num detalhe e vai seguindo o lápis enquanto a cena cresce, abre para o desenho inteiro e, numa onda da esquerda para a direita, tudo vira uma pintura colorida de pôr do sol.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 3.16,
+      "near_still_fraction": 0.19,
+      "peak_times_s": [
+        8.5,
+        9.0,
+        15.0,
+        15.5,
+        16.0,
+        16.5,
+        17.0,
+        19.0,
+        19.5,
+        20.0
+      ]
+    }
+  },
+  "documento-vira-video": {
+    "slug": "documento-vira-video",
+    "preview_sha256": "3dea732fe052fb9ce6d0ae658ab72efba11cb3807f42d7a678368706bccfb473",
+    "filmstrip_sha256": "cc659d926a9c756e8268dca3f89db46938669134353684635f900e17340168fe",
+    "video_sha256": "8577864442d0990453c20fc93b10cd0fa1431fb5318593a6fcaf60653d7c67fd",
+    "video": "galeria/videos/documento-vira-video.mp4",
+    "sheet": "estilos/documento-vira-video/ESTILO.md",
+    "mechanism": "aberturas e showreels de marca em que um documento, pedido ou roteiro vira filme; peças de 10 a 60 s com mergulhos de câmera e volta pelo mesmo ponto",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 8.3,
+      "near_still_fraction": 0.477,
+      "peak_times_s": [
+        10.5,
+        11.0,
+        12.0,
+        12.5,
+        18.0,
+        18.5,
+        24.5,
+        25.5,
+        26.5
+      ]
+    }
+  },
+  "editor-ia": {
+    "slug": "editor-ia",
+    "preview_sha256": "0491c5f2de9bf415252d794c957a5bdf11ac1ecf86d2d750a51fe1e3cc94fd11",
+    "filmstrip_sha256": "1bc4fb986e48df61275b22c3cf3445a5f164d08a92cb130b8ec60de32449adf7",
+    "video_sha256": "b8c4be30c6ce1fa45957f1234c56d32d142349d726b305f9cceb88142247132c",
+    "video": "galeria/videos/editor-ia.mp4",
+    "sheet": "estilos/editor-ia/ESTILO.md",
+    "mechanism": "Um cursor de IA faz uma edição de verdade dentro de um editor, a câmera mergulha em cada painel, e no fim o programa se desmonta e o vídeo pronto toma a tela.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 6.96,
+      "near_still_fraction": 0.459,
+      "peak_times_s": [
+        2.5,
+        4.5,
+        8.5,
+        11.0,
+        12.5,
+        14.5,
+        15.0
+      ]
+    }
+  },
+  "festival-da-lua": {
+    "slug": "festival-da-lua",
+    "preview_sha256": "6d915ec3fe77910729611c06b9b2c415a1e0ada15d6aa1c7b5b6928813df63f0",
+    "filmstrip_sha256": "36f8607d7bd656c918a89a645f5ebd2518a015ab470150fd7385981cd3e5136a",
+    "video_sha256": "b5acf592b33fea07ccaefaf6413a13af01f93db702e6d03caa7f98558097e677",
+    "video": "galeria/videos/festival-da-lua.mp4",
+    "sheet": "estilos/festival-da-lua/ESTILO.md",
+    "mechanism": "Uma linha de pincel seco vira uma serra; a tinta enche as montanhas em pontilhado, chegam névoa, nuvens, lua, pássaros e um galho florido, e a vila acende na margem do lago.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 45.73,
+      "near_still_fraction": 0.807,
+      "peak_times_s": [
+        0.0
+      ]
+    }
+  },
+  "folha-de-projeto": {
+    "slug": "folha-de-projeto",
+    "preview_sha256": "e9e056f81683b50009c50f11753c1d75516e25d0bbbe654168f1fbd544ab6e28",
+    "filmstrip_sha256": "80e4946f5f4ba645379477ceb7476cd07325ec28ffe0bf7fede8f3b33c3ccad0",
+    "video_sha256": "07416cc1a8fc20bbdad0eefc15a815c100db405f384cbff908bc11e0586245c3",
+    "video": "galeria/videos/folha-de-projeto.mp4",
+    "sheet": "estilos/folha-de-projeto/ESTILO.md",
+    "mechanism": "Uma folha de projeto azul em que um objeto se desenha sozinho em traços (linhas de construção primeiro, traços reais por cima), explode em peças ao longo de um eixo, ganha rótulos e cotas, a peça que importa se pinta de amarelo com a câmera chegando perto, e depois tudo se remonta e se apaga ao contrário.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 12.97,
+      "near_still_fraction": 0.56,
+      "peak_times_s": [
+        3.5,
+        4.0,
+        7.0,
+        8.5,
+        9.5
+      ]
+    }
+  },
+  "giz-de-cera": {
+    "slug": "giz-de-cera",
+    "preview_sha256": "7a689eecfb0c602fe6c24760c383c4e87e44074177761d071d8d7d7641e2b07b",
+    "filmstrip_sha256": "35af4a99c6876aebb5fe19f6fbf0a0c0ff152ea576b56b5e6e6b0924a4cc7b64",
+    "video_sha256": "695f2ce1e87e0715ea4449dc52ab2de9177114d47fced6f433c662f888eac2a2",
+    "video": "galeria/videos/giz-de-cera.mp4",
+    "sheet": "estilos/giz-de-cera/ESTILO.md",
+    "mechanism": "aberturas e vinhetas curtas com clima infantil e divertido — anotação de professor, caderno de desenho, uma palavra ou nome escrito à mão com laço e seta; peças de 5 s em loop (escrita, esboço, rabisco, desenho à mão)",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 6.62,
+      "near_still_fraction": 0.182,
+      "peak_times_s": [
+        4.5
+      ]
+    }
+  },
+  "grafico-de-jornal": {
+    "slug": "grafico-de-jornal",
+    "preview_sha256": "746ed0b09403cd7914dc67e8aa26361b687933a360cc34881b776c2577ef95ed",
+    "filmstrip_sha256": "9ef20b6e464a52f3a820143a10da65318a17b2bb5eef53429d4c9393bbff9c11",
+    "video_sha256": "5832cd9883c4163fa60df9f60ec68a284c54cbbb35ca2272b82518237acd68b5",
+    "video": "galeria/videos/grafico-de-jornal.mp4",
+    "sheet": "estilos/grafico-de-jornal/ESTILO.md",
+    "mechanism": "Um gráfico de barras de jornal em papel salmão em que uma barra fica azul, dispara além das outras enquanto o número grande conta junto, sobe para o primeiro lugar, e as outras apagam para ela ficar sozinha; depois tudo recolhe e recomeça.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 3.55,
+      "near_still_fraction": 0.143,
+      "peak_times_s": [
+        1.5,
+        3.0,
+        5.5
+      ]
+    }
+  },
+  "interface-escura-3d": {
+    "slug": "interface-escura-3d",
+    "preview_sha256": "19d95d2ba76167524d6da8bdc27af5bd9010abdd3a181c5a137a6e5465f0479d",
+    "filmstrip_sha256": "88eabe53737436698b36c5fb66eb0ab941e01787c5229093ffb8c8076cd775a4",
+    "video_sha256": "f85a40a40de663dd480bb9513514928174e8261afb765af8e416e8bfd3f7c9a5",
+    "video": "galeria/videos/interface-escura-3d.mp4",
+    "sheet": "estilos/interface-escura-3d/ESTILO.md",
+    "mechanism": "Um aplicativo de lista de tarefas, grande e sangrando para fora do quadro, visto por uma câmera 3D que desliza devagar: inclinada e aberta, depois plana e perto, depois virada para dar lugar a uma manchete; um cursor verde clica um botão verde, as linhas vão sendo riscadas em cascata, um aviso de concluído flutua acima do app, e uma borda de limpeza apaga a lista para o filme voltar ao primeiro quadro.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 10.04,
+      "near_still_fraction": 0.52,
+      "peak_times_s": [
+        5.0
+      ]
+    }
+  },
+  "livro-pop-up": {
+    "slug": "livro-pop-up",
+    "preview_sha256": "2d44295e6cb4f47a123b0f84504e9965d9c8167c8e7c1dc8e438e954d6cd457b",
+    "filmstrip_sha256": "df2a2a69939e594f7d14cddaa5b71386ae27e385be389827018a765e78c51981",
+    "video_sha256": "910a9391384d69f12afe47db0ad1cbb213e78dfdb627d75b05e2c9ee265932df",
+    "video": "galeria/videos/livro-pop-up.mp4",
+    "sheet": "estilos/livro-pop-up/ESTILO.md",
+    "mechanism": "Uma página de papel creme sobre a qual folhas de papel recortado pousam uma a uma, de trás para a frente (arcos, sol, ondas, letras, folhas que giram nos cabos a partir dos cantos), cada uma segurada um pouco acima com sombra larga e assentada com sombra justa; a pilha respira; e depois tudo levanta e sai na ordem inversa até sobrar a página nua, fechando o loop.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 4.85,
+      "near_still_fraction": 0.2,
+      "peak_times_s": [
+        9.0,
+        10.0
+      ]
+    }
+  },
+  "porto-de-nova-york": {
+    "slug": "porto-de-nova-york",
+    "preview_sha256": "43df9a3fa11dc734b40db38dea449db2d54574884ac0135f684f2be45a2c1dd3",
+    "filmstrip_sha256": "7628889094689768611cb3748ac9b0323872dac3e9f5ce63afd5bc24d136ff03",
+    "video_sha256": "c49c229928a2267e6825ba8f58e5d9f0b3444086c5032a22285d131bb835df89",
+    "video": "galeria/videos/porto-de-nova-york.mp4",
+    "sheet": "estilos/porto-de-nova-york/ESTILO.md",
+    "mechanism": "Do barco, a câmera assiste ao pôr do sol sobre a cidade, gira devagar pela água vazia até encontrar o monumento, a lua nasce ao lado dele e as luzes acendem de baixo para cima até virar noite.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 8.73,
+      "near_still_fraction": 0.459,
+      "peak_times_s": [
+        1.0,
+        11.5,
+        12.0,
+        12.5,
+        13.0,
+        16.0,
+        16.5,
+        17.0,
+        17.5,
+        18.0,
+        18.5
+      ]
+    }
+  },
+  "poster-suico": {
+    "slug": "poster-suico",
+    "preview_sha256": "a0892c9047ea95cf07668ba0d46d225e6a93b7524f215f33c05ba7d5dda08865",
+    "filmstrip_sha256": "ca592bc66490147b75157db354e30ed982612517244a5fd1b5379e7e5f66677c",
+    "video_sha256": "1757ac4d6fa9024b3b2883af651f2b2ee18a814b2d166bed0d848eb5ac5bb366",
+    "video": "galeria/videos/poster-suico.mp4",
+    "sheet": "estilos/poster-suico/ESTILO.md",
+    "mechanism": "Um pôster suíço parado em que só duas coisas se mexem, nunca ao mesmo tempo: a cada segundo uma peça preta desliza para a casa vazia do bloco, e a cada três segundos a última palavra do título troca como numa esteira enquanto o ponto vermelho pula para o fim da palavra nova.",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 4.94,
+      "near_still_fraction": 0.316,
+      "peak_times_s": [
+        2.0,
+        3.0,
+        3.5,
+        4.0,
+        5.0,
+        8.0
+      ]
+    }
+  },
+  "rabisco-de-caneta": {
+    "slug": "rabisco-de-caneta",
+    "preview_sha256": "2b47f15b260aa5df755c2cef38a9e09f14a366079e6743b273147428ff2ef4c8",
+    "filmstrip_sha256": "58ec3a95a4af65f39f0b3de1eaa394939316268c8e06b019e72b9be953fd7505",
+    "video_sha256": "d603856b98b328d37c67c8ffa70ba708ab6c4b4cb9f225f8b5bc56dcb2209bba",
+    "video": "galeria/videos/rabisco-de-caneta.mp4",
+    "sheet": "estilos/rabisco-de-caneta/ESTILO.md",
+    "mechanism": "aberturas e vinhetas com cara de caderno escolar — letras-balão de esferográfica, rabiscos na margem (espiral, estrela, cubo, raio, seta), um nome ou palavra que a caneta traça; peças de 5 s em loop (esboço, escola, desenho à mão, pauta)",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 28.75,
+      "near_still_fraction": 0.818,
+      "peak_times_s": [
+        0.0,
+        0.5
+      ]
+    }
+  },
+  "sessao-na-mesa": {
+    "slug": "sessao-na-mesa",
+    "preview_sha256": "aeff945a33ea13eed59f490cd7a962b635b1ac0b0f914d1c6e518159169e09be",
+    "filmstrip_sha256": "7c0dc4f268d7994c4cb29e6cbadbde9fcb6244f7ca2056652980f0f55cda777c",
+    "video_sha256": "45aca35eb3661b477b84e9d1958ef3eef0ff95ee67f3bcf3865b049eb163f254",
+    "video": "galeria/videos/sessao-na-mesa.mp4",
+    "sheet": "estilos/sessao-na-mesa/ESTILO.md",
+    "mechanism": "contar uma sessão real entre a pessoa e o agente dela (pedido, trabalho, resposta, correção, elogio) como desenho animado em aquarela; bastidores, build in public, apresentação de agente",
+    "metrics": {
+      "status": "measured",
+      "amplitude": 35.8,
+      "near_still_fraction": 0.831,
+      "peak_times_s": [
+        4.0,
+        6.5,
+        23.0
+      ]
+    }
   }
 }

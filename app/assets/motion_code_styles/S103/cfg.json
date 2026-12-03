@@ -1,0 +1,24 @@
+{
+  "duration": 7.0,
+  "aspect": "auto",
+  "palette": { "bg": "#b48f63", "ink": "#2a2420", "accent": "#b3261e", "muted": "#f1e9d6" },
+  "fonts": { "display": "Archivo", "body": "Special Elite" },
+  "texts": {
+    "words": ["roteiro", "narração", "avatar", "b-roll", "legenda", "thumbnail",
+              "corte", "cor", "motion", "áudio", "música", "render",
+              "título", "descrição", "capítulos", "publicar", "métricas", "resposta"],
+    "pill": "Opus 5.5"
+  },
+  "pill_gradient": ["#ffc46b", "#ff7a3d", "#d9407a", "#5b3a8c"],
+  "n_cols_landscape": 6,
+  "n_cols_portrait": 3,
+  "t_first": 0.35,
+  "d_stagger": 0.11,
+  "d_drop": 0.34,
+  "show_thread": true,
+  "t_thread": 2.85,
+  "d_thread": 1.5,
+  "t_pill": 4.6,
+  "push": 1.04,
+  "seed": 7
+}

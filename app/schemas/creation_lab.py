@@ -35,6 +35,7 @@ class LabStart(BaseModel):
 
 
 class LabContinuation(BaseModel):
+    page_position: int | None = Field(default=None, strict=True, ge=1, le=5, exclude_if=lambda v: v is None)
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     operation_id: UUID

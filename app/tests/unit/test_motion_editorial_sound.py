@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -86,7 +87,7 @@ def test_continuous_source_with_repositioned_pip_is_an_editorial_cut():
     def pip(scene, x, y, size):
         layout = scene.video_layout
         box = SimpleNamespace(x=x, y=y, width=size, height=size)
-        design = SimpleNamespace(viewport=box)
+        design = SimpleNamespace(viewport=box, layers=[])
         edit = layout.edit.model_copy(update={"crop_from": left.video_layout.edit.crop_to})
         return scene.model_copy(
             update={"video_layout": layout.model_copy(update=dict(mode="pip", design=design, edit=edit))}
@@ -123,3 +124,28 @@ def test_continuous_shot_with_an_editorial_photo():
     assert perceptible_handoff(scene, insert(image))
     assert not perceptible_handoff(scene, insert(image.model_copy(update={"asset_id": "assets/logo.png"})))
     assert not perceptible_handoff(scene, following)
+
+
+@pytest.mark.parametrize("initial,visible,expected", [(0, 1, True), (1, 1, False), (0, 0.4, False)])
+def test_continuous_camera_with_full_frame_surface_transition(initial, visible, expected):
+    from app.services.motion_progression import screen_handoff
+    from app.tests.unit.test_motion_video_capabilities import artifact
+
+    scene = artifact().motion_plan.scenes[1]
+    design = scene.video_layout.design
+    surface = design.layers[0].model_copy(update={"z_index": 11})
+    layout = scene.video_layout.model_copy(update={"design": design.model_copy(update={"layers": (surface,)})})
+    target = next(e for e in scene.elements if e.id == surface.element_id)
+
+    def segment(start, end):
+        beat = target.beats[0].model_copy(
+            update={
+                "start_state": json.dumps({"x": 0, "y": 0, "opacity": start}),
+                "end_state": json.dumps({"x": 0, "y": 0, "opacity": end}),
+            }
+        )
+        return scene.model_copy(
+            update={"video_layout": layout, "elements": (target.model_copy(update={"beats": (beat,)}),)}
+        )
+
+    assert screen_handoff(segment(initial, visible), segment(visible, visible)) is expected

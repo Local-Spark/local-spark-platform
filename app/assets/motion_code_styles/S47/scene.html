@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S47 · webpage-scroll-spotlight — página real percorrida em scroll (FACTS S47, lote E) · rodada 2.
+  A captura 2x (capture.py, GitHub releases do claude-code) entra NUNCA pré-anotada e
+  JÁ ROLANDO no quadro 0 (ease-out: começa em velocidade, pousa na região). Pausa de
+  leitura; o SPOTLIGHT abre em wipe (scaleX a partir da borda esquerda do alvo) com
+  dim exterior forte, e a janela ABRAÇA SÓ o item-alvo: retângulo = caixa MEDIDA do <li>
+  (getBoundingClientRect na captura -> cfg.json) com 3 px CSS de folga, menor que o vão
+  até os vizinhos (5,5 px acima, 9 px abaixo). Zoom log na coordenada medida; callout
+  com LINHA DE ÂNCORA até a borda do alvo; cursor clica com ripple; legenda PT-BR
+  resumida e marcada. Veículo + data sempre na tela.
+-->
+<style>
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #card { position: absolute; border-radius: 14px; overflow: hidden;
+          box-shadow: 0 3px 5px rgba(8,6,4,.5), 0 34px 90px rgba(8,6,4,.55); }
+  #chrome { position: absolute; left: 0; right: 0; top: 0; height: 56px; z-index: 3; }
+  #chrome .url { position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+                 font: 500 22px/32px "JetBrains Mono", monospace; padding: 0 18px; border-radius: 8px;
+                 white-space: nowrap; }
+  #viewport { position: absolute; left: 0; right: 0; top: 56px; bottom: 0; overflow: hidden; }
+  #pageimg { position: absolute; left: 0; top: 0; }
+  #dim { position: absolute; inset: 0; pointer-events: none; }
+  #callout { position: absolute; left: 0; top: 0; font: 600 34px/1.25 "Inter", sans-serif;
+             padding: 18px 26px 20px; border-radius: 10px; white-space: nowrap; }
+  #source { position: absolute; left: 64px; bottom: 54px; font: 600 28px/1 "JetBrains Mono", monospace;
+            padding: 12px 18px 13px; border-radius: 6px; }
+  #caption { position: absolute; left: 50%; bottom: 128px; transform-origin: 50% 100%;
+             box-sizing: border-box; padding: 20px 32px 24px; border-radius: 8px; white-space: nowrap;
+             box-shadow: 0 12px 34px rgba(8,6,4,.4); }
+  #caption .lab { font: 700 24px/1 "JetBrains Mono", monospace; letter-spacing: .14em; margin-bottom: 12px; }
+  #caption .txt { font: 600 44px/1.2 "Inter", sans-serif; letter-spacing: -0.01em; }
+  #cursor { position: absolute; left: 0; top: 0; width: 46px; height: 46px; z-index: 40; }
+</style></head>
+<body>
+<div id="stage">
+  <div id="world">
+    <div id="card">
+      <div id="chrome"><span class="url"></span></div>
+      <div id="viewport"><img id="pageimg"></div>
+    </div>
+  </div>
+  <canvas id="dim" width="1920" height="1080"></canvas>
+  <div id="callout"><span id="ctext"></span></div>
+  <div id="source"></div>
+  <div id="caption"><div class="lab"></div><div class="txt"></div></div>
+  <svg id="cursor" viewBox="0 0 32 32">
+    <path d="M8 3 L8 26 L14 20.5 L18 29 L21.5 27.4 L17.5 19 L25 18.5 Z"
+          fill="#F5F2EA" stroke="#1A1610" stroke-width="1.6" stroke-linejoin="round"/>
+  </svg>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, sp, P, spring, easeInOut, easeOut, logLerp } = window.CM;
+  const D = {
+    duration: 9.0,
+    bg0: "#221E19", bg1: "#161310",
+    img: "page_top.png", imgCssW: 1440,        // recorte do topo da captura 2x (page.png): largura CSS da página
+    cardX: 370, cardY: 64, cardW: 1180, cardH: 900,
+    url: "github.com/anthropics/claude-code/releases",
+    // alvo MEDIDO na captura (px CSS da página, capture.json): <li> do /doctor prompt-audit
+    target: { x: 414.3, y: 701.5, w: 846, h: 48 },
+    pad: { l: 26, r: 8, t: 3, b: 3 },          // folga em px CSS (bullet à esquerda; < vão até os vizinhos)
+    anchorX: 0.13,                              // ponto da âncora do callout/cursor (fração da largura do alvo)
+    scrollTo: 470,                              // px CSS de página
+    zoom: 2.0, push: 1.03, pushEnd: 1.04,        // push na rolagem; zoom absoluto no alvo; push final relativo
+    dim: 0.8,
+    callout: "a linha exata, no changelog oficial",
+    source: "github.com · capturado em 28/09/2026",
+    caption: { lab: "TRADUÇÃO RESUMIDA · CHANGELOG", txt: "Novo comando audita prompts escritos para modelos antigos" },
+    t: { scrollEnd: 2.2, spot: 2.72, spotEnd: 3.22, zoom: 3.3, zoomEnd: 4.3, caption: 4.8,
+         callout: 5.3, cursor: 6.0, click: 6.8, pushA: 5.8, pushB: 8.32 },
+    accent: "#F5C518"
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  for (const k of ['target', 'pad', 'caption', 't']) C[k] = Object.assign({}, D[k], CFG[k] || {});
+  window.DURATION = C.duration;
+
+  const $ = (id) => document.getElementById(id);
+  $('stage').style.background = `radial-gradient(ellipse at 50% 36%, ${C.bg0} 0%, ${C.bg1} 100%)`;
+  const world = $('world'), card = $('card');
+  Object.assign(card.style, { left: C.cardX + 'px', top: C.cardY + 'px',
+    width: C.cardW + 'px', height: C.cardH + 'px', background: '#FFFDF9' });
+  $('chrome').style.background = '#E9E4DA';
+  const urlEl = document.querySelector('#chrome .url');
+  urlEl.textContent = C.url; urlEl.style.background = '#FFFDF9'; urlEl.style.color = '#5A544A';
+  const img = $('pageimg'); img.src = C.img;
+  const disp = C.cardW / C.imgCssW;            // página CSS -> px do card
+  img.style.width = (C.imgCssW * disp) + 'px';
+  const dim = $('dim'), dx = dim.getContext('2d');
+  const callout = $('callout'), ctext = $('ctext');
+  callout.style.background = '#1E1805'; callout.style.border = `2px solid ${C.accent}`;
+  ctext.textContent = C.callout; callout.style.color = '#F5F2E2';
+  const source = $('source');
+  source.textContent = C.source; source.style.background = 'rgba(20,16,10,.78)'; source.style.color = '#EFE9DA';
+  const caption = $('caption');
+  caption.style.background = '#F5F0E2';
+  caption.querySelector('.lab').textContent = C.caption.lab; caption.querySelector('.lab').style.color = '#8A6D1B';
+  caption.querySelector('.txt').textContent = C.caption.txt; caption.querySelector('.txt').style.color = '#241E12';
+  const cursor = $('cursor');
+
+  // ---------- câmera e rolagem, função pura de t ----------
+  function scrollAt(t) {                       // começa em velocidade (quadro 0 já em movimento) e pousa
+    const u = clamp(t / C.t.scrollEnd);
+    return C.scrollTo * (1 - Math.pow(1 - u, 2.4));
+  }
+  function zoomAt(t) {
+    const u0 = 1 - Math.pow(1 - clamp(t / C.t.scrollEnd), 2.4);
+    let s = logLerp(1, C.push, u0);                                          // push leve durante a rolagem
+    const zu = easeInOut(clamp(inv(C.t.zoom, C.t.zoomEnd, t)));
+    s = logLerp(s, C.zoom, zu);                                              // zoom log até o alvo
+    const pu = clamp(inv(C.t.pushA, C.t.pushB, t));                          // push final CONSTANTE (log) e para
+    return { s: s * logLerp(1, C.pushEnd, pu), zu };
+  }
+
+  window.seek = function (t) {
+    const scroll = scrollAt(t) * disp;
+    img.style.transform = `translateY(${(-scroll).toFixed(2)}px)`;
+    const { s, zu } = zoomAt(t);
+    // caixa do alvo em coordenadas do mundo (acompanha a rolagem)
+    const bx = (cx) => C.cardX + cx * disp, by = (cy) => C.cardY + 56 + cy * disp - scroll;
+    const T = C.target, PD = C.pad;
+    const tw = { x0: bx(T.x - PD.l), x1: bx(T.x + T.w + PD.r), y0: by(T.y - PD.t), y1: by(T.y + T.h + PD.b) };
+    const fx = (tw.x0 + tw.x1) / 2, fy = (tw.y0 + tw.y1) / 2;
+    // antes do zoom a câmera centra o quadro; o zoom leva o centro até o alvo (ponto fixo)
+    const cxw = lerp(960, fx, zu), cyw = lerp(540, fy, zu);
+    world.style.transform =
+      `translate(960px,540px) scale(${s.toFixed(5)}) translate(${(-cxw).toFixed(2)}px,${(-cyw).toFixed(2)}px)`;
+    const W2S = (wx, wy) => [960 + s * (wx - cxw), 540 + s * (wy - cyw)];
+
+    // ---------- spotlight: dim exterior forte + janela que abre em wipe (scaleX) ----------
+    dx.clearRect(0, 0, 1920, 1080);
+    const uw = easeInOut(clamp(inv(C.t.spot, C.t.spotEnd, t)));
+    if (uw > 0) {
+      const [hx0, hy0] = W2S(tw.x0, tw.y0), [hx1, hy1] = W2S(tw.x1, tw.y1);
+      const wEdge = hx0 + (hx1 - hx0) * uw;                                  // abre da esquerda p/ a direita
+      dx.fillStyle = `rgba(12,9,5,${(C.dim * clamp(uw * 1.6)).toFixed(3)})`;
+      dx.fillRect(0, 0, 1920, 1080);
+      dx.clearRect(hx0, hy0, wEdge - hx0, hy1 - hy0);
+      dx.strokeStyle = C.accent; dx.lineWidth = 3;
+      dx.strokeRect(hx0 + 1.5, hy0 + 1.5, Math.max(0, wEdge - hx0 - 3), hy1 - hy0 - 3);   // borda por DENTRO da folga
+      // ---------- callout + linha de âncora até a borda superior do alvo ----------
+      const uc = clamp(inv(C.t.callout, C.t.callout + 0.34, t));
+      if (uc > 0) {
+        const ax = hx0 + (hx1 - hx0) * C.anchorX + 40, ay = hy0;             // âncora na borda do alvo
+        const cw = callout.offsetWidth, ch = callout.offsetHeight;
+        const bxs = Math.min(1880 - cw, ax + 150), bys = Math.max(40, ay - 150 - ch);
+        const ex = bxs, ey = bys + ch / 2;                                     // sai da lateral do callout
+        const lu = easeOut(clamp(uc / 0.8));
+        dx.strokeStyle = C.accent; dx.lineWidth = 3;
+        dx.beginPath();
+        const kx = ax, ky = ey;                                                // cotovelo: vertical depois horizontal
+        const segA = Math.abs(ay - ky), segB = Math.abs(ex - kx), tot = segA + segB, dl = lu * tot;
+        dx.moveTo(ax, ay);
+        if (dl <= segA) dx.lineTo(ax, ay - dl);
+        else { dx.lineTo(kx, ky); dx.lineTo(kx + (dl - segA), ky); }
+        dx.stroke();
+        dx.fillStyle = C.accent; dx.beginPath(); dx.arc(ax, ay, 7, 0, 6.283); dx.fill();
+        const ub = clamp(sp(t, C.t.callout + 0.22, P.SLOW));
+        callout.style.opacity = clamp(inv(C.t.callout + 0.22, C.t.callout + 0.4, t)).toFixed(3);
+        callout.style.transform = `translate(${bxs.toFixed(1)}px, ${(bys + lerp(14, 0, ub)).toFixed(1)}px)`;
+      } else callout.style.opacity = '0';
+      // ripple do clique na coordenada do alvo
+      const ru = clamp(inv(C.t.click, C.t.click + 0.5, t));
+      if (ru > 0 && ru < 1) {
+        const [rx, ry] = W2S(bx(T.x + T.w * C.anchorX), by(T.y + T.h * 0.28));
+        dx.strokeStyle = `rgba(245,197,24,${(1 - ru).toFixed(3)})`; dx.lineWidth = 4;
+        dx.beginPath(); dx.arc(rx, ry, 12 + ru * 70, 0, 6.283); dx.stroke();
+      }
+    } else callout.style.opacity = '0';
+
+    // ---------- cursor: entra, clica no comando (mola 45 pressiona / 22 solta) ----------
+    const cu = easeInOut(clamp(inv(C.t.cursor, C.t.click - 0.08, t)));
+    const [tx2, ty2] = W2S(bx(T.x + T.w * C.anchorX), by(T.y + T.h * 0.28));
+    const cx2 = lerp(1780, tx2, cu), cy2 = lerp(1010, ty2, cu);
+    const press = clamp(spring(t - C.t.click, 45, 0.72)) - clamp(spring(t - (C.t.click + 0.22), 22, 0.72));
+    cursor.style.transform = `translate(${(cx2 - 11).toFixed(2)}px, ${(cy2 - 4).toFixed(2)}px) scale(${(1 - 0.13 * press).toFixed(4)})`;
+    cursor.style.opacity = clamp(inv(C.t.cursor - 0.12, C.t.cursor + 0.08, t)).toFixed(3);
+
+    // ---------- legenda PT-BR (resumida, marcada) ----------
+    const uCap = clamp(sp(t, C.t.caption, P.SLOW));
+    caption.style.opacity = clamp(inv(C.t.caption, C.t.caption + 0.22, t)).toFixed(3);
+    caption.style.transform = `translateX(-50%) translateY(${lerp(26, 0, uCap).toFixed(2)}px)`;
+  };
+
+  await Promise.all([
+    document.fonts.load('500 22px "JetBrains Mono"'), document.fonts.load('600 28px "JetBrains Mono"'),
+    document.fonts.load('700 24px "JetBrains Mono"'),
+    document.fonts.load('600 34px "Inter"'), document.fonts.load('600 44px "Inter"')
+  ]);
+  await document.fonts.ready;
+  await img.decode();
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

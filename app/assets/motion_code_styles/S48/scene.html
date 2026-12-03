@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S48 · pixel-art-sprites — pixel art em grade dura (FACTS S48, lote E) · rodada 2.
+  Canvas 320×180 escalado ×6 (image-rendering: pixelated). O RELÓGIO É QUANTIZADO AO
+  QUADRO dentro do seek (tq = round(t·fps)/fps): as sub-amostras do obturador caem no
+  mesmo instante, então nenhum sprite fantasma/borrado sai do motion blur do motor.
+  Posições sempre inteiras (floor) — o degrau do pixel é o estilo; rodas, bandeira,
+  torcida e bandeirinha animam "on twos". Paleta fechada de 13 cores (CFG.pal);
+  dithering ordenado (Bayer 4×4) no asfalto e nas sombras, nunca gradiente.
+  Corrida-metáfora HYPE × FATO: câmera acompanha os carros desde o quadro 0, a
+  ULTRAPASSAGEM é o evento central (congelada em "FOTO 1" com visor), a chegada é
+  uma única linha xadrez ("FOTO 2"), e a cartela editorial fecha.
+-->
+<style>
+  @font-face { font-family: "Anton"; src: url("../_fonts/Anton-Regular.ttf"); }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "Silkscreen"; src: url("../_fonts/Silkscreen-Regular.ttf"); }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #lo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; image-rendering: pixelated; }
+  #title { position: absolute; left: 96px; top: 78px; font: 400 96px/1 "Anton", sans-serif; letter-spacing: .01em; }
+  #sub { position: absolute; left: 100px; top: 196px; font: 500 32px/1 "Inter", sans-serif; }
+  .chip { position: absolute; left: 0; top: 0; font: 400 40px/1 "Silkscreen", monospace; padding: 8px 14px 10px;
+          white-space: nowrap; }
+  #foto { position: absolute; left: 0; top: 0; font: 400 40px/1 "Silkscreen", monospace; padding: 10px 18px 12px;
+          white-space: nowrap; }
+  #cartela { position: absolute; left: 0; right: 0; top: 0; text-align: center; }
+  #cartela span { display: inline-block; font: 400 48px/1 "Silkscreen", monospace; padding: 18px 30px 20px; }
+</style></head>
+<body>
+<div id="stage">
+  <canvas id="lo" width="320" height="180"></canvas>
+  <div id="title"></div>
+  <div id="sub"></div>
+  <div class="chip" id="chipA"></div>
+  <div class="chip" id="chipB"></div>
+  <div id="foto"></div>
+  <div id="cartela"><span></span></div>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp } = window.CM;
+  const D = {
+    duration: 8.0, fps: 25,
+    // paleta fechada (13 cores) — nada fora dela é desenhado no canvas
+    pal: { paper: "#F2E9D8", paperShade: "#E3D6BC", stripe: "#D9CDB4", ink: "#26201A", inkSoft: "#4A4238",
+           track: "#7A7264", trackLight: "#948B7A", trackDark: "#686154",
+           orange: "#E8632C", orangeDark: "#B5461D", orangeLite: "#F49B6A",
+           slate: "#4A5C6E", slateDark: "#333F4C" },
+    title: "A CORRIDA DOS MODELOS",
+    sub: "hype × fato · ilustração",
+    carA: "HYPE", carB: "FATO",
+    rankA: "2º HYPE", rankB: "1º FATO",
+    foto1: "FOTO 1 · ULTRAPASSAGEM",
+    foto2: "FOTO 2 · CHEGADA",
+    cartela: "O FATO CHEGA PRIMEIRO",
+    // quadros-chave (em quadros de 25 fps): dois congelamentos de 15 quadros + final
+    f: { freeze1: 108, freeze2: 150, hold: 15, cartela: 168, rank: 183 },
+    brakeA: { cruise: 0, brake: 0.36 },          // s depois da linha: embalo + frenagem até parar
+    brakeB: { cruise: 0.3, brake: 0.4 }
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  C.pal = Object.assign({}, D.pal, CFG.pal || {});
+  C.f = Object.assign({}, D.f, CFG.f || {});
+  for (const k of ['brakeA', 'brakeB']) C[k] = Object.assign({}, D[k], CFG[k] || {});
+  window.DURATION = C.duration;
+  const P = C.pal, FPS = C.fps;
+
+  const lo = document.getElementById('lo'), x = lo.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  const $ = (id) => document.getElementById(id);
+  $('title').textContent = C.title; $('title').style.color = P.ink;
+  $('sub').textContent = C.sub; $('sub').style.color = 'rgba(38,32,26,.72)';
+  const chipA = $('chipA'), chipB = $('chipB'), foto = $('foto');
+  chipA.style.background = P.slate; chipA.style.color = P.paper;
+  chipB.style.background = P.orange; chipB.style.color = P.ink;
+  foto.style.background = P.ink; foto.style.color = P.paper;
+  const cartela = document.querySelector('#cartela span');
+  cartela.textContent = C.cartela; cartela.style.background = P.ink; cartela.style.color = P.paper;
+
+  // ---------- relógio: quantizado ao quadro + congelamentos da "câmera fotográfica" ----------
+  const F1 = C.f.freeze1 / FPS, F2 = C.f.freeze2 / FPS, HOLD = C.f.hold / FPS;
+  function raceClock(tq) {
+    if (tq < F1) return tq;
+    if (tq < F1 + HOLD) return F1;
+    if (tq < F2) return tq - HOLD;
+    if (tq < F2 + HOLD) return F2 - HOLD;
+    return tq - 2 * HOLD;
+  }
+  // ---------- dinâmica: velocidades suaves integradas (px de baixa resolução) ----------
+  const sm = (a, b, v) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
+  const vA = (s) => 60 + (55 - 60) * sm(3.0, 3.6, s);                                   // HYPE larga forte e cansa
+  const vB = (s) => 50 + (88 - 50) * sm(2.5, 3.4, s) + (62 - 88) * sm(4.5, 5.0, s);    // FATO acelera na hora certa
+  const RC1 = F1, RC2 = F2 - HOLD;                                                    // relógio da corrida nas duas fotos
+  function integ(v, rc) { let p = 0, s = 0; const h = 0.005; while (s < rc - 1e-9) { const dt = Math.min(h, rc - s); p += v(s + dt / 2) * dt; s += dt; } return p; }
+  const A0 = integ(vB, RC1) - integ(vA, RC1);        // narizes alinhados exatamente na FOTO 1
+  const XF = integ(vB, RC2) + 35;                     // nariz do FATO na linha exatamente na FOTO 2
+  // após cruzar a linha: mantém a velocidade por Tc e freia até PARAR em tempo finito,
+  // v = v0·(1 − u)², u = (s − c − Tc)/Tb — o FATO desliza além da linha, o HYPE freia seco
+  function carX(v, x0, rc, br) {
+    let p = x0, s = 0, crossed = -1, v0 = 0; const h = 0.005;
+    while (s < rc - 1e-9) {
+      const dt = Math.min(h, rc - s);
+      let vv = v(s + dt / 2);
+      if (crossed >= 0) {
+        const u = clamp((s + dt / 2 - crossed - br.cruise) / br.brake);
+        vv = v0 * (1 - u) * (1 - u);
+      }
+      p += vv * dt; s += dt;
+      if (crossed < 0 && p + 35 >= XF) { crossed = s; v0 = v(s); }
+    }
+    return { p, crossed, stopped: crossed >= 0 && rc - crossed >= br.cruise + br.brake };
+  }
+  // câmera: segue o meio do par e pousa (mínimo suave) com a chegada a 212 px da esquerda
+  const CAM_STOP = XF - 212;
+  function camAt(mid) {
+    const raw = mid - 150, k = 10;
+    return CAM_STOP - k * Math.log(1 + Math.exp((CAM_STOP - raw) / k));
+  }
+
+  // ---------- primitivas de pixel ----------
+  function px(a, b, w, h, col) { x.fillStyle = col; x.fillRect(a, b, w, h); }
+  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  function rnd(i) { return window.CM.rand(i); }
+
+  function drawCar(cx, cy, main, dark, lite, wheelFrame) {
+    // carro de fórmula 36×13, lado direito = frente
+    px(cx + 0, cy + 1, 2, 6, dark);                 // placa da asa traseira
+    px(cx + 0, cy + 1, 6, 2, dark);                 // asa traseira
+    px(cx + 2, cy + 6, 30, 4, main);                // corpo
+    px(cx + 31, cy + 7, 4, 3, main);                // bico
+    px(cx + 35, cy + 8, 1, 2, dark);
+    px(cx + 10, cy + 4, 13, 2, main);               // sidepod / cockpit
+    px(cx + 13, cy + 3, 6, 1, P.ink);               // abertura do cockpit
+    px(cx + 14, cy + 1, 4, 3, lite);                // capacete
+    px(cx + 16, cy + 2, 2, 1, P.ink);               // viseira
+    px(cx + 6, cy + 6, 7, 1, lite);                 // brilho do corpo
+    px(cx + 20, cy + 7, 4, 2, P.paper);             // placa do número
+    px(cx + 3, cy + 10, 29, 1, dark);               // assoalho
+    px(cx + 29, cy + 10, 7, 1, dark);               // asa dianteira
+    for (const wx of [cx + 3, cx + 24]) {           // rodas: cubo alterna "on twos"
+      px(wx, cy + 8, 7, 5, P.ink);
+      px(wx + 1, cy + 7, 5, 1, P.ink);
+      if (wheelFrame === 0) { px(wx + 3, cy + 10, 1, 1, P.trackLight); px(wx + 1, cy + 9, 1, 1, P.inkSoft); }
+      else { px(wx + 2, cy + 9, 1, 1, P.trackLight); px(wx + 4, cy + 11, 1, 1, P.trackLight); }
+    }
+  }
+  function carShadow(cx, cy) {                       // sombra por dithering 50%, sem gradiente
+    for (let i = 1; i < 35; i++) if ((i + cy) % 2 === 0) px(cx + i, cy + 13, 1, 1, P.trackDark);
+    for (let i = 3; i < 33; i += 2) px(cx + i, cy + 14, 1, 1, P.trackDark);
+  }
+  function checker(fx, fy, w, h, frame) {            // bandeira xadrez 10×7 com onda de 2 quadros
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+      const dy = frame === 0 ? (c >= 5 ? 1 : 0) : (c >= 2 && c < 7 ? 1 : 0);
+      px(fx + c, fy + r + dy, 1, 1, ((r >> 0) + (c >> 0)) % 2 ? P.ink : P.paper);
+    }
+  }
+
+  // ---------- cenário (tiles, parallax inteiro) ----------
+  function skyline(cam) {
+    const off = Math.floor(cam * 0.3);
+    let wx = -40 + Math.floor(off / 22) * 22 - 22;
+    for (let k = 0; k < 20; k++, wx += 22) {
+      const idx = Math.round(wx / 22);
+      const h = 7 + Math.floor(rnd(idx * 3.1 + 1) * 11), w = 14 + Math.floor(rnd(idx * 7.7 + 2) * 7);
+      const sx = wx - off;
+      px(sx, 58 - h, w, h, P.paperShade);
+      for (let yy = 58 - h + 2; yy < 56; yy += 3) for (let xx = sx + 2; xx < sx + w - 2; xx += 3)
+        if (rnd(idx * 13 + yy * 1.7 + xx * 0.3) > 0.45) px(xx, yy, 1, 1, P.stripe);
+    }
+  }
+  function grandstand(cam, cheer, f2) {
+    const off = Math.floor(cam * 0.7), TW = 48;
+    px(0, 58, 320, 36, P.stripe);                                    // fundo da arquibancada
+    const first = Math.floor(off / TW) - 1;
+    for (let k = first; k < first + 9; k++) {
+      const sx = k * TW - off;
+      px(sx, 56, TW, 2, P.ink);                                      // telhado
+      px(sx, 58, 1, 36, P.inkSoft);                                  // pilar
+      for (let b = 0; b < 8; b++) {                                  // bandeirinhas (triângulos de pixel)
+        const bx = sx + 3 + b * 6, col = (b + k) % 2 ? P.orange : P.paper;
+        px(bx, 58, 3, 1, col); px(bx + 1, 59, 1, 1, col);
+      }
+      for (let r = 0; r < 4; r++) {                                  // 4 fileiras de torcida
+        const ry = 63 + r * 7;
+        px(sx + 1, ry + 5, TW - 1, 1, P.paperShade);                 // degrau
+        for (let s = 0; s < 11; s++) {
+          const i = k * 53 + r * 11 + s;
+          if (rnd(i * 1.37) < 0.14) continue;                        // lugar vazio
+          const sxx = sx + 3 + s * 4 + (r % 2);
+          const up = cheer && ((s + r + f2) % 2 === 0) ? 1 : 0;      // pula "on twos"
+          const shirts = [P.slate, P.orange, P.inkSoft, P.orangeLite, P.slateDark, P.paper, P.orangeDark];
+          const hair = [P.ink, P.inkSoft, P.orangeDark];
+          px(sxx, ry + 2 - up, 2, 3, shirts[Math.floor(rnd(i * 2.9) * shirts.length)]);
+          px(sxx, ry - up, 2, 1, hair[Math.floor(rnd(i * 4.3) * hair.length)]);
+          px(sxx, ry + 1 - up, 2, 1, P.orangeLite);
+          if (up) px(sxx + (s % 2 ? 2 : -1), ry - 1, 1, 2, P.orangeLite);   // braço erguido
+        }
+      }
+    }
+  }
+  function barrier(cam) {
+    const off = Math.floor(cam);
+    px(0, 92, 320, 6, P.paperShade);
+    const first = Math.floor(off / 24) - 1;
+    for (let k = first; k < first + 16; k++) {                       // placas da mureta
+      const sx = k * 24 - off;
+      if (k % 2 === 0) { px(sx + 1, 92, 22, 5, P.ink); px(sx + 3, 94, 18, 1, P.orange); }
+      else { px(sx + 1, 92, 22, 5, P.paper); for (let d = 0; d < 9; d++) px(sx + 3 + d * 2, 94, 1, 1, P.inkSoft); }
+    }
+    px(0, 97, 320, 1, P.ink);
+  }
+  function track(cam) {
+    const off = Math.floor(cam);
+    px(0, 98, 320, 62, P.track);
+    px(0, 98, 320, 1, P.trackLight);
+    px(0, 159, 320, 1, P.trackLight);
+    for (let yy = 100; yy < 158; yy++) for (let sx = 0; sx < 320; sx++) {   // dithering ordenado do asfalto
+      const wx = sx + off;
+      if (BAYER[yy & 3][wx & 3] < 2 && ((wx >> 2) + (yy >> 2)) % 3 === 0) px(sx, yy, 1, 1, P.trackDark);
+    }
+    for (let k = Math.floor(off / 16) - 1; k < Math.floor(off / 16) + 22; k++)  // divisor de faixas
+      px(k * 16 - off, 128, 8, 2, P.stripe);
+    for (let k = Math.floor(off / 6) - 1; k < Math.floor(off / 6) + 56; k++)    // zebra inferior
+      px(k * 6 - off, 160, 6, 4, k % 2 ? P.orange : P.paper);
+    px(0, 164, 320, 16, P.paperShade);
+    for (let yy = 166; yy < 180; yy += 2) for (let sx = 0; sx < 320; sx++) {
+      const wx = sx + off;
+      if (BAYER[yy & 3][wx & 3] === 0 && (wx * 7 + yy * 3) % 5 === 0) px(sx, yy, 1, 1, P.stripe);
+    }
+  }
+  function finishLine(cam, flagOn, f2) {
+    const sx = Math.floor(XF) - Math.floor(cam);
+    if (sx < -20 || sx > 330) return;
+    for (let r = 0; r < 31; r++) for (let c = 0; c < 2; c++)         // UMA linha xadrez (4 px)
+      px(sx + c * 2, 98 + r * 2, 2, 2, (r + c) % 2 ? P.ink : P.paper);
+    px(sx + 1, 44, 1, 48, P.inkSoft);                                 // mastro do lado de lá
+    checker(sx + 2, 44, 12, 8, 0);                                    // placa xadrez no alto
+    // fiscal com a bandeira, do lado de cá (sprite 6×15)
+    const mx = sx + 8;
+    px(mx + 1, 163, 4, 1, P.ink); px(mx + 1, 164, 4, 3, P.orangeLite); px(mx + 4, 165, 1, 1, P.ink);   // cabeça
+    px(mx, 167, 6, 6, P.ink); px(mx + 2, 167, 2, 2, P.paper);                                           // tronco + gola
+    px(mx + 1, 173, 2, 5, P.slateDark); px(mx + 4, 173, 2, 5, P.slateDark);                             // pernas
+    if (flagOn) {                                                     // agitando "on twos"
+      const up = f2 % 2;
+      px(mx + 6, 166 - up * 2, 2, 2, P.orangeLite);                   // mão erguida
+      px(mx + 7, 153 - up * 3, 1, 14, P.inkSoft);                     // haste
+      checker(mx + 8, 153 - up * 3, 11, 7, up);
+    } else {
+      px(mx + 6, 170, 2, 2, P.orangeLite);
+      px(mx + 7, 168, 1, 10, P.inkSoft);
+      checker(mx + 8, 170, 7, 5, 0);
+    }
+  }
+  function brackets(x0, y0, x1, y1) {                                 // visor da "foto"
+    const L = 8, T = 2;
+    for (const [bx, by, sxn, syn] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) {
+      px(sxn > 0 ? bx : bx - L + 1, syn > 0 ? by : by - T + 1, L, T, P.ink);
+      px(sxn > 0 ? bx : bx - T + 1, syn > 0 ? by : by - L + 1, T, L, P.ink);
+    }
+  }
+
+  window.seek = function (t) {
+    const fr = Math.round(t * FPS);                    // quadro inteiro: sub-amostras idênticas
+    const tq = fr / FPS;
+    const rc = raceClock(tq);
+    const inF1 = fr >= C.f.freeze1 && fr < C.f.freeze1 + C.f.hold;
+    const inF2 = fr >= C.f.freeze2 && fr < C.f.freeze2 + C.f.hold;
+    const f2 = Math.floor(rc * FPS / 2);               // "on twos" no relógio da corrida
+    const A = carX(vA, A0, rc, C.brakeA), B = carX(vB, 0, rc, C.brakeB);
+    const cam = Math.floor(camAt((A.p + B.p) / 2 + 18));
+    // torcida vibra durante a arrancada do FATO e depois da chegada
+    const cheer = (rc > 3.3 && rc < 4.9) || (tq >= F2 && fr < C.f.rank);
+    x.clearRect(0, 0, 320, 180);
+    px(0, 0, 320, 180, P.paper);
+    skyline(cam);
+    grandstand(cam, cheer, f2);
+    barrier(cam);
+    track(cam);
+    const ax = Math.floor(A.p) - cam, bx = Math.floor(B.p) - cam;
+    const flagOn = (B.p + 35 > XF - 40) && fr < C.f.rank;
+    finishLine(cam, flagOn, f2);
+    const moving = (car) => !car.stopped;          // nas fotos o relógio para e a pose congela como está
+    carShadow(ax, 106); carShadow(bx, 138);
+    // linhas de velocidade do FATO na arrancada (pixel, sem blur)
+    if (vB(rc) > 72 && B.crossed < 0) {
+      const o = f2 % 2 ? 2 : 0;
+      px(bx - 4 - 8 - o, 141, 8, 1, P.paper); px(bx - 4 - 5 - o, 144, 5, 1, P.paper); px(bx - 4 - 7 - o, 147, 7, 1, P.paper);
+    }
+    drawCar(ax, 106, P.slate, P.slateDark, P.trackLight, moving(A) ? f2 % 2 : 0);
+    drawCar(bx, 138, P.orange, P.orangeDark, P.orangeLite, moving(B) ? f2 % 2 : 0);
+    let fotoTxt = '', fx0 = 0, fy0 = 0;
+    if (inF1 || inF2) {
+      const x0 = Math.min(ax, bx) - 6, x1 = Math.max(ax, bx) + 41, y0 = 100, y1 = 156;
+      brackets(x0, y0, x1, y1);
+      fotoTxt = inF1 ? C.foto1 : C.foto2; fx0 = x1 + 3; fy0 = y0;
+    }
+
+    // ---------- camada editorial (alta resolução, ancorada na grade de 6 px) ----------
+    const done = fr >= C.f.rank;
+    chipA.textContent = done ? C.rankA : C.carA;
+    chipB.textContent = done ? C.rankB : C.carB;
+    chipA.style.transform = `translate(${ax * 6}px, ${106 * 6 - 72}px)`;
+    chipB.style.transform = `translate(${bx * 6}px, ${152 * 6 + 12}px)`;
+    foto.style.opacity = fotoTxt ? '1' : '0';
+    if (fotoTxt) {
+      foto.textContent = fotoTxt;
+      const w = foto.offsetWidth;
+      let lx = fx0 * 6;
+      if (lx + w > 1880) lx = Math.max(40, (Math.min(ax, bx) - 9) * 6 - w);   // não sai do quadro
+      foto.style.transform = `translate(${lx}px, ${fy0 * 6 - 6}px)`;
+    }
+    // cartela entra em dois degraus de 6 px (pixel pop, sem easing contínuo)
+    const cf = fr - C.f.cartela;
+    cartela.parentElement.style.opacity = cf >= 0 ? '1' : '0';
+    cartela.parentElement.style.transform = `translateY(${252 + (cf === 0 ? 12 : cf === 1 ? 6 : 0)}px)`;
+  };
+
+  await Promise.all([
+    document.fonts.load('400 96px "Anton"'), document.fonts.load('500 32px "Inter"'),
+    document.fonts.load('400 40px "Silkscreen"'), document.fonts.load('400 48px "Silkscreen"')
+  ]);
+  await document.fonts.ready;
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>S103 · paper-tags-grid</title>
+<!--
+  S103 · paper-tags-grid — etiquetas de papel datilografadas caem (da câmera para a mesa) em grade
+  sobre papelão kraft emoldurado por jornal rasgado; um fio vermelho costura as etiquetas na ordem
+  e uma pílula com gradiente de pôr do sol fecha a cena. Canvas 2D, redesenho completo por seek(t).
+  Determinístico: todo "acaso" vem de um RNG semeado (cfg.seed).
+-->
+<style>
+  @font-face { font-family: "Special Elite"; src: url("fonts/SpecialElite.ttf"); }
+  @font-face { font-family: "Archivo"; src: url("fonts/Archivo.ttf"); font-weight: 100 900; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #b48f63; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv"></canvas>
+<script src="player.js"></script>
+<script>
+const D = /*CFG*/{"duration": 7.0, "aspect": "auto", "palette": {"bg": "#b48f63", "ink": "#2a2420", "accent": "#b3261e", "muted": "#f1e9d6"}, "fonts": {"display": "Archivo", "body": "Special Elite"}, "texts": {"words": ["roteiro", "narração", "avatar", "b-roll", "legenda", "thumbnail", "corte", "cor", "motion", "áudio", "música", "render", "título", "descrição", "capítulos", "publicar", "métricas", "resposta"], "pill": "Opus 5.5"}, "pill_gradient": ["#ffc46b", "#ff7a3d", "#d9407a", "#5b3a8c"], "n_cols_landscape": 6, "n_cols_portrait": 3, "t_first": 0.35, "d_stagger": 0.11, "d_drop": 0.34, "show_thread": true, "t_thread": 2.85, "d_thread": 1.5, "t_pill": 4.6, "push": 1.04, "seed": 7}/*END*/;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const inv = (a, b, x) => clamp((x - a) / (b - a));
+const lerp = (a, b, u) => a + (b - a) * u;
+function spring(t, w = 15, z = 0.84) {
+  if (t <= 0) return 0;
+  const wd = w * Math.sqrt(1 - z * z);
+  return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+}
+function RNG(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+const easeOut = u => 1 - Math.pow(1 - u, 3), easeIn = u => u * u, easeIO = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+
+// borda rasgada: polígono serrilhado ao longo de um retângulo
+function tornRect(g, x, y, w, h, R, amp, step) {
+  g.beginPath();
+  const pts = [];
+  const edge = (x0, y0, x1, y1, nx, ny) => {
+    const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(L / step));
+    for (let i = 0; i < n; i++) { const u = i / n, j = (R() - 0.5) * 2 * amp; pts.push([lerp(x0, x1, u) + nx * j, lerp(y0, y1, u) + ny * j]); }
+  };
+  edge(x, y, x + w, y, 0, 1); edge(x + w, y, x + w, y + h, 1, 0); edge(x + w, y + h, x, y + h, 0, 1); edge(x, y + h, x, y, 1, 0);
+  pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+  g.closePath();
+}
+
+PLAYER(D, async function init(C, cv) {
+  const FD = (C.fonts && C.fonts.display) || 'Archivo', FB = (C.fonts && C.fonts.body) || 'Special Elite';
+  document.body.style.background = C.palette.bg;
+  await document.fonts.load(`40px "${FB}"`); await document.fonts.load(`800 40px "${FD}"`); await document.fonts.ready;
+  const W = cv.width, H = cv.height, S = Math.min(W, H) / 1080, port = H > W;
+  const ctx = cv.getContext('2d');
+
+  // ---------- fundo estático: kraft + jornal/papel rasgado nas bordas ----------
+  const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+  { const g = bg.getContext('2d'), R = RNG(C.seed);
+    g.fillStyle = C.palette.bg; g.fillRect(0, 0, W, H);
+    // fibras e manchas
+    for (let i = 0; i < W * H / 900; i++) {
+      const x = R() * W, y = R() * H, l = R() < .5;
+      g.fillStyle = l ? `rgba(255,235,200,${0.05 + R() * 0.08})` : `rgba(70,45,20,${0.05 + R() * 0.09})`;
+      g.fillRect(x, y, (1 + R() * 3) * S, (1 + R() * 1.5) * S);
+    }
+    for (let i = 0; i < 260; i++) {
+      g.strokeStyle = `rgba(90,60,30,${0.06 + R() * 0.08})`; g.lineWidth = 0.8 * S;
+      const x = R() * W, y = R() * H, a = R() * Math.PI, l = (8 + R() * 30) * S;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+    }
+    const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(40,20,5,0.35)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    // pedaços rasgados nas bordas (frações do quadro); 'n' = jornal com colunas de texto
+    const pieces = [
+      [-0.05, -0.12, 0.55, 0.30, -3, 'n'], [0.40, -0.10, 0.45, 0.24, 2, 'p'], [0.74, -0.06, 0.35, 0.22, -4, 'n'],
+      [-0.08, 0.15, 0.15, 0.85, 2, 'p'], [0.90, 0.12, 0.18, 0.80, -2, 'n'], [0.86, 0.20, 0.12, 0.62, 1.5, 'p'],
+      [-0.04, 0.84, 0.42, 0.24, 3, 'n'], [0.26, 0.86, 0.42, 0.20, -1.5, 'p'], [0.56, 0.82, 0.52, 0.26, -4, 'n']
+    ];
+    for (const [fx, fy, fw, fh, rot, kind] of pieces) {
+      const x = fx * W, y = fy * H, w = fw * W, h = fh * H;
+      g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(rot * Math.PI / 180);
+      g.shadowColor = 'rgba(40,20,5,0.45)'; g.shadowBlur = 22 * S; g.shadowOffsetY = 6 * S;
+      tornRect(g, -w / 2, -h / 2, w, h, R, 5 * S, 9 * S);
+      g.fillStyle = kind === 'n' ? '#e6dcc4' : C.palette.muted; g.fill();
+      g.shadowColor = 'transparent';
+      g.save(); g.clip();
+      if (kind === 'n') {           // colunas de "texto" de jornal: barras cinza de comprimentos variáveis
+        const colW = 150 * S, lh = 11 * S;
+        for (let cx = -w / 2 + 18 * S; cx < w / 2; cx += colW + 16 * S)
+          for (let yy = -h / 2 + 14 * S; yy < h / 2; yy += lh) {
+            const len = colW * (R() < 0.08 ? 0.4 + R() * 0.4 : 0.9 + R() * 0.1);
+            g.fillStyle = `rgba(60,55,50,${0.28 + R() * 0.2})`; g.fillRect(cx, yy, len, 5 * S);
+          }
+      }
+      // amarelado nas bordas
+      const eg = g.createLinearGradient(-w / 2, 0, w / 2, 0);
+      eg.addColorStop(0, 'rgba(160,120,60,0.18)'); eg.addColorStop(0.15, 'rgba(0,0,0,0)'); eg.addColorStop(0.85, 'rgba(0,0,0,0)'); eg.addColorStop(1, 'rgba(160,120,60,0.18)');
+      g.fillStyle = eg; g.fillRect(-w / 2, -h / 2, w, h);
+      g.restore(); g.restore();
+    }
+  }
+
+  // ---------- etiquetas pré-renderizadas ----------
+  const cols = port ? C.n_cols_portrait : C.n_cols_landscape, n = C.texts.words.length, rows = Math.ceil(n / cols);
+  const gx0 = W * (port ? 0.14 : 0.12), gx1 = W * (port ? 0.86 : 0.88);
+  const gy0 = H * (port ? 0.22 : 0.18), gy1 = H * (port ? 0.66 : 0.68);
+  const cw = (gx1 - gx0) / cols, ch = Math.min((gy1 - gy0) / rows, 150 * S);
+  const gyc = H * (port ? 0.44 : 0.43), gyTop = gyc - rows * ch / 2;   // grade centrada acima da pílula
+  const tw = cw * 0.88, th = Math.min(ch * 0.62, 66 * S);
+  const R = RNG(C.seed + 11);
+  const tags = C.texts.words.map((w, i) => {
+    const c = document.createElement('canvas'), pad = 14 * S;
+    c.width = Math.ceil(tw + 2 * pad); c.height = Math.ceil(th + 2 * pad);
+    const g = c.getContext('2d');
+    tornRect(g, pad, pad, tw, th, R, 2.2 * S, 7 * S);
+    const pg = g.createLinearGradient(0, pad, 0, pad + th);
+    pg.addColorStop(0, '#f6f0e1'); pg.addColorStop(1, C.palette.muted);
+    g.fillStyle = pg; g.fill();
+    g.save(); g.clip();
+    for (let k = 0; k < 120; k++) { g.fillStyle = `rgba(120,90,50,${R() * 0.07})`; g.fillRect(pad + R() * tw, pad + R() * th, 2 * S, 2 * S); }
+    g.restore();
+    let fs = th * 0.5; g.font = `${fs}px "${FB}"`;
+    while (g.measureText(w).width > tw * 0.86 && fs > 10) { fs -= 1; g.font = `${fs}px "${FB}"`; }
+    g.fillStyle = C.palette.ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(w, c.width / 2, c.height / 2 + fs * 0.05);
+    const r = i % cols, q = Math.floor(i / cols);
+    const lastRowN = n - (rows - 1) * cols, rowOff = q === rows - 1 ? (cols - lastRowN) * cw / 2 * 0 : 0;
+    return { c, x: gx0 + cw * (r + 0.5) + rowOff, y: gyTop + ch * (q + 0.5), rot: (R() - 0.5) * 3.2, rot0: (R() - 0.5) * 22, dx: (R() - 0.5) * 60 * S, t0: C.t_first + i * C.d_stagger };
+  });
+
+  // ---------- pílula ----------
+  const pillY = port ? H * 0.80 : H * 0.83, pfs = 54 * S;
+  ctx.font = `800 ${pfs}px "${FD}"`;
+  const pTextW = ctx.measureText(C.texts.pill).width, pH = pfs * 1.75, pW = pTextW + pH * 1.55;
+
+  return function seek(t) {
+    const g = ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    const z = lerp(1, C.push, easeIO(inv(0, C.duration, t)));
+    g.setTransform(z, 0, 0, z, W / 2 * (1 - z), H / 2 * (1 - z));
+    g.drawImage(bg, 0, 0);
+
+    // fio vermelho costurando as etiquetas na ordem de leitura
+    if (C.show_thread && t > C.t_thread) {
+      const u = easeIO(inv(C.t_thread, C.t_thread + C.d_thread, t));
+      const pts = tags.map(k => [k.x - (k.c.width / 2 - 26 * S), k.y]);
+      const segs = []; let L = 0;
+      for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(d); L += d; }
+      let rem = u * L;
+      g.save(); g.strokeStyle = C.palette.accent; g.lineWidth = 3.2 * S; g.lineCap = 'round';
+      g.shadowColor = 'rgba(40,10,5,0.4)'; g.shadowBlur = 4 * S; g.shadowOffsetY = 3 * S;
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length && rem > 0; i++) {
+        const f = Math.min(1, rem / segs[i - 1]);
+        // fio levemente caído (curva) entre alfinetes
+        const mx = (pts[i - 1][0] + pts[i][0]) / 2, my = (pts[i - 1][1] + pts[i][1]) / 2 + 14 * S;
+        if (f >= 1) g.quadraticCurveTo(mx, my, pts[i][0], pts[i][1]);
+        else { const ax = lerp(pts[i - 1][0], mx, f), ay = lerp(pts[i - 1][1], my, f), bx = lerp(mx, pts[i][0], f), by = lerp(my, pts[i][1], f);
+               g.quadraticCurveTo(ax, ay, lerp(ax, bx, f), lerp(ay, by, f)); }
+        rem -= segs[i - 1];
+      }
+      g.stroke(); g.shadowColor = 'transparent';
+      g.restore();
+    }
+
+    // etiquetas: caem da altura da câmera (escala grande + sombra longa) até a mesa, assentam com mola
+    for (const k of tags) {
+      const u = (t - k.t0) / C.d_drop;
+      if (u <= 0) continue;
+      const f = easeIn(clamp(u));                         // queda acelerando
+      const land = u >= 1 ? spring(t - k.t0 - C.d_drop, 30, 0.45) : 0;
+      const sc = u < 1 ? lerp(1.9, 1, f) : 1 - 0.035 * Math.sin(Math.PI * clamp((t - k.t0 - C.d_drop) / 0.16));
+      const rot = lerp(k.rot0, k.rot, u < 1 ? f : 1) * Math.PI / 180;
+      const x = k.x + (1 - (u < 1 ? f : 1)) * k.dx, y = k.y - (1 - (u < 1 ? f : 1)) * 40 * S;
+      const hgt = 1 - (u < 1 ? f : 1);                    // altura sobre a mesa 1→0
+      g.save(); g.globalAlpha = clamp(u * 3);
+      g.translate(x, y); g.rotate(rot); g.scale(sc, sc);
+      g.shadowColor = `rgba(40,20,5,${0.42 - hgt * 0.2})`; g.shadowBlur = (6 + hgt * 40) * S;
+      g.shadowOffsetX = (2 + hgt * 26) * S; g.shadowOffsetY = (4 + hgt * 40) * S;
+      g.drawImage(k.c, -k.c.width / 2, -k.c.height / 2);
+      g.restore();
+      void land;
+    }
+
+    if (C.show_thread && t > C.t_thread) {
+      const u = easeIO(inv(C.t_thread, C.t_thread + C.d_thread, t));
+      const pts = tags.map(k => [k.x - (k.c.width / 2 - 26 * S), k.y]);
+      const segs = []; let L = 0;
+      for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); segs.push(d); L += d; }
+      g.save();
+      // alfinetes nas etiquetas já alcançadas
+      let acc = 0;
+      pts.forEach((p, i) => { if (i) acc += segs[i - 1]; if (acc <= u * L + 0.5) {
+        g.fillStyle = '#7a1712'; g.beginPath(); g.arc(p[0], p[1], 6.5 * S, 0, 7); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.arc(p[0] - 2 * S, p[1] - 2 * S, 2 * S, 0, 7); g.fill(); } });
+      g.restore();
+    }
+    // pílula pôr do sol
+    if (t > C.t_pill) {
+      const s = spring(t - C.t_pill, 16, 0.62), a = clamp((t - C.t_pill) / 0.15);
+      g.save(); g.globalAlpha = a; g.translate(W / 2, pillY); g.scale(s, s); g.rotate((1 - clamp(s)) * -0.12);
+      const x0 = -pW / 2, y0 = -pH / 2;
+      const grd = g.createLinearGradient(x0, 0, x0 + pW, 0);
+      C.pill_gradient.forEach((c, i) => grd.addColorStop(i / (C.pill_gradient.length - 1), c));
+      g.shadowColor = 'rgba(120,40,30,0.55)'; g.shadowBlur = 40 * S; g.shadowOffsetY = 14 * S;
+      g.beginPath(); g.roundRect(x0, y0, pW, pH, pH / 2); g.fillStyle = grd; g.fill();
+      g.shadowColor = 'transparent';
+      // brilho superior
+      const hl = g.createLinearGradient(0, y0, 0, y0 + pH);
+      hl.addColorStop(0, 'rgba(255,255,255,0.35)'); hl.addColorStop(0.5, 'rgba(255,255,255,0)');
+      g.fillStyle = hl; g.fill();
+      // sol: disco com faixas (pôr do sol listrado)
+      const sr = pH * 0.30, sx = x0 + pH * 0.62;
+      g.save(); g.beginPath(); g.arc(sx, 0, sr, 0, 7); g.clip();
+      g.fillStyle = '#fff3d6'; g.fillRect(sx - sr, -sr, 2 * sr, 2 * sr);
+      g.fillStyle = C.pill_gradient[1];
+      for (let i = 0; i < 3; i++) g.fillRect(sx - sr, sr * (0.15 + i * 0.3), 2 * sr, sr * (0.08 + i * 0.05));
+      g.restore();
+      g.fillStyle = '#fff'; g.font = `800 ${pfs}px "${FD}"`; g.textBaseline = 'middle'; g.textAlign = 'left';
+      g.shadowColor = 'rgba(80,20,40,0.35)'; g.shadowBlur = 6 * S;
+      g.fillText(C.texts.pill, sx + sr + pH * 0.32, pfs * 0.04);
+      g.restore();
+    }
+  };
+});
+</script>
+</body></html>

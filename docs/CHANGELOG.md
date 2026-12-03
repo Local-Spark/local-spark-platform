@@ -1,5 +1,68 @@
 # Registro de mudanças
 
+## 03/12/2026 — Fechamento revisado no Story
+
+O Lab pode recuperar o convite de um Story quando o parecer identifica o texto e as medidas da fonte confirmam que a frase cabe em uma linha. A revisão da nova captura aprovou o fechamento do Café Aurora. O planejamento identifica antecipadamente CTAs explicitamente posicionados que excederiam a área de leitura em duas linhas.
+
+## 03/12/2026 — Segunda rodada do Story no Lab
+
+Recuperação de storyboard passou a encaminhar o parecer acionável ao mesmo serviço de revisão usado na geração. O reparo de implementação preserva o plano e recebe o código e as prévias verificadas. A retomada admite ajuste tipográfico na captura derivada da revisão. Nos testes locais, 250 testes unitários de motion passaram e o conjunto de integração da retomada passou em 16 casos.
+
+## 03/12/2026 — Continuidade da revisão visual
+
+O crítico recebeu a amostra suplementar de 4,5 s. A inspeção do fechamento localizou um defeito de composição e guardou o feedback com a localização na terceira cena. O ensaio chegou ao limite visual configurado.
+
+A recaptura qualificada compara os hashes de cada PNG em duas execuções independentes. O pedido de revisão do storyboard passa essa evidência ao crítico, com a ordem de amostragem explícita. Uma lacuna isolada de repetibilidade pode voltar ao crítico com essa prova. O parecer original é conservado e o novo parecer ainda precisa passar pelos validadores.
+
+Revisão visual retomável com quadros autenticados e operação distinta após interrupção. Recusa por crédito tem retomada dedicada após reposição. O adaptador distingue fechamento prematuro, formato inválido, erro SSE e excesso de bytes. Validados 132 testes focados e 15 casos de integração da retomada em base dedicada.
+
+## 02/12/2026 — Retomada do plano de Story
+
+O worker do Lab recapturou a revisão aprovada e verificou os 30 hashes. O crítico visual encerrou sem resposta terminal (MOTION_AI_STREAM_INCOMPLETE). O recibo de revisão contém apenas o pedido e mantém US$ 0,85 reservados com cobrança indeterminada. O checkpoint revisado e o MP4 dependem de um parecer completo.
+
+Adicionada a qualificação de uma revisão visual no mesmo ensaio a partir do recibo autenticado. O renderer reproduziu os 30 quadros da prancha aprovada. A retomada foi enfileirada. Passaram 14 testes focados, incluindo a rejeição do recibo em outro ensaio.
+
+Corrigida a cobertura de fundos SVG em tela cheia quando o desenho muda o viewBox. Os 13 testes focados de continuidade passaram. O teste de regressão verifica cobertura, exclusão de ilustrações menores e reaplicação da normalização.
+
+A montagem com a referência foi recebida. A captura parou em MOTION_CREATIVE_BRIEF_DRIFT. O HTML declarava o arquivo DejaVuSerif.ttf como AuroraSerif. A normalização do nome de família pelo arquivo do kit passou nos testes locais. A validação no Lab e o aceite do MP4 continuam pendentes.
+
+O reparo de plano reconhece a superfície editorial em tela cheia e pode reconstruir um zoom declarado a partir da gravação inteira. 219 testes focados passaram.
+
+Revisão de direção no mesmo storyboard com referência escolhida pelo titular. Testes do adaptador conferem o envio dos pixels tanto ao construtor quanto ao crítico e sua ausência no texto serializado.
+
+O render normaliza o contêiner neutro também nas cenas intermediárias sem texto. Isso impede que rótulos ocultos de outras cenas sejam interpretados como sobreposição. O Lab capturou 32 quadros no ensaio 3cf23c96 e chegou ao checkpoint de aprovação do storyboard.
+
+O Lab pode retomar um plano corrigido quando a avaliação de desenvolvimento visual recusou uma entrada seguida de sustentação. Testes locais cobrem grafismo exposto, obstrução total e ausência de deslocamento. As suítes de capacidades e reparo passaram em 87 casos; o CI global parou no lint com 60 erros.
+
+## 02/12/2026 — Voz e trilha no Story
+
+A orientação visual “sem outras pessoas” segue ao intérprete com a mensagem completa. A exclusão de um ingrediente continua pedindo esclarecimento de catálogo.
+
+Áudio de vídeos com referência visual passou a preservar a fala com o mesmo compressor usado nos demais vídeos quando faltam intervalos confiáveis. A regressão cobre ASR, trilhas múltiplas e o limite de 16 pistas.
+
+## Geração de Story em vídeo e páginas do carrossel no Lab local
+
+Direção e crítica de passagens compartilhadas nos vídeos com staging. O carrossel inclui orientação para avaliar se um marcador sobre textura ajuda a identificar o detalhe. Os dois formatos de vídeo foram verificados no payload de planejamento e de revisão. A suíte focada passou em 100 testes.
+
+Corrigida a inspeção do título em aberturas visuais curtas. O teste de regressão cobre uma entrada após 960 ms e rejeita uma entrada aos dois segundos. O Lab retomou o plano do Story na implementação.
+
+Recuperação de candidatos MP4 após falha de trace no Lab. A listagem e o download do carrossel local retornaram uma versão íntegra de 3.904.129 bytes. O estado e a seleção continuam refletindo o parecer disponível.
+
+Migradas as versões de skills para distribuição do repositório de autoria, com hashes e compatibilidade para retomada. Integradas 21 referências com prévia, ficha, sequência de quadros e medição de movimento. Os 65 estilos com fontes no Finalizador são escolhidos no plano por cena e carregados por ID na implementação. Duas provas visuais locais do Café ficaram disponíveis para apreciação. O Story recebeu observação editorial sobre a elipse, o contraste e o gesto de servir.
+
+A captura do carrossel usa o perfil 4:5 e reconhece a troca instantânea de página. A recuperação de legibilidade do Story admite contorno na cor de um papel da paleta da marca. Uma falha local do navegador permite retomar o efeito de captura com a composição salva.
+
+Implementados o encaminhamento e a retomada de Story em vídeo, o perfil compartilhado de render e a leitura de páginas ordenadas na UI. Migrações 0136 e 0137 aplicadas em desenvolvimento local e no banco de testes. Passaram 406 testes unitários focados, duas verificações de integração com PostgreSQL e 21 testes de storyboard no frontend. O encoder produziu MP4s sintéticos nos dois perfis. O CI integral segue parando no lint. O worker passou a gerar a sequência do carrossel pelo fluxo de motion. A entrega inclui manifesto, download por posição e continuação com escopo de uma página. A retomada de plano usa a mesma aceitação do planejamento automático. O provedor pode sinalizar saldo insuficiente por HTTP ou em evento de streaming. O diagnóstico expõe a causa e a UI pode retomar o efeito elegível. Migração local 0138 aplicada. Validada no Lab a interpretação dos dois pedidos do Café e o retorno dos planos após reposição de créditos. A aprovação de quadros e o aceite audiovisual são checkpoints posteriores.
+
+## 01/12/2026 — Escopo dos dois formatos restantes
+
+A BL04 retoma a matriz de cinco formatos após confirmação dos ensaios existentes. O roadmap técnico prioriza Story em vídeo e carrossel com motion, com critérios próprios de composição, continuidade e aprovação.
+
+## 01/12/2026 — Reconciliação do SDD com o Creation Lab
+
+Atualizados o estado por formato, a evidência do Reel do Café Aurora e a sequência de entrega com critérios de aceite no SDD geral e na BL04. O índice de fases, F02, F04 e F06 passam a distinguir as entregas locais dos marcos de outubro e novembro. A revisão consultou código e banco local em modo leitura. O escopo foi documental; não houve geração de peça, gasto com modelo ou publicação.
+
+
 ## 01/12/2026 — Continuidade nas passagens do Reel
 
 A revisão editorial recebe a ordem de atenção por cena e avalia as duas bordas da inserção visual. A prévia local de Café Aurora liga o aro da xícara ao traço do coador e passa da xícara filmada à foto em tela cheia com deslocamento até o croissant. A versão registrada no Lab permanece a v0 até aprovação da nova montagem.

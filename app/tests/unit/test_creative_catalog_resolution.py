@@ -69,7 +69,7 @@ async def test_resolves_only_after_explicit_decision_and_without_a_lock(setup):
     assert result.status == "resolved" and result.snapshot == {"catalog_version": 4}
     assert len(s.database.calls) == 2
     assert s.snapshot.await_args.args[5:7] == (s.item, 4)
-    assert s.snapshot.await_args.kwargs == {"promotion_policy": "request_only"}
+    assert s.snapshot.await_args.kwargs == {"promotion_policy": "request_only", "lab_run": None}
     assert s.choices[0]["name"] == "Croissant"
 
 
@@ -166,3 +166,7 @@ async def test_audience_nao_does_not_skip_interpreter(setup):
     assert result.status == "none" and result.intent == "content_request" and result.format == "photo"
     interpreter.interpret.assert_awaited_once()
     assert (await _resolve(setup, interpreter, "sem glúten no cardápio")).status == "clarify"
+
+    people = "Story do preparo do café. Sem outras pessoas."
+    assert (await _resolve(setup, interpreter, people)).status == "none"
+    assert (await _resolve(setup, interpreter, people + " Sem açúcar.")).status == "clarify"

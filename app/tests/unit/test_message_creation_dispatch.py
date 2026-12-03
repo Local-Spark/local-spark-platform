@@ -30,6 +30,8 @@ async def test_new_messages_share_one_coordinator(monkeypatch, origin, format):
         "business_id": business,
         "origin": origin,
         "flow_version": 2,
+        "state": "queued",
+        "execution_event_id": None,
         "format": format,
     }
     session = SimpleNamespace(scalar=AsyncMock(return_value="creation_lab.requested"))

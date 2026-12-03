@@ -42,13 +42,12 @@ def speech_mix(
         return tracks, dict(DUCK)
     # Partial owner annotations cannot classify the rest of the recording.
     transcript = context.get("transcript") or {}
-    mild_duck = {**DUCK, "ratio": 1.5, "threshold": 0.12}
     if (
         transcript.get("provenance") != "local_asr_unreviewed"
         or not transcript.get("cues")
         or sum(t["role"] == "music" for t in tracks) > 1
     ):
-        return tracks, mild_duck
+        return tracks, dict(DUCK)
     start = music["offset_ms"] + music["fade_in_ms"]
     end = music["offset_ms"] + music["trim_end_ms"] - music["trim_start_ms"] - music["fade_out_ms"]
     speech = []
@@ -71,8 +70,8 @@ def speech_mix(
     # The low bed continues over all cuts. A synchronous copy restores the original
     # gain in the longest pauses that fit the renderer's sixteen-track limit.
     if gaps and len(tracks) >= 16:
-        return tracks, mild_duck
-    quiet = round(music["volume"] * 0.55, 5)
+        return tracks, dict(DUCK)
+    quiet = round(music["volume"] * 0.25, 5)
     result = [{**t, "volume": quiet} if t is music else t for t in tracks]
     for left, right in sorted(gaps, key=lambda gap: gap[0] - gap[1])[: max(0, 16 - len(tracks))]:
         trim = music["trim_start_ms"] + left - music["offset_ms"]
@@ -109,9 +108,6 @@ def compile_video_audio(
             and prepared.context.get("video_music_status") != "authorized_selection"
         ):
             track = {**track, "offset_ms": prepared.context["sound_design"]["drop_ms"]}
-            if (prepared.context.get("creative_brief") or {}).get("motion_reference"):
-                # Internal library bed only. Preserve a customer-selected soundtrack's gain.
-                track["volume"] = min(1.0, round(track["volume"] * 1.8, 4))
         if track["role"] == "original" or track["offset_ms"] >= duration:
             continue
         length = min(track["trim_end_ms"] - track["trim_start_ms"], duration - track["offset_ms"])

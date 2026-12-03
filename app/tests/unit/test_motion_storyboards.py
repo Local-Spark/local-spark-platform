@@ -590,7 +590,14 @@ async def test_visual_gate_precedes_storage_and_recaptures_only_revised_pixels(b
     # Structural acceptance is covered elsewhere; this test isolates the new
     # ordering, bound and durable render identity before any approval write.
     c.service._accept_composition = AsyncMock(side_effect=lambda row, token, p, comp, *a, **k: (p, comp))
-    renderer = SimpleNamespace(render=AsyncMock(return_value=board_output(composition)))
+    async def capture(bundle, *, operation_id):
+        frames = []
+        for ms in bundle.sample_times_ms:
+            index = ms * 30 // 1000
+            frames.append(replace(frame(round(index * 1000 / 30)), frame_index=index))
+        return replace(board_output(composition), evidence=tuple(frames))
+
+    renderer = SimpleNamespace(render=AsyncMock(side_effect=capture))
     effects = SimpleNamespace(
         claim=AsyncMock(),
         received=AsyncMock(),
@@ -625,11 +632,14 @@ async def test_visual_gate_precedes_storage_and_recaptures_only_revised_pixels(b
             provider=None if mode == "provider_missing" else SimpleNamespace(),
         )
     c.store.put.assert_not_awaited()
-    assert renderer.render.await_count == (2 if mode == "corrected" else 1)
+    expected = 1 if mode == "provider_missing" else 4 if mode == "corrected" else 2
+    assert renderer.render.await_count == expected
+    if mode != "provider_missing":
+        assert len(visual.await_args.args[4].evidence) > len(board_output(composition).evidence)
     if mode == "corrected":
         assert (
             renderer.render.await_args_list[0].kwargs["operation_id"]
-            != renderer.render.await_args_list[1].kwargs["operation_id"]
+            != renderer.render.await_args_list[2].kwargs["operation_id"]
         )
         assert planner.await_args.args[4].context["direction_feedback"] == feedback
     else:

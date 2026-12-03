@@ -28,6 +28,9 @@ class CreationLabResults:
                     await session.execute(
                         text("""SELECT v.id,v.run_id,r.attempt_number,v.number,v.sha256,v.mime_type,v.size_bytes,
               v.selected,
+              (SELECT jsonb_agg(jsonb_build_object('position',p.position,'sha256',p.sha256,
+                'duration_ms',p.duration_ms) ORDER BY p.position)
+                FROM creation_lab_version_pages p WHERE p.version_id=v.id) AS pages,
               v.review_verdict,v.copy_ciphertext,v.created_at,
               EXISTS(SELECT 1 FROM creation_lab_approvals a WHERE a.version_id=v.id) AS approved
               FROM creation_lab_versions v
@@ -128,14 +131,18 @@ class CreationLabResults:
             await self.execution.event(session, run, uuid5(identifier, "recorded"), "feedback.recorded")
             return {"id": identifier}
 
-    async def download(self, actor: UUID, run: UUID, version: UUID) -> tuple[str, bytes]:
+    async def download(self, actor: UUID, run: UUID, version: UUID, page: int | None = None) -> tuple[str, bytes]:
         async with self.database.transaction(ZERO, actor) as session:
             await self.execution.guard(session, actor, run, "admin.creation_lab.result.download")
             row = (
                 (
                     await session.execute(
-                        text("SELECT * FROM creation_lab_versions WHERE run_id=:run AND id=:id"),
-                        {"run": run, "id": version},
+                        text("SELECT * FROM creation_lab_versions WHERE run_id=:run AND id=:id")
+                        if page is None
+                        else text("""SELECT p.object_key,p.sha256,p.size_bytes,'video/mp4' AS mime_type
+                          FROM creation_lab_version_pages p JOIN creation_lab_versions v ON v.id=p.version_id
+                          WHERE v.run_id=:run AND v.id=:id AND p.position=:page"""),
+                        {"run": run, "id": version, "page": page},
                     )
                 )
                 .mappings()

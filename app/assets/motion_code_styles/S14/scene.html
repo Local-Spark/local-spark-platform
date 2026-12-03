@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S14 · desktop-continuous-camera — cinematográfico-câmera (FACTS S14, lote B).
+  Uma câmera única e CONTÍNUA (nenhum corte) passeia por um desktop de Mac recriado (barra de menus,
+  janelas com semáforo, sombras): push-in de 2 s ancorado num ponto FIXO da tela (zoom puro em espaço
+  log) → imobilidade → pan lateral em escala constante (translação pura) → imobilidade → pull-back
+  ancorado no canto (o centro de semelhança calculado) → a janela do resultado abre → imobilidade.
+  UM movimento de câmera por vez; ease-in-out cúbico ("metade da velocidade"); blur por sub-frames.
+  Conteúdo 100% NOSSO e verdadeiro: o código é trecho real de engine/lib.js, o comando e a linha de
+  saída são os do engine/render.py (números de um render real do lote), a prévia é um quadro real do S15.
+  Tudo é função de t via window.seek(t). Configuração em window.CFG.
+-->
+<style>
+  @font-face { font-family: "InterVar"; src: url("../_fonts/Inter.ttf"); font-weight: 100 900; }
+  @font-face { font-family: "JetBrainsMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #1a1612; }
+  #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #wall { position: absolute; left: -200px; top: -200px; width: 2520px; height: 1680px; }
+  #menubar { position: absolute; left: 0; top: 0; width: 1920px; height: 36px; display: flex; align-items: center;
+             font: 500 20px/1 "InterVar", sans-serif; letter-spacing: -0.005em; }
+  #menubar span { margin-left: 30px; } #menubar .app { font-weight: 700; margin-left: 26px; }
+  #menubar .sp { flex: 1; } #menubar .clk { margin-right: 26px; font-weight: 520; }
+  .win { position: absolute; border-radius: 15px; overflow: hidden;
+         box-shadow: 0 0 0 1px rgba(0,0,0,.28), 0 34px 90px rgba(6,4,2,.55), 0 8px 22px rgba(6,4,2,.30); }
+  .tb { position: absolute; left: 0; top: 0; right: 0; height: 42px; display: flex; align-items: center; justify-content: center;
+        font: 600 20px/1 "InterVar", sans-serif; letter-spacing: -0.005em; }
+  .tb span { max-width: calc(100% - 200px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lights { position: absolute; left: 18px; top: 12px; display: flex; gap: 12px; }
+  .lights i { display: block; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+  /* editor */
+  #ed { background: #f8f4ea; }
+  #ed .tb { background: #efe9dc; color: #5f5747; border-bottom: 1px solid rgba(40,30,15,.08); }
+  #ed .side { position: absolute; left: 0; top: 42px; bottom: 0; width: 214px; background: #ece5d6;
+              border-right: 1px solid rgba(40,30,15,.07); font: 500 21px/1 "InterVar", sans-serif; color: #6c6352; padding-top: 18px; }
+  #ed .side div { height: 40px; display: flex; align-items: center; padding-left: 22px; white-space: nowrap; }
+  #ed .side .on { background: #ddd3bf; color: #2a2318; font-weight: 640; }
+  #ed .side .dir { color: #968c79; font-weight: 600; }
+  #code { position: absolute; left: 214px; top: 42px; right: 0; bottom: 0; padding: 30px 0 0 0;
+          font: 450 26px/1.62 "JetBrainsMono", monospace; color: #2b251c; white-space: pre;
+          font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+  #code .ln { display: inline-block; width: 64px; text-align: right; margin-right: 26px; color: #6e6450; }  /* gutter >= 5:1 sobre o creme (medido) */
+  .kw { color: #9a3d12; font-weight: 650; } .nu { color: #a63d10; } .cm { color: #6a624e; font-style: normal; }  /* nu 5,5:1 e cm 5,1:1 sobre o creme */
+  /* terminal */
+  #term { background: #1d1a15; }
+  #term .tb { background: #2a251e; color: #a79d88; border-bottom: 1px solid rgba(0,0,0,.4); }
+  #tx { position: absolute; left: 0; top: 42px; right: 0; bottom: 0; padding: 26px 30px;
+        font: 450 26px/1.62 "JetBrainsMono", monospace; color: #d8cdb4; white-space: pre;
+        font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }
+  #tx .p { color: #a99f89; } #tx .ok { color: #e8b27a; } #tx .dim { color: #8a8170; }   /* paleta: tinta, papel e o acento laranja */
+  #tx .cur { display: inline-block; width: 14px; height: 30px; background: #d8cdb4; vertical-align: -6px; }
+  /* prévia */
+  #pv { background: #211d18; }
+  #pv .tb { background: #2a251e; color: #b6ab95; }
+  #pv img { position: absolute; left: 0; top: 42px; width: 100%; display: block; }
+  #grain { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+</style></head>
+<body>
+<div id="world">
+  <div id="wall"></div>
+  <div id="menubar"><span class="app" id="appn"></span><span>Arquivo</span><span>Editar</span><span>Ver</span>
+    <span>Ir</span><span>Janela</span><span>Ajuda</span><span class="sp"></span><span class="clk" id="clk"></span></div>
+  <div class="win" id="ed">
+    <div class="tb"><div class="lights"><i style="background:#ed6a5e"></i><i style="background:#f5bf4f"></i><i style="background:#61c554"></i></div><span id="edt"></span></div>
+    <div class="side" id="side"></div>
+    <div id="code"></div>
+  </div>
+  <div class="win" id="term">
+    <div class="tb"><div class="lights"><i style="background:#ed6a5e"></i><i style="background:#f5bf4f"></i><i style="background:#61c554"></i></div><span id="tt"></span></div>
+    <div id="tx"></div>
+  </div>
+  <div class="win" id="pv">
+    <div class="tb"><div class="lights"><i style="background:#ed6a5e"></i><i style="background:#f5bf4f"></i><i style="background:#61c554"></i></div><span id="pvt"></span></div>
+    <img id="pvimg">
+  </div>
+</div>
+<canvas id="grain" width="960" height="540"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, logLerp, rand, spring } = window.CM;
+  // in-out cúbico: aceleração e frenagem suaves, sem as caudas quase paradas do quíntico
+  const easeInOut = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const D = {
+    duration: 7.72,
+    app: "Editor", clock: "seg 28 set  09:41",
+    wall: "#4a3f35",
+    ed_title: "lib.js — code-motion/engine",
+    files: ["engine/|dir", "lib.js|on", "render.py", "ocr_find.py", "scenes/|dir", "evidence.html", "backdrop.html"],
+    // trecho REAL de engine/lib.js (linhas 7–13), com quebra suave de editor (continuação sem número)
+    code: [
+      "  // Mola amortecida em forma fechada (resposta ao degrau), 0 -> 1. w = rad/s, z = amortecimento.",
+      "  function spring(t, w = 15, z = 0.84) {",
+      "    if (t <= 0) return 0;",
+      "    if (z >= 1) { return 1 - Math.exp(-w * t) * (1 + w * t); }",
+      "    const wd = w * Math.sqrt(1 - z * z);",
+      "    return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));",
+      "  }"
+    ],
+    code_first_line: 7,
+    wrap: 52,
+    term_title: "render — zsh",
+    term_cmd: ["python3 engine/render.py \\", "    styles-opus55/S15-tile-mosaic-build/scene.html \\", "    cfg.json preview.mp4 --fps 25 --sub 4"],
+    term_out: "preview.mp4: 148 quadros @ 25 fps, sub=4, 256s",
+    out_at: 3.96,
+    preview_img: "assets/preview_S15.png", preview_title: "preview.mp4 — S15",
+    open_at: 6.44,
+    // câmera: [t0, t1, tipo, parâmetros] — um movimento por vez; gaps entre movimentos <= ~19 q
+    push: { t0: -0.25, t1: 1.75, s: 1.55, anchor: [640, 380] },   // já acelerando no quadro 0
+    pan:  { t0: 2.32, t1: 3.82, to: [781, 481] },          // canto sup. esq. do enquadramento, em coordenadas do mundo
+    pull: { t0: 4.66, t1: 6.36 }                             // volta ao plano aberto (âncora = centro de semelhança)
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+  const $ = id => document.getElementById(id);
+
+  await document.fonts.load('500 20px InterVar'); await document.fonts.load('700 20px InterVar');
+  await document.fonts.load('450 26px JetBrainsMono'); await document.fonts.load('650 26px JetBrainsMono');
+  await document.fonts.ready;
+
+  // ---------- desktop ----------
+  $('wall').style.background = C.wall;
+  const mb = $('menubar'); mb.style.background = 'rgba(28,24,19,.78)'; mb.style.color = '#e9e1cf';
+  $('appn').textContent = C.app; $('clk').textContent = C.clock;
+  const place = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  place($('ed'), 60, 92, 1160, 660);
+  place($('term'), 960, 640, 880, 380);
+  place($('pv'), 600, 190, 760, 470);
+  $('edt').textContent = C.ed_title; $('tt').textContent = C.term_title; $('pvt').textContent = C.preview_title;
+  $('side').innerHTML = C.files.map(f => { const [n, k] = f.split('|'); return `<div class="${k || ''}">${n}</div>`; }).join('');
+
+  // realce de sintaxe mínimo (comentário, palavra-chave, número) — só cor, texto intocado
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const hl = line => {
+    if (/^\s*\/\//.test(line)) return `<span class="cm">${esc(line)}</span>`;
+    return esc(line).replace(/\b(function|return|const|if|let)\b/g, '<span class="kw">$1</span>')
+                    .replace(/(?<![\w.])(\d+(?:\.\d+)?)(?![\w])/g, '<span class="nu">$1</span>');
+  };
+  // quebra suave: linha longa continua na linha de baixo, recuada, SEM número (como o editor faz)
+  const soft = (l) => { const out = []; let rest = l; const ind = (l.match(/^\s*/) || [''])[0] + '    ';
+    while (rest.length > C.wrap) { let k = rest.lastIndexOf(' ', C.wrap); if (k <= ind.length) k = C.wrap;
+      out.push(rest.slice(0, k)); rest = ind + rest.slice(k).replace(/^\s+/, ''); }
+    out.push(rest); return out; };
+  const rows = [];
+  C.code.forEach((l, i) => { const isCm = /^\s*\/\//.test(l);
+    soft(l).forEach((part, j) => rows.push(`<span class="ln">${j === 0 ? C.code_first_line + i : ''}</span>` +
+      (isCm ? `<span class="cm">${esc(part)}</span>` : hl(part)))); });
+  $('code').innerHTML = rows.join('\n');
+  // cabe na janela? (medida real) — reduz o corpo do código se preciso, nunca abaixo de 20 px
+  { const code = $('code'); let cp = 26;
+    while ((code.scrollWidth > code.clientWidth + 1 || code.scrollHeight > code.clientHeight + 1) && cp > 20) { cp -= 1; code.style.fontSize = cp + 'px'; } }
+
+  const tx = $('tx');
+  const termHTML = done => {
+    let h = `<span class="p">~/code-motion $</span> ${esc(C.term_cmd[0])}`;
+    for (const l of C.term_cmd.slice(1)) h += `\n${esc(l)}`;
+    if (done) h += `\n<span class="ok">${esc(C.term_out)}</span>\n<span class="p">~/code-motion $</span> <span class="cur"></span>`;
+    else h += `\n<span class="cur"></span>`;
+    return h;
+  };
+  let termState = null;
+  // terminal: o estado final (mais largo e mais alto) cabe na janela — corpo reduzido pela medida real, mín. 18 px
+  { tx.innerHTML = termHTML(true); let tp = 26;
+    const over = () => tx.scrollWidth > tx.clientWidth + 1 || tx.scrollHeight > tx.clientHeight + 1;
+    while (over() && tp > 20) { tp -= 1; tx.style.fontSize = tp + 'px'; }
+    // ainda não coube: quebra como um terminal de verdade (linha longa continua embaixo) e ajusta pela altura
+    if (over()) { tx.style.whiteSpace = 'pre-wrap'; tx.style.wordBreak = 'break-all';
+      while (over() && tp > 18) { tp -= 1; tx.style.fontSize = tp + 'px'; } }
+    tx.innerHTML = ''; }
+
+  const img = $('pvimg');
+  img.src = C.preview_img; await img.decode();
+  $('pv').style.height = (42 + 760 * img.naturalHeight / img.naturalWidth) + 'px';
+
+  // ---------- grão fixo ----------
+  { const g = $('grain'), gx = g.getContext('2d'), id = gx.createImageData(960, 540);
+    for (let i = 0; i < 960 * 540; i++) { const v = rand(i * 0.59 + 21) * 255;
+      id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 8; }
+    gx.putImageData(id, 0, 0); }
+
+  // ---------- câmera: tela = s·mundo + o. Um movimento por vez. ----------
+  const S1 = C.push.s, Q = C.push.anchor;
+  const oPush = [Q[0] - S1 * Q[0], Q[1] - S1 * Q[1]];               // fim do push (âncora Q fixa na tela)
+  const oPan = [-S1 * C.pan.to[0], -S1 * C.pan.to[1]];              // fim do pan (escala constante)
+  const R = [oPan[0] / (1 - S1), oPan[1] / (1 - S1)];               // centro de semelhança do pull-back
+  function cam(t) {
+    if (t < C.push.t0) return { s: 1, o: [0, 0] };
+    if (t < C.push.t1) { const s = logLerp(1, S1, easeInOut(inv(C.push.t0, C.push.t1, t)));
+      return { s, o: [Q[0] - s * Q[0], Q[1] - s * Q[1]] }; }
+    if (t < C.pan.t0) return { s: S1, o: oPush };
+    if (t < C.pan.t1) { const u = easeInOut(inv(C.pan.t0, C.pan.t1, t));
+      return { s: S1, o: [lerp(oPush[0], oPan[0], u), lerp(oPush[1], oPan[1], u)] }; }
+    if (t < C.pull.t0) return { s: S1, o: oPan };
+    if (t < C.pull.t1) { const s = logLerp(S1, 1, easeInOut(inv(C.pull.t0, C.pull.t1, t)));
+      return { s, o: [R[0] - s * R[0], R[1] - s * R[1]] }; }
+    return { s: 1, o: [0, 0] };
+  }
+
+  const world = $('world'), pv = $('pv');
+  window.seek = function (t) {
+    const c = cam(t);
+    world.style.transform = `translate(${c.o[0].toFixed(3)}px, ${c.o[1].toFixed(3)}px) scale(${c.s.toFixed(5)})`;
+    const done = t >= C.out_at;
+    if (done !== termState) { tx.innerHTML = termHTML(done); termState = done; }
+    // janela do resultado abre por ESCALA COM MOLA em 12–15 quadros de subida (8,2 rad/s,
+    // zeta 0,74: 0,86 -> pico ~+0,7% em ~14 q -> assenta, travada em 0,80 s), não fade-pop;
+    // a opacidade só acompanha os 4 primeiros quadros
+    const od = t - C.open_at;
+    const su = od <= 0 ? 0 : (od >= 1.10 ? 1 : spring(od, 8.2, 0.74));   // trava só com resíduo ~0,2% (sem "snap" visível)
+    const ou = clamp(inv(C.open_at, C.open_at + 0.16, t));
+    pv.style.visibility = od <= 0 ? 'hidden' : 'visible';
+    pv.style.opacity = (Math.round(ou * 64) / 64).toFixed(4);
+    pv.style.transform = `scale(${lerp(0.86, 1, su).toFixed(4)})`;
+    // re-anexa a árvore de layout: todo elemento é repintado inteiro neste seek, então o raster parcial do
+    // Chromium nunca corta a borda antisserrilhada de uma forma parada — o pixel não depende do seek anterior
+    document.body.style.display = 'none'; void document.body.offsetHeight; document.body.style.display = '';
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

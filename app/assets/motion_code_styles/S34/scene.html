@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S34 · rack-focus-planes — dois planos de conteúdo em profundidades diferentes; o FOCO puxa de
+  um para o outro (blur + escurecimento <= 12% em curvas OPOSTAS, mola MORPH ~0,5 s), sem mover
+  a câmera. Respiração de lente +1,4–1,8% só no plano em foco; três imobilidades nas viradas.
+  Nunca os dois nítidos, nunca os dois desfocados. Duas puxadas em ~6 s.
+  Os dois planos são CANVAS: cada um é composto uma vez (texto, gradiente, sombra) num bitmap 2x e,
+  por quadro, desenhado com ctx.filter (blur/brilho) e escala — o pixel sai só de t, nunca do estado
+  de camada do compositor (DOM + filter falhava o teste de ordem: max 2/255 na respiração).
+  Textos reais, verbatim: título do vídeo de Bart Slodyczka (YouTube, 25/09/2026) e fatia do post
+  de @twoclipping (X, 24/09/2026, conferido via api.fxtwitter.com em 28/09/2026).
+  FACTS S34 (run 2026-09-28-opus55-50-code-motion-styles).
+  CFG = { duration, back: {kicker, title, tag}, front: {quote, tag}, cap_back, cap_front, t_in, t_out,
+          bg, paper, ink, accent, mark }
+-->
+<style>
+  @font-face { font-family: "ArchivoV"; src: url("../_fonts/Archivo.ttf"); font-weight: 100 900; font-stretch: 62% 125%; }
+  @font-face { font-family: "InstSerifIt"; src: url("../_fonts/InstrumentSerif-Italic.ttf"); }
+  @font-face { font-family: "JBMono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  :root { --bg: #2a1015; --paper: #efe7d6; --accent: #c98f3f; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  #stage { position: absolute; inset: 0;
+           background: radial-gradient(ellipse at 46% 38%, color-mix(in srgb, var(--bg) 86%, var(--paper)) 0%, var(--bg) 58%, color-mix(in srgb, var(--bg) 70%, #000000) 100%); }
+  canvas#planes { position: absolute; inset: 0; }
+  #cap { position: absolute; left: 150px; bottom: 50px; width: 1620px; }
+  #cap .label { display: inline-block; font: 700 28px/1 "JBMono", monospace; letter-spacing: .22em;
+                color: var(--accent); margin-bottom: 14px; }
+  #cap .text { font: 500 44px/1.22 "ArchivoV", sans-serif; font-variation-settings: "wght" 500;
+               color: color-mix(in srgb, var(--paper) 90%, var(--bg)); text-wrap: balance; }
+  #grain { position: absolute; inset: 0; width: 1920px; height: 1080px; pointer-events: none; }
+  #vig { position: absolute; inset: 0; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 44%, rgba(0,0,0,0) 55%, rgba(0,0,0,.3) 100%); }
+</style></head>
+<body>
+<div id="stage"></div>
+<canvas id="planes" width="1920" height="1080"></canvas>
+<div id="cap"><span class="label"></span><div class="text"></div></div>
+<canvas id="grain" width="960" height="540"></canvas>
+<div id="vig"></div>
+<script src="../../engine/lib.js"></script>
+<script>
+(function () {
+  const { clamp, lerp, inv } = window.CM;
+  const D = {
+    duration: 6.3,
+    back: {
+      kicker: "A ONDA DO OPUS 5.5",
+      title: "Claude Opus 5.5 Just Solved Motion Graphics (No More AI Slop)",
+      tag: "YouTube · Bart Slodyczka · 25/09/2026"
+    },
+    front: {
+      quote: "this entire video is code, 0 after effects",
+      tag: "@twoclipping · X · 24/09/2026",
+      hl: "0 after effects"                 // frase que recebe o marca-texto (vazio = sem marca)
+    },
+    cap_back:  { label: "TRADUÇÃO", text: "“Claude Opus 5.5 acabou de resolver o motion graphics (chega de AI slop)”" },
+    cap_front: { label: "TRADUÇÃO", text: "“este vídeo inteiro é código, 0 After Effects”" },
+    bg: "#2a1015", paper: "#efe7d6", ink: "#2e1a13", accent: "#c98f3f", mark: "#b3541e",  // fundo, claro, tinta do cartão, rótulos, aspas
+    t_in: 0.46,     // frente entra (começa a subir em t_in - 0,05 = 0,41 s) + foco puxa para ela
+    t_hl: 2.30,     // marca-texto cresce atrás da frase-chave (2º evento dentro do hold da citação)
+    t_out: 4.20     // foco volta para o fundo
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  C.back = Object.assign({}, D.back, (window.CFG || {}).back || {});
+  C.front = Object.assign({}, D.front, (window.CFG || {}).front || {});
+  window.DURATION = C.duration;
+  for (const k of ['bg', 'paper', 'accent']) document.documentElement.style.setProperty('--' + k, C[k]);
+
+  const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mixH = (a, b, u) => { const A = hexRGB(a), B = hexRGB(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], u))).join(',')})`; };
+  const rgba = (h, a) => `rgba(${hexRGB(h).join(',')},${a})`;
+  const T_IN = C.t_in, T_OUT = C.t_out;
+  const MARKC = mixH(C.mark, C.paper, 0.45);        // marcador claro derivado da paleta (multiply sobre o texto)
+  const cap = document.getElementById('cap'), capL = document.querySelector('#cap .label'), capT = document.querySelector('#cap .text');
+
+  function sps(t, t0, w, z) {                 // mola com assentamento EXATO (hold imóvel)
+    const d = t - t0; if (d <= 0) return 0;
+    const T = z >= 1 ? 8.5 / w : Math.log(500) / (z * w);
+    return d >= T ? 1 : CM.spring(d, w, z);
+  }
+  const cubic = u => u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+  const easeOut = u => 1 - Math.pow(1 - u, 3);
+  const ramp = u => u <= 0 ? 0 : (u >= 1 ? 1 : (u < 0.08 ? u * u / 0.1536 : (u - 0.04) / 0.96));
+  function breathBack(t) {
+    return 0.012 * easeOut(clamp(inv(0.0, 0.74, t))) + 0.016 * ramp(inv(T_OUT + 1.14, C.duration + 0.3, t));
+  }
+  function breathFront(t) { return 0.018 * ramp(inv(T_IN + 1.10, T_OUT, t)); }
+
+  // ---------- composição de texto em canvas: quebra equilibrada, medida na fonte real ----------
+  const SC = 2;                                             // bitmaps 2x (nítidos sob escala)
+  function setFont(c, f) { c.font = f.font; c.fontStretch = f.stretch || 'normal'; c.letterSpacing = (f.ls || 0) + 'px'; }
+  function wrap(c, f, text, maxW, maxLines) {               // greedy + balance (menor largura que mantém o nº de linhas)
+    setFont(c, f);
+    const words = text.split(/\s+/);
+    const lay = w => { const L = []; let cur = '';
+      for (const wd of words) { const t2 = cur ? cur + ' ' + wd : wd;
+        if (c.measureText(t2).width <= w || !cur) cur = t2; else { L.push(cur); cur = wd; } }
+      if (cur) L.push(cur); return L; };
+    const n = lay(maxW).length;
+    let lo = maxW * 0.4, hi = maxW;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; (lay(m).length > n ? lo = m : hi = m); }
+    return lay(hi);
+  }
+  function rrect(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+  const PAD = 150;                                          // folga para a sombra dentro do bitmap
+  function makePlane(W, lines, box) {
+    // lines: [{f, text|runs, x, y}] em px CSS relativos à caixa; box: {w, h, r, fill(grad), border, shadows}
+    const cv = document.createElement('canvas');
+    cv.width = (W + 2 * PAD) * SC; cv.height = (box.h + 2 * PAD) * SC;
+    const c = cv.getContext('2d'); c.scale(SC, SC); c.translate(PAD, PAD);
+    for (const s of box.shadows) {                          // sombras de contato (CSS box-shadow ~ shadowBlur)
+      // sombra do canvas NÃO segue a transformação: blur e deslocamento em pixels do bitmap (2x)
+      c.save(); c.shadowColor = s.color; c.shadowBlur = s.blur * SC; c.shadowOffsetY = s.y * SC;
+      rrect(c, 0, 0, box.w, box.h, box.r); c.fillStyle = box.base; c.fill(); c.restore();
+    }
+    const g = c.createLinearGradient(0, 0, box.gx * box.w, box.gy * box.h);
+    g.addColorStop(0, box.g0); g.addColorStop(1, box.g1);
+    rrect(c, 0, 0, box.w, box.h, box.r); c.fillStyle = g; c.fill();
+    if (box.border) { rrect(c, 0.5, 0.5, box.w - 1, box.h - 1, box.r); c.strokeStyle = box.border; c.lineWidth = 1; c.stroke(); }
+    c.textBaseline = 'alphabetic';
+    for (const ln of lines) {
+      setFont(c, ln.f);
+      let x = ln.x;
+      for (const run of ln.runs) { c.fillStyle = run.color; c.fillText(run.text, x, ln.y); x += c.measureText(run.text).width; }
+    }
+    return cv;
+  }
+  const mc = document.createElement('canvas').getContext('2d');
+  const asc = f => { setFont(mc, f); const m = mc.measureText('Hg'); return { a: m.fontBoundingBoxAscent, d: m.fontBoundingBoxDescent }; };
+
+  // ---------- plano de fundo (manchete) e da frente (citação) ----------
+  const BACK = { x: 150, y: 92, w: 1180 }, FRONT = { x: 1920 - 120 - 960, y: 528, w: 960 };
+  let backCv, frontCv, backH, frontH, HL = [];
+  function build() {
+    // fundo: kicker, título (até 3 linhas, encolhe), tag
+    const fK = { font: '600 28px "JBMono"', ls: 28 * 0.3 };
+    let tpx = 84, fT, tl;
+    for (;;) { fT = { font: `780 ${tpx}px "ArchivoV"`, stretch: 'semi-condensed', ls: -0.015 * tpx };
+      tl = wrap(mc, fT, C.back.title, BACK.w - 136, 3); if (tl.length <= 3 || tpx <= 44) break; tpx -= 2; }
+    const fG = { font: '500 29px "JBMono"', ls: 29 * 0.06 };
+    const L = [];
+    const base = (top, lh, m) => top + (lh - m.a - m.d) / 2 + m.a;   // linha de base no modelo de meia-entrelinha do CSS
+    let y = 58; const aK = asc(fK); L.push({ f: fK, runs: [{ text: C.back.kicker, color: C.accent }], x: 68, y: base(y, 28, aK) }); y += 28 + 30;
+    const lhT = tpx * 1.06, aT = asc(fT);
+    tl.forEach((s, i) => L.push({ f: fT, runs: [{ text: s, color: C.paper }], x: 68, y: y + i * lhT + (lhT - aT.a - aT.d) / 2 + aT.a }));
+    y += tl.length * lhT + 34;
+    const aG = asc(fG); L.push({ f: fG, runs: [{ text: C.back.tag, color: mixH(C.paper, C.bg, 0.4) }], x: 68, y: base(y, 29, aG) }); y += 29 + 52;
+    backH = y;
+    backCv = makePlane(BACK.w, L, { w: BACK.w, h: backH, r: 10, base: C.bg,
+      g0: mixH(C.bg, C.paper, 0.045), g1: C.bg, gx: 0.26, gy: 0.97, border: rgba(C.paper, 0.14),
+      shadows: [{ color: 'rgba(0,0,0,.45)', blur: 70, y: 24 }] });
+    // frente: citação com aspas na cor "mark" (até 3 linhas, encolhe) + tag (encolhe)
+    let qpx = 68, fQ, ql;
+    for (;;) { fQ = { font: `400 ${qpx}px "InstSerifIt"` };
+      ql = wrap(mc, fQ, '“' + C.front.quote + '”', FRONT.w - 124, 3); if (ql.length <= 3 || qpx <= 40) break; qpx -= 2; }
+    let gpx = 29, fF;
+    for (;;) { fF = { font: `500 ${gpx}px "JBMono"`, ls: gpx * 0.04 }; setFont(mc, fF);
+      if (mc.measureText(C.front.tag).width <= FRONT.w - 124 || gpx <= 20) break; gpx -= 1; }
+    const F = []; let yq = 50; const lhQ = qpx * 1.16, aQ = asc(fQ);
+    ql.forEach((s, i) => {
+      const runs = []; let rest = s;
+      if (i === 0 && rest.startsWith('“')) { runs.push({ text: '“', color: C.mark }); rest = rest.slice(1); }
+      const closeQ = i === ql.length - 1 && rest.endsWith('”');
+      if (closeQ) rest = rest.slice(0, -1);
+      runs.push({ text: rest, color: C.ink });
+      if (closeQ) runs.push({ text: '”', color: C.mark });
+      F.push({ f: fQ, runs, x: 62, y: yq + i * lhQ + (lhQ - aQ.a - aQ.d) / 2 + aQ.a });
+    });
+    yq += ql.length * lhQ + 28;
+    const aF = asc(fF); F.push({ f: fF, runs: [{ text: C.front.tag, color: mixH(C.ink, C.paper, 0.45) }], x: 62, y: base(yq, gpx, aF) }); yq += gpx + 42;
+    frontH = yq;
+    // marca-texto: retângulos da frase-chave medidos na fonte real (frase pode quebrar em 2 linhas)
+    HL = [];
+    if (C.front.hl) {
+      setFont(mc, fQ);
+      const y0q = 50;
+      const lineRect = (i, x0, w) => ({ x: 62 + x0 - 0.14 * qpx, y: y0q + i * lhQ + lhQ / 2 - qpx * 0.52,
+                                        w: w + 0.28 * qpx, h: qpx * 1.04 });
+      let found = false;
+      for (let i = 0; i < ql.length && !found; i++) {
+        const k = ql[i].indexOf(C.front.hl);
+        if (k >= 0) { HL.push(lineRect(i, mc.measureText(ql[i].slice(0, k)).width, mc.measureText(C.front.hl).width)); found = true; }
+      }
+      for (let i = 0; i < ql.length - 1 && !found; i++) {
+        for (let cut = C.front.hl.length - 1; cut > 0 && !found; cut--) {
+          const a = C.front.hl.slice(0, cut).trimEnd(), b = C.front.hl.slice(cut).trimStart();
+          if (a && b && ql[i].endsWith(a) && ql[i + 1].startsWith(b)) {
+            HL.push(lineRect(i, mc.measureText(ql[i].slice(0, ql[i].length - a.length)).width, mc.measureText(a).width));
+            HL.push(lineRect(i + 1, mc.measureText('').width, mc.measureText(b).width));
+            found = true;
+          }
+        }
+      }
+    }
+    frontCv = makePlane(FRONT.w, F, { w: FRONT.w, h: frontH, r: 8, base: C.paper,
+      g0: mixH(C.paper, '#ffffff', 0.25), g1: C.paper, gx: 0.14, gy: 0.99, border: null,
+      shadows: [{ color: 'rgba(0,0,0,.35)', blur: 14, y: 6 }, { color: 'rgba(0,0,0,.5)', blur: 110, y: 40 }] });
+  }
+
+  const pc = document.getElementById('planes').getContext('2d');
+  function drawPlane(cv, P, h, ox, oy, s, ty, blur, bright, alpha) {
+    pc.save();
+    pc.globalAlpha = alpha;
+    pc.filter = (blur > 0.001 || bright < 0.9995) ? `blur(${blur.toFixed(3)}px) brightness(${bright.toFixed(4)})` : 'none';
+    const cx = P.x + ox * P.w, cy = P.y + oy * h;
+    pc.translate(cx, cy + ty); pc.scale(s, s); pc.translate(-cx, -cy);
+    pc.drawImage(cv, P.x - PAD, P.y - PAD, P.w + 2 * PAD, h + 2 * PAD);
+    pc.restore();
+  }
+
+  window.seek = function (t) {
+    // u = foco na FRENTE (0 = fundo nítido); curvas opostas
+    const u = clamp(sps(t, T_IN, 15, 0.84) - sps(t, T_OUT, 15, 0.84));
+    pc.clearRect(0, 0, 1920, 1080);
+    drawPlane(backCv, BACK, backH, 0.4, 0.4, 0.962 + breathBack(t) * (1 - u), 0, 11 * u, 1 - 0.12 * u, 1);
+    // frente: entra de baixo, desfocada, e ganha foco ao assentar
+    const vIn = sps(t, T_IN - 0.05, 12.5, 0.9);
+    const fa = clamp(inv(T_IN - 0.05, T_IN + 0.16, t));
+    if (fa > 0) drawPlane(frontCv, FRONT, frontH, 0.6, 0.6, 0.965 + 0.035 * vIn + breathFront(t) * u,
+                          96 * (1 - vIn), 10 * (1 - u), 1 - 0.10 * (1 - u), fa);
+    // marca-texto: cresce ATRÁS da frase-chave em velocidade de leitura constante — o segundo
+    // evento dentro do hold da citação; acompanha exatamente a transformação/foco do plano
+    const hu = clamp(inv(C.t_hl, C.t_hl + 0.55, t));
+    if (fa > 0 && hu > 0 && HL.length) {
+      const s2 = 0.965 + 0.035 * vIn + breathFront(t) * u, ty2 = 96 * (1 - vIn);
+      const cx2 = FRONT.x + 0.6 * FRONT.w, cy2 = FRONT.y + 0.6 * frontH;
+      const bl2 = 10 * (1 - u), br2 = 1 - 0.10 * (1 - u);
+      pc.save();
+      pc.globalAlpha = fa * 0.92;
+      pc.filter = (bl2 > 0.001 || br2 < 0.9995) ? `blur(${bl2.toFixed(3)}px) brightness(${br2.toFixed(4)})` : 'none';
+      pc.translate(cx2, cy2 + ty2); pc.scale(s2, s2); pc.translate(-cx2, -cy2);
+      pc.globalCompositeOperation = 'multiply';
+      pc.fillStyle = MARKC;
+      let budget = HL.reduce((a, r) => a + r.w, 0) * hu;
+      for (const r of HL) {
+        const w = Math.min(r.w, budget); budget -= w;
+        if (w <= 0.5) break;
+        pc.beginPath(); pc.roundRect(FRONT.x + r.x, FRONT.y + r.y, w, r.h, 5); pc.fill();
+      }
+      pc.restore();
+    }
+    // legenda de tradução acompanha o plano em foco (textos nunca se cruzam)
+    let data, v;
+    const capShow = (a, b) => ({ i: clamp(inv(a, a + 0.26, t)), o: b == null ? 0 : clamp(inv(b, b + 0.12, t)) });
+    if (t < T_IN + 0.12) { data = C.cap_back; const s = capShow(0.06, T_IN); v = s.i * (1 - s.o); }
+    else if (t < T_OUT + 0.12) { data = C.cap_front; const s = capShow(T_IN + 0.42, T_OUT); v = s.i * (1 - s.o); }
+    else { data = C.cap_back; v = capShow(T_OUT + 0.42).i; }
+    capL.textContent = data.label; capT.textContent = data.text;
+    const e = easeOut(v);
+    cap.style.clipPath = `inset(${((1 - e) * 100).toFixed(2)}% -20px -20px -20px)`;
+    cap.style.transform = `translateY(${(22 * (1 - e)).toFixed(2)}px)`;
+  };
+
+  // grão ESTÁTICO (semente fixa, <= 8/255)
+  (function () {
+    const g = document.getElementById('grain'), gx = g.getContext('2d');
+    const gid = gx.createImageData(960, 540);
+    let s = 7919 * 4 % 233280;
+    for (let i = 0; i < gid.data.length; i += 4) {
+      s = (s * 9301 + 49297) % 233280; const v = s / 233280 * 255;
+      gid.data[i] = gid.data[i + 1] = gid.data[i + 2] = v; gid.data[i + 3] = 8;
+    }
+    gx.putImageData(gid, 0, 0);
+  })();
+
+  // legenda: o corpo que cabe nas DUAS versões em até 2 linhas (medido)
+  function fitCap() {
+    let cpx = 44;
+    for (const d of [C.cap_back, C.cap_front]) {
+      capT.textContent = d.text; capT.style.fontSize = cpx + 'px';
+      while (capT.getBoundingClientRect().height > cpx * 1.22 * 2 + 2 && cpx > 30) { cpx -= 2; capT.style.fontSize = cpx + 'px'; }
+    }
+    capT.style.fontSize = cpx + 'px';
+  }
+
+  Promise.all([
+    document.fonts.load('780 84px "ArchivoV"'), document.fonts.load('400 68px "InstSerifIt"'),
+    document.fonts.load('500 29px "JBMono"'), document.fonts.load('500 44px "ArchivoV"'),
+    document.fonts.load('700 28px "JBMono"'), document.fonts.load('600 28px "JBMono"')
+  ]).then(() => document.fonts.ready).then(() => { build(); fitCap(); window.seek(0); window.READY = true; });
+})();
+</script>
+</body></html>

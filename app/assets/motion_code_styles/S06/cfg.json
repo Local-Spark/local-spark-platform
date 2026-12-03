@@ -1,0 +1,19 @@
+{
+  "duration": null,
+  "title": "Como um agente responde",
+  "sub": "o caminho de um pedido, por dentro",
+  "nodes": [
+    { "lb": "PROMPT", "cap": "sua pergunta" },
+    { "lb": "MODELO", "cap": "raciocínio" },
+    { "lb": "FERRAMENTA", "cap": "busca · código" },
+    { "lb": "RESPOSTA", "cap": "com fontes" }
+  ],
+  "ink": "#26221d",
+  "paper": "#f2ede2",
+  "accent": "#d97a2b",
+  "t_first": 0.25,
+  "t_step1": 1.35,
+  "step": 1.8,
+  "zoom_focus": 1.45,
+  "gap": 170
+}

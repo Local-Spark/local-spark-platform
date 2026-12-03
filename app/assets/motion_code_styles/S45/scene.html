@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S45 · oscilloscope-trace — uma linha única de fósforo (FACTS S45, lote E) · rodada 2.
+  O feixe NUNCA para de correr: (1) varredura com gatilho de um tom puro — a cabeça
+  percorre a tela e o rastro esmaece por idade (persistência determinística: alfa =
+  exp(−idade/τ) por segmento, recalculado em cada seek, sem buffer de feedback);
+  (2) modo ROLL: a voz sintetizada rola da direita para a esquerda; (3) modo XY: a
+  voz se enrola na ASSINATURA ("voz" em traço único), que o feixe redesenha sem parar.
+  Imobilidade só onde o instrumento a teria: três STOP de 15 quadros (o relógio de
+  aquisição congela), cada um com uma medida do sinal que está na tela (cursores).
+  Um único elemento brilha (o traço, 3 passes); grade ≤ 6%; fundo quase-preto.
+-->
+<style>
+  @font-face { font-family: "JetBrains Mono"; src: url("../_fonts/JetBrainsMono.ttf"); font-weight: 100 800; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #cv { position: absolute; inset: 0; }
+  .hud { position: absolute; font: 600 30px/1 "JetBrains Mono", monospace; letter-spacing: .08em; white-space: nowrap; }
+  #lbl { position: absolute; left: 120px; top: 934px; font: 700 42px/1 "JetBrains Mono", monospace;
+         letter-spacing: .1em; white-space: nowrap; }
+  #run { position: absolute; right: 120px; top: 74px; font: 700 30px/1 "JetBrains Mono", monospace;
+         letter-spacing: .14em; padding: 10px 16px 11px; border-radius: 4px; }
+  #meas { position: absolute; right: 120px; top: 934px; font: 600 34px/1 "JetBrains Mono", monospace;
+          letter-spacing: .06em; white-space: nowrap; text-align: right; }
+</style></head>
+<body>
+<div id="stage">
+  <canvas id="cv" width="1920" height="1080"></canvas>
+  <div class="hud" id="ch1" style="left:120px; top:82px"></div>
+  <div class="hud" id="tb" style="left:520px; top:82px"></div>
+  <div class="hud" id="ill" style="left:120px; top:1000px; font-size:28px; font-weight:500"></div>
+  <div id="run"></div>
+  <div id="lbl"></div>
+  <div id="meas"></div>
+</div>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, easeInOut, rand, logLerp } = window.CM;
+  const D = {
+    duration: 8.0, fps: 25,
+    bg: "#0A110E", grid: "rgba(125,247,193,0.06)",
+    phosphor: [125, 247, 193], amber: "#F2B544",
+    labels: ["01 · TOM PURO", "02 · VOZ SINTETIZADA", "03 · ASSINATURA DA VOZ"],
+    ch1: "CH1 · 0,5 V/div",
+    timebase: ["TIME · 1 ms/div", "ROLL · 100 ms/div", "MODO XY"],
+    illustrative: "sinal ilustrativo",
+    // medidas mostradas nos STOP (coerentes com o sinal desenhado: 3 ciclos em 12 div a 1 ms/div)
+    meas: ["Δt 4,00 ms · f 250 Hz", "pico ±{pico} V · {silabas} sílabas", "XY · traço único"],
+    vdiv: 0.5,                                 // V por divisão (coerente com ch1)
+    xy: { rate: 2.0, tau: 0.35, floor: 0.22 },   // feixe no modo XY: voltas/s, persistência (s), piso de brilho
+    push: 1.07,                                // push-in da câmera no modo XY (C05: 1,06–1,12)
+    stops: [45, 110, 165], stopLen: 15,       // quadros (25 fps): três STOP de 15 quadros
+    seed: 7
+  };
+  const CFG = window.CFG || {};
+  const C = Object.assign({}, D, CFG);
+  C.xy = Object.assign({}, D.xy, CFG.xy || {});
+  window.DURATION = C.duration;
+  const FPS = C.fps, SL = C.stopLen / FPS;
+
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  // tela do instrumento: 12 × 5 divisões de 140 px
+  const X0 = 120, X1 = 1800, Y0 = 170, Y1 = 870, DIV = 140, CY = (Y0 + Y1) / 2;
+  const N = 2400;
+  const [pr, pg, pb] = C.phosphor;
+
+  // ---------- relógio de aquisição: corre sempre, exceto nos STOP ----------
+  function acq(t) {
+    const fr = Math.round(t * FPS);
+    let ta = t, stop = -1;
+    for (let i = 0; i < C.stops.length; i++) {
+      const s0 = C.stops[i];
+      if (fr >= s0 + C.stopLen) ta -= SL;
+      else if (fr >= s0) { stop = i; ta = s0 / FPS - i * SL; break; }
+    }
+    return { ta, stop };
+  }
+  // linha do tempo em tempo de aquisição (a = relógio que congela nos STOP)
+  const K = { m1a: 2.30, m1b: 2.95, m2a: 4.05, m2b: 4.95, lab2: 2.60, lab3: 4.50 };
+
+  // ---------- sinais ----------
+  const A = 2 * DIV;                                 // amplitude: ±2 divisões
+  const W = 1.2;                                     // janela do ROLL (s de sinal)
+  const F = 96;                                      // ciclos por segundo de sinal (portadora visual)
+  // envelope de fala: sílabas gaussianas, sequência determinística que se repete a cada 2,4 s
+  const SYL = [];
+  for (let i = 0; i < 12; i++) SYL.push([i * 0.2 + 0.05 + rand(C.seed + i) * 0.06, 0.035 + rand(C.seed + 20 + i) * 0.03,
+                                          0.35 + rand(C.seed + 40 + i) * 0.65, rand(C.seed + 60 + i) < 0.18]);
+  function env(tau) {
+    const p = ((tau % 2.4) + 2.4) % 2.4;
+    let e = 0.04;
+    for (const [c, w, a, pause] of SYL) {
+      if (pause) continue;
+      for (const cc of [c, c + 2.4, c - 2.4]) { const d = p - cc; e += a * Math.exp(-(d * d) / (2 * w * w)); }
+    }
+    return Math.min(1, e);
+  }
+  function carrier(tau) {
+    return (Math.sin(2 * Math.PI * F * tau) + 0.45 * Math.sin(2 * Math.PI * F * 2.02 * tau + 1.3)
+          + 0.2 * Math.sin(2 * Math.PI * F * 3.1 * tau + 0.4)) / 1.45;
+  }
+
+  // ---------- assinatura "voz" em traço único (Béziers cúbicas, caixa 1000×500) ----------
+  // O retorno ao início é APAGADO (blanking do eixo Z, como no XY de verdade) e rápido.
+  const SIG = [
+    [60, 200], [88, 178, 118, 164, 142, 172],
+    [164, 208, 184, 280, 204, 300], [226, 288, 252, 206, 290, 152],
+    [304, 144, 334, 150, 362, 166],
+    [318, 162, 296, 232, 326, 290], [356, 322, 420, 304, 426, 244], [432, 190, 402, 160, 366, 166],
+    [392, 176, 424, 170, 452, 160],
+    [484, 150, 532, 150, 572, 158], [542, 200, 502, 258, 470, 300],
+    [520, 286, 570, 290, 592, 322], [612, 364, 592, 432, 542, 422], [490, 410, 512, 352, 582, 330],
+    [650, 310, 740, 280, 800, 250], [840, 232, 880, 228, 910, 236]
+  ];
+  const BLANK = new Uint8Array(N);
+  const sigPts = (function () {
+    const dense = [], blank = []; let p0 = SIG[0];
+    for (let k = 1; k < SIG.length; k++) {
+      const [c1x, c1y, c2x, c2y, ex, ey] = SIG[k];
+      for (let i = 0; i < 200; i++) {
+        const u = i / 200, v = 1 - u;
+        dense.push([v * v * v * p0[0] + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * ex,
+                    v * v * v * p0[1] + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey]);
+        blank.push(0);
+      }
+      p0 = [ex, ey];
+    }
+    const e = p0, st = SIG[0];                     // retraço apagado de volta ao início
+    for (let i = 0; i <= 60; i++) { const u = i / 60; dense.push([lerp(e[0], st[0], u), lerp(e[1], st[1], u)]); blank.push(1); }
+    // comprimento de arco (o retraço conta 15%: o feixe salta rápido)
+    const L = [0];
+    for (let i = 1; i < dense.length; i++)
+      L.push(L[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]) * (blank[i] ? 0.15 : 1));
+    const tot = L[L.length - 1], out = []; let j = 0;
+    for (let i = 0; i < N; i++) {
+      const target = tot * i / (N - 1);
+      while (j < L.length - 2 && L[j + 1] < target) j++;
+      const u = (target - L[j]) / Math.max(1e-6, L[j + 1] - L[j]);
+      const px = lerp(dense[j][0], dense[j + 1][0], u), py = lerp(dense[j][1], dense[j + 1][1], u);
+      BLANK[i] = blank[j + 1] && blank[j] ? 1 : 0;
+      out.push([960 + (px - 485) * 1.3, CY + (py - 290) * 1.3]);    // centrada na tela
+    }
+    return out;
+  })();
+  const SB = sigPts.reduce((b, q, i) => BLANK[i] ? b : [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])],
+                           [1e9, 1e9, -1e9, -1e9]);
+
+  // ---------- grade técnica (≤ 6%) ----------
+  function grid() {
+    ctx.strokeStyle = C.grid; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let gx = X0; gx <= X1 + 0.5; gx += DIV) { ctx.moveTo(gx, Y0); ctx.lineTo(gx, Y1); }
+    for (let gy = Y0; gy <= Y1 + 0.5; gy += DIV) { ctx.moveTo(X0, gy); ctx.lineTo(X1, gy); }
+    // subdivisões nos eixos centrais
+    for (let gx = X0; gx <= X1; gx += DIV / 5) { ctx.moveTo(gx, CY - 9); ctx.lineTo(gx, CY + 9); }
+    for (let gy = Y0; gy <= Y1; gy += DIV / 5) { ctx.moveTo(960 - 9, gy); ctx.lineTo(960 + 9, gy); }
+    ctx.stroke();
+  }
+
+  // ---------- o traço: pontos + alfa por segmento para um instante de aquisição ----------
+  const PX = new Float32Array(N), PY = new Float32Array(N), AL = new Float32Array(N);
+  function build(ta) {
+    const m1 = easeInOut(clamp(inv(K.m1a, K.m1b, ta)));    // tom -> voz (varredura -> roll)
+    const m2 = easeInOut(clamp(inv(K.m2a, K.m2b, ta)));    // voz -> assinatura (roll -> XY)
+    const head = (ta * 1.6) % 1;                           // varredura: 1,6 passadas/s
+    const xyHead = (ta * C.xy.rate) % 1;                   // XY: voltas/s do feixe pela assinatura
+    const ph = Math.max(0, ta - K.m2a), th = -0.018 + 0.02 * ph;     // deriva monotônica (~1,1°/s): sem ponto morto
+    const PC = Math.cos(th), PS = Math.sin(th), PX_S = 1 - 0.035 * (0.5 - 0.5 * Math.cos(2 * Math.PI * 0.23 * ph));
+    let hx = 0, hy = 0;
+    for (let i = 0; i < N; i++) {
+      const s = i / (N - 1);
+      const x = lerp(X0, X1, s);
+      // tom puro com gatilho: 3 ciclos em 12 div
+      const ySine = CY - A * 0.78 * Math.sin(2 * Math.PI * 3 * s);
+      // voz em ROLL: a amostra mais nova entra pela direita
+      const tau = ta - (1 - s) * W;
+      const yVoice = CY - A * env(tau) * carrier(tau);
+      // mistura tom->voz: fase e envelope interpolados (a portadora "acelera" e ganha sílabas)
+      const phase = 2 * Math.PI * ((1 - m1) * 3 * s + m1 * F * tau);
+      const e = lerp(0.78, env(tau), m1);
+      const yMix = m1 <= 0 ? ySine : (m1 >= 1 ? yVoice : CY - A * e * Math.sin(phase));
+      // brilho: varredura (idade desde a passagem da cabeça) x roll (cabeça à direita)
+      const ageSweep = (((head - s) % 1) + 1) % 1 / 1.6;
+      const aSweep = Math.max(0.1, Math.exp(-ageSweep / 0.32));
+      const aRoll = 0.34 + 0.66 * Math.pow(s, 2.2);
+      let px = x, py = yMix, a = lerp(aSweep, aRoll, m1);
+      if (m2 > 0) {
+        // precessão lenta da figura XY (deriva de fase, como num XY real): nunca congela
+        const q0 = sigPts[i], dx0 = q0[0] - 960, dy0 = q0[1] - CY;
+        const q = [960 + (dx0 * PC - dy0 * PS) * PX_S, CY + (dx0 * PS + dy0 * PC)];
+        const ageXY = (((xyHead - s) % 1) + 1) % 1 / C.xy.rate;
+        const aXY = Math.max(C.xy.floor, Math.exp(-ageXY / C.xy.tau));
+        px = lerp(px, q[0], m2); py = lerp(py, q[1], m2); a = lerp(a, BLANK[i] ? 0 : aXY, m2);
+      }
+      PX[i] = px; PY[i] = py; AL[i] = a;
+    }
+    // posição da cabeça (ponto mais brilhante)
+    const hi = m2 > 0.5 ? Math.floor(xyHead * (N - 1)) : (m1 > 0.5 ? N - 1 : Math.floor(head * (N - 1)));
+    hx = PX[hi]; hy = PY[hi];
+    // medidas do sinal visível (para os cursores do STOP): pico e nº de sílabas na janela
+    let peak = 0; for (let i = 0; i < N; i++) peak = Math.max(peak, Math.abs(PY[i] - CY));
+    let syl = 0, prev = env(ta - W), rising = false;
+    for (let k = 1; k <= 240; k++) {
+      const e = env(ta - W + W * k / 240);
+      if (e > prev) rising = true;
+      else if (rising && e < prev) { if (prev > 0.3) syl++; rising = false; }
+      prev = e;
+    }
+    return { m1, m2, hx, hy, head, hidden: m2 > 0.5 && BLANK[hi] === 1, peak, syl };
+  }
+  function drawTrace(st) {
+    // passes de brilho tone-mapped: largo/fraco -> fino/cheio (UM elemento brilha: o traço)
+    const passes = [{ w: 13, a: 0.04 }, { w: 5.5, a: 0.13 }, { w: 2.6, a: 1.0 }];
+    const CH = 12;                                          // segmentos agrupados por alfa médio
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (const pass of passes) {
+      ctx.lineWidth = pass.w;
+      for (let i0 = 0; i0 < N - 1; i0 += CH) {
+        const i1 = Math.min(N - 1, i0 + CH);
+        // não liga a volta do feixe na varredura (o retraço é apagado)
+        let aa = 0; for (let i = i0; i <= i1; i++) aa += AL[i]; aa /= (i1 - i0 + 1);
+        ctx.strokeStyle = `rgba(${pr},${pg},${pb},${(aa * pass.a).toFixed(3)})`;
+        ctx.beginPath(); ctx.moveTo(PX[i0], PY[i0]);
+        for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(PX[i], PY[i]);
+        ctx.stroke();
+      }
+    }
+    // cabeça do feixe: núcleo levemente mais claro (tone-mapped, nunca branco puro)
+    if (st.hidden) return;
+    ctx.fillStyle = 'rgba(214,255,236,0.95)';
+    ctx.beginPath(); ctx.arc(st.hx, st.hy, 4.2, 0, 6.283); ctx.fill();
+    ctx.fillStyle = `rgba(${pr},${pg},${pb},0.18)`;
+    ctx.beginPath(); ctx.arc(st.hx, st.hy, 11, 0, 6.283); ctx.fill();
+  }
+  // cursores de medida (âmbar, finos, tracejados — não brilham)
+  function cursors(which, st) {
+    ctx.save();
+    ctx.strokeStyle = C.amber; ctx.globalAlpha = 0.85; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    if (which === 0) {
+      const xa = X0 + (X1 - X0) * (1 / 3) * 0.5, xb = xa + 4 * DIV;       // um período = 4 div
+      ctx.moveTo(xa, Y0); ctx.lineTo(xa, Y1); ctx.moveTo(xb, Y0); ctx.lineTo(xb, Y1);
+    } else if (which === 1) {
+      const ya = CY - st.peak, yb = CY + st.peak;          // cursores no pico MEDIDO do que está na tela
+      ctx.moveTo(X0, ya); ctx.lineTo(X1, ya); ctx.moveTo(X0, yb); ctx.lineTo(X1, yb);
+    } else {
+      ctx.rect(SB[0] - 60, SB[1] - 50, SB[2] - SB[0] + 120, SB[3] - SB[1] + 100);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const lbl = $('lbl'), run = $('run'), meas = $('meas');
+  const dimCol = `rgba(${pr},${pg},${pb},0.62)`;
+  $('ch1').textContent = C.ch1; $('ch1').style.color = dimCol;
+  $('tb').style.color = dimCol;
+  $('ill').textContent = C.illustrative; $('ill').style.color = `rgba(${pr},${pg},${pb},0.42)`;
+  lbl.style.color = `rgba(${pr},${pg},${pb},0.9)`;
+  meas.style.color = C.amber;
+
+  window.seek = function (t) {
+    const { ta, stop } = acq(t);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, 1920, 1080);
+    // câmera: push-in lento e CONSTANTE (espaço log) na tela do instrumento durante o XY;
+    // anda no relógio de aquisição, então congela junto nos STOP
+    const zc = logLerp(1, C.push, clamp((ta - 4.3) / 1.9));
+    ctx.setTransform(zc, 0, 0, zc, 960 * (1 - zc), CY * (1 - zc));
+    grid();
+    const st = build(ta);
+    if (stop >= 0) cursors(stop, st);
+    drawTrace(st);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    // rótulos por fase (troca seca por máscara horizontal, sem fade de corpo inteiro)
+    const li = ta < K.lab2 ? 0 : (ta < K.lab3 ? 1 : 2);
+    lbl.textContent = C.labels[li];
+    const since = ta - [0, K.lab2, K.lab3][li];
+    const wipe = li === 0 ? 1 : clamp(since / 0.22);
+    lbl.style.clipPath = `inset(0 ${((1 - easeInOut(wipe)) * 100).toFixed(2)}% 0 0)`;
+    $('tb').textContent = C.timebase[st.m2 > 0.5 ? 2 : (st.m1 > 0.5 ? 1 : 0)];
+    // RUN/STOP como no instrumento
+    run.textContent = stop >= 0 ? 'STOP' : 'RUN';
+    run.style.background = stop >= 0 ? C.amber : 'transparent';
+    run.style.color = stop >= 0 ? '#1A1405' : `rgba(${pr},${pg},${pb},0.7)`;
+    run.style.border = stop >= 0 ? `2px solid ${C.amber}` : `2px solid rgba(${pr},${pg},${pb},0.35)`;
+    meas.textContent = stop >= 0 ? C.meas[stop]
+      .replace('{pico}', (st.peak / DIV * C.vdiv).toFixed(2).replace('.', ','))
+      .replace('{silabas}', String(st.syl)) : '';
+  };
+
+  await Promise.all([
+    document.fonts.load('600 30px "JetBrains Mono"'), document.fonts.load('700 42px "JetBrains Mono"'),
+    document.fonts.load('600 34px "JetBrains Mono"'), document.fonts.load('500 28px "JetBrains Mono"'),
+    document.fonts.load('700 30px "JetBrains Mono"')
+  ]);
+  await document.fonts.ready;
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>

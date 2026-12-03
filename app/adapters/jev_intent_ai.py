@@ -24,6 +24,7 @@ class JevDecision:
     format: str | None
     input_tokens: int
     output_tokens: int
+    carousel_pages: int | None = None
 
 
 INTENTS = {
@@ -99,6 +100,7 @@ class JevIntentProvider:
         eligible_formats: list[str],
         *,
         confirmed_format: str | None = None,
+        choose_carousel_pages: bool = False,
     ):
         if not message.strip() or len(message) > 4000 or len(candidates) > 8:
             raise JevIntentError("JEV_INPUT_INVALID")
@@ -151,6 +153,18 @@ class JevIntentProvider:
                 },
             },
         }
+        if choose_carousel_pages and "carousel_motion" in eligible_formats:
+            payload["questions"]["pages"] = {
+                "type": "choice",
+                "instructions": "Para um carrossel animado, respeite o número pedido. Se omitido, escolha pelo "
+                "conteúdo e tempo de leitura. Use other para outro formato ou quantidade solicitada fora de 3–5.",
+                "criteria": {
+                    "three": "Três páginas",
+                    "four": "Quatro páginas",
+                    "five": "Cinco páginas",
+                    "other": "Outro formato ou quantidade incompatível",
+                },
+            }
         if not ids:
             # No selectable candidate is a structural fact, not an inference
             # that the request is complete or that the business has no catalog.
@@ -172,9 +186,14 @@ class JevIntentProvider:
         *,
         response_observer: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
         confirmed_format: str | None = None,
+        choose_carousel_pages: bool = False,
     ) -> JevDecision:
         payload, ids, choices, formats = self.prepare(
-            message, candidates, eligible_formats, confirmed_format=confirmed_format
+            message,
+            candidates,
+            eligible_formats,
+            confirmed_format=confirmed_format,
+            choose_carousel_pages=choose_carousel_pages,
         )
         try:
             async with httpx.AsyncClient(
@@ -200,6 +219,10 @@ class JevIntentProvider:
             intent = _choice(body, "intent", set(INTENTS), 0.5)
             offering = _choice(body, "offering", set(choices), 0.5) if ids else "none"
             fmt = confirmed_format or _choice(body, "format", set(formats), 0.5)
+            pages = None
+            if fmt == "carousel_motion" and choose_carousel_pages:
+                count = _choice(body, "pages", {"three", "four", "five", "other"}, 0.5)
+                pages = {"three": 3, "four": 4, "five": 5}.get(count or "")
         except (httpx.HTTPError, ValueError, KeyError, TypeError, JevIntentError):
             raise JevIntentError("JEV_RESULT_UNCERTAIN") from None
         if intent is None:
@@ -217,5 +240,5 @@ class JevIntentProvider:
         selected = ids[int(offering[5:])] if offering.startswith("item_") else None
         decision = "selected" if selected is not None else offering
         return JevDecision(
-            intent, decision, selected, None if fmt in {None, "unspecified"} else fmt, incoming, outgoing
+            intent, decision, selected, None if fmt in {None, "unspecified"} else fmt, incoming, outgoing, pages
         )

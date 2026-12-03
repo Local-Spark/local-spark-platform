@@ -1,0 +1,45 @@
+{
+ "duration": 9.0,
+ "aspect": "auto",
+ "palette": {
+  "bg": "#2b2a30",
+  "ink": "#efe6d6",
+  "accent": "#e9b23c",
+  "accent2": "#f6b9cb",
+  "muted": "#f0e8dcbf"
+ },
+ "fonts": {
+  "display": "ISerifI",
+  "body": "Inter"
+ },
+ "texts": {
+  "header": "Caderno de prompts · Sua Marca",
+  "captions": [
+   "Primavera: o prompt vira ilustração em segundos",
+   "Mesma página, novo estilo — só mudando o pedido"
+  ]
+ },
+ "images": {
+  "spreads": [
+   null,
+   null
+  ]
+ },
+ "scenes": [
+  "blossom",
+  "meadow"
+ ],
+ "bg_bottom": "#141317",
+ "paper": "#f6f0e2",
+ "t_draw": [
+  0.25,
+  4.85
+ ],
+ "draw_dur": 2.6,
+ "t_turn": [
+  3.7
+ ],
+ "turn_dur": 1.15,
+ "n_petals": 26,
+ "seed": 11
+}

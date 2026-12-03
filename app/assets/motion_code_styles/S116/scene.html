@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!-- S116 · particle-ribbon-knot — nuvem esférica de partículas que se reorganiza num nó tórico de
+     fibras luminosas (gradiente ciano→rosa→laranja), girando dentro de uma esfera de arame com anéis
+     orbitais finos e satélites; HUD de showreel. Canvas 2D aditivo, projeção perspectiva própria.
+     Determinístico: posições = f(t, semente). Rastro = segmento ao longo da velocidade da partícula. -->
+<style>
+@font-face{font-family:"Inter";src:url("fonts/Inter.ttf");font-weight:100 900}
+@font-face{font-family:"JBM";src:url("fonts/JetBrainsMono.ttf");font-weight:100 900}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#05060a}
+</style></head><body>
+<script src="player.js"></script>
+<script>
+const DEFAULTS = /*CFG*/{
+  "duration": 7.0,
+  "aspect": "auto",
+  "palette": { "bg": "#05060a", "ink": "#f2f2f6", "accent": "#ff9d7a", "accent2": "#ffcf8a", "muted": "#8f8cff" },
+  "fonts": { "display": "Inter", "body": "JetBrains Mono" },
+  "texts": {
+    "hud_top": "SUA MARCA — SHOWREEL",
+    "hud_sub": "120 BPM · AGENTES · 25 FPS",
+    "chapter": "02 — GEOMETRIA",
+    "headline": "Pensar em geometria.",
+    "chapter_name": "GEOMETRIA"
+  },
+  "images": {},
+  "ribbon_colors": ["#3fe0ff", "#7a6bff", "#d46cff", "#ff7aa8", "#ffb36b"],
+  "chapter_index": 2, "chapter_total": 4,
+  "knot_p": 2, "knot_q": 3, "n_particles": 11000, "spread": 0.05, "streak": 1.0,
+  "t_morph": 0.6, "d_morph": 1.8, "t_text": 2.4, "spin": 0.55,
+  "seed": 11
+};
+HUNT.boot(DEFAULTS, async (C0, cv, W, H) => {
+  // núcleo CFG-CORE → nomes internos
+  document.body.style.background = (C0.palette || {}).bg || '#05060a';
+  const P = C0.palette || {}, T = C0.texts || {};
+  const C = Object.assign({}, C0, T, { bg: P.bg, ink: P.ink || '#f2f2f6', accent: P.accent || '#ff9d7a',
+    ring_color: P.accent2, sphere_line: P.muted, colors: C0.ribbon_colors, particles: C0.n_particles, morph_dur: C0.d_morph });
+  const { clamp, inv, lerp, eo, eio, rng } = HUNT;
+  const g = cv.getContext('2d'), R = rng(C.seed);
+  await document.fonts.load('600 40px "Inter"'); await document.fonts.load('500 20px "JBM"');
+  const U = Math.min(W, H) / 1080, portrait = H > W;
+  const CX = W / 2, CY = portrait ? H * .44 : H * .47, SC = Math.min(W, H) * (portrait ? .36 : .33);
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const COLS = C.colors.map(hex);
+  const grad = u => { u = ((u % 1) + 1) % 1; const n = COLS.length, x = u * n, i = Math.floor(x) % n, j = (i + 1) % n, f = x - Math.floor(x);
+    return COLS[i].map((c, k) => Math.round(lerp(c, COLS[j][k], f))); };
+  // nó tórico (p,q) — posição e base local
+  const knot = s => { const a = s * Math.PI * 2, p = C.knot_p, q = C.knot_q, r = .62 + .3 * Math.cos(q * a);
+    return [r * Math.cos(p * a), .3 * Math.sin(q * a) * 1.6, r * Math.sin(p * a)]; };
+  const N = C.particles, PS = new Float32Array(N * 8);
+  const gauss = () => { let u = 0; for (let i = 0; i < 4; i++) u += R(); return (u - 2) / .58; };
+  for (let i = 0; i < N; i++) {
+    const s = R(), th = Math.acos(2 * R() - 1), ph = R() * 6.283;
+    PS.set([s, gauss() * C.spread, gauss() * C.spread, gauss() * C.spread, Math.sin(th) * Math.cos(ph) * .55, Math.cos(th) * .55, Math.sin(th) * Math.sin(ph) * .55, .4 + R() * .6], i * 8);
+  }
+  const rotY = (p, a) => [p[0] * Math.cos(a) + p[2] * Math.sin(a), p[1], -p[0] * Math.sin(a) + p[2] * Math.cos(a)];
+  const rotX = (p, a) => [p[0], p[1] * Math.cos(a) - p[2] * Math.sin(a), p[1] * Math.sin(a) + p[2] * Math.cos(a)];
+  const camZ = 3.2;
+  const proj = p => { const z = camZ - p[2]; const f = camZ / z; return [CX + p[0] * SC * f, CY - p[1] * SC * f, f]; };
+  // posição da partícula i no tempo t (morph esfera→nó + fluxo ao longo do nó)
+  function pos(i, t, ang, tilt) {
+    const o = i * 8, s = PS[o] + t * .06 * (0.6 + PS[o + 7] * .4);
+    const k = knot(s), m = eio(inv(C.t_morph + PS[o] * .5, C.t_morph + PS[o] * .5 + C.morph_dur, t));
+    const breathe = 1 + .03 * Math.sin(t * 2.2);
+    const sp = [PS[o + 4] * breathe, PS[o + 5] * breathe, PS[o + 6] * breathe];
+    const kp = [k[0] + PS[o + 1], k[1] + PS[o + 2], k[2] + PS[o + 3]];
+    let p = [lerp(sp[0], kp[0], m), lerp(sp[1], kp[1], m), lerp(sp[2], kp[2], m)];
+    return rotX(rotY(p, ang), tilt);
+  }
+  const vig = document.createElement('canvas'); vig.width = W; vig.height = H;
+  { const x = vig.getContext('2d'), gr = x.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * .7);
+    gr.addColorStop(0, 'rgba(40,30,80,.35)'); gr.addColorStop(.5, 'rgba(10,10,25,.1)'); gr.addColorStop(1, 'rgba(0,0,0,.6)'); x.fillStyle = gr; x.fillRect(0, 0, W, H); }
+  const glow = document.createElement('canvas'); glow.width = Math.ceil(W / 4); glow.height = Math.ceil(H / 4);
+  const gg = glow.getContext('2d');
+  const tc = t => { const f = Math.floor(t * 25) % 25, s = Math.floor(t); return `00:00:${String(s).padStart(2, '0')}:${String(f).padStart(2, '0')}`; };
+
+  function ellipse(rx, ry, rot, col, a, lw, dash) {
+    g.save(); g.translate(CX, CY); g.rotate(rot); g.strokeStyle = col; g.globalAlpha = a; g.lineWidth = lw * U;
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.stroke(); g.restore(); }
+
+  return { seek(t) {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H); g.drawImage(vig, 0, 0);
+    // horizonte/chão sutil
+    g.globalAlpha = .18; g.strokeStyle = '#6a6aa0'; g.lineWidth = 1;
+    for (let i = 0; i < 8; i++) { const y = CY + SC * (.95 + i * i * .035); g.globalAlpha = .12 * (1 - i / 8); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    g.globalAlpha = 1;
+    const ang = t * C.spin + .4, tilt = .35 + .08 * Math.sin(t * .7);
+    const appear = eo(inv(0, .5, t));
+    // esfera-guia e anéis orbitais
+    const sr = SC * 1.02;
+    ellipse(sr, sr, 0, C.sphere_line, .45 * appear, 1.2);
+    ellipse(sr * 1.22, sr * .38, -.12 + .05 * Math.sin(t * .5), C.ring_color, .55 * appear, 1.4);
+    ellipse(sr * .36, sr * .09, 0, C.ring_color, .45 * appear, 1.2);
+    g.save(); g.translate(0, sr * .98); ellipse(sr * .34, sr * .08, 0, C.accent, .5 * appear, 1.4); g.restore();
+    // satélites nos anéis
+    const sat = (rx, ry, rot, w, col) => { const a = t * w; const x = Math.cos(a) * rx, y = Math.sin(a) * ry; const c = Math.cos(rot), s = Math.sin(rot);
+      g.fillStyle = col; g.globalAlpha = appear; g.beginPath(); g.arc(CX + x * c - y * s, CY + x * s + y * c, 3.2 * U, 0, 7); g.fill(); };
+    sat(sr * 1.22, sr * .38, -.12 + .05 * Math.sin(t * .5), .9, '#ffe2a8'); sat(sr * 1.22, sr * .38, -.12 + .05 * Math.sin(t * .5), .9 + Math.PI / .9 * 0, '#ffe2a8');
+    sat(sr, sr, 0, -.5, '#ffffff');
+    // partículas
+    g.globalCompositeOperation = 'lighter';
+    const dt = .045 * C.streak;
+    for (let i = 0; i < N; i++) {
+      const a = pos(i, t, ang, tilt), b = pos(i, t - dt, ang - dt * C.spin * 2.4, tilt);
+      const pa = proj(a), pb = proj(b);
+      const o = i * 8, m = eio(inv(C.t_morph, C.t_morph + C.morph_dur, t));
+      const col = grad(PS[o] * .999 + .02 * Math.sin(t)), depth = clamp((a[2] + 1.2) / 2.4);
+      g.strokeStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+      g.globalAlpha = appear * (.16 + .46 * depth) * PS[o + 7];
+      g.lineWidth = (0.8 + 1.4 * depth) * U * pa[2];
+      g.beginPath(); g.moveTo(pa[0], pa[1]); g.lineTo(lerp(pa[0], pb[0], .4 + m * 1.6), lerp(pa[1], pb[1], .4 + m * 1.6)); g.stroke();
+    }
+    // bloom barato: cópia reduzida + borrada, somada
+    gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'copy'; gg.filter = 'blur(6px)'; gg.drawImage(cv, 0, 0, glow.width, glow.height); gg.filter = 'none';
+    g.globalAlpha = .8; g.drawImage(glow, 0, 0, W, H);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    // HUD
+    const m = 52 * U, br = 22 * U; g.strokeStyle = 'rgba(200,200,220,.35)'; g.lineWidth = 1.2 * U;
+    [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => { g.beginPath(); g.moveTo(x, y + sy * br); g.lineTo(x, y); g.lineTo(x + sx * br, y); g.stroke(); });
+    g.fillStyle = 'rgba(210,210,225,.62)'; g.font = `500 ${Math.round(15 * U)}px "JBM"`; g.letterSpacing = `${2.4 * U}px`; g.textAlign = 'left';
+    g.fillText(C.hud_top, m + 26 * U, m + 26 * U); g.fillStyle = 'rgba(210,210,225,.32)'; g.fillText(C.hud_sub, m + 26 * U, m + 52 * U);
+    g.textAlign = 'right'; g.fillStyle = 'rgba(210,210,225,.62)'; g.fillText(tc(t + 4.2), W - m - 26 * U, m + 26 * U);
+    for (let i = 0; i < C.chapter_total; i++) { g.fillStyle = i + 1 === C.chapter_index ? 'rgba(230,230,240,.8)' : 'rgba(200,200,220,.25)'; g.beginPath(); g.arc(W - m - 26 * U - (C.chapter_total - 1 - i) * 18 * U, m + 50 * U, 3 * U, 0, 7); g.fill(); }
+    // título do capítulo
+    const tu = inv(C.t_text, C.t_text + .9, t), by = H - m - (portrait ? 170 : 90) * U, lx = m + 26 * U;
+    g.textAlign = 'left'; g.globalAlpha = eo(tu); g.fillStyle = C.accent;
+    g.fillRect(lx, by - 86 * U, 34 * U * eo(tu), 1.5 * U);
+    g.font = `500 ${Math.round(15 * U)}px "JBM"`; g.fillText(C.chapter, lx + 48 * U, by - 80 * U);
+    g.letterSpacing = `${-1.2 * U}px`; const fs = Math.round((portrait ? 78 : 66) * U); g.font = `600 ${fs}px "Inter"`;
+    const words = C.headline.split(' '); let x = lx;
+    words.forEach((w, i) => { const v = eo(inv(C.t_text + .15 + i * .12, C.t_text + .75 + i * .12, t)); const bl = (1 - v) * 14;
+      g.save(); g.globalAlpha = v; g.filter = bl > .3 ? `blur(${bl * U}px)` : 'none';
+      const gr = g.createLinearGradient(0, by - fs, 0, by); gr.addColorStop(0, C.ink); gr.addColorStop(1, '#a9a9b8'); g.fillStyle = gr;
+      g.fillText(w, x, by + (1 - v) * 10 * U); g.restore(); x += g.measureText(w + ' ').width; });
+    g.letterSpacing = '0px'; g.filter = 'none';
+    g.globalAlpha = eo(inv(C.t_text + .4, C.t_text + 1.2, t)); g.textAlign = 'right'; g.font = `500 ${Math.round(15 * U)}px "JBM"`; g.fillStyle = 'rgba(210,210,225,.7)'; g.letterSpacing = `${2.4 * U}px`;
+    const rx = W - m - 26 * U, ry = H - m - 40 * U;
+    g.fillText(`0${C.chapter_index} / 0${C.chapter_total}   ${C.chapter_name}`, rx, ry);
+    g.fillStyle = 'rgba(200,200,220,.2)'; g.fillRect(rx - 300 * U, ry + 18 * U, 300 * U, 1.5 * U);
+    g.fillStyle = C.accent; g.fillRect(rx - 300 * U, ry + 18 * U, 300 * U * clamp(t / C.duration), 1.5 * U);
+    g.globalAlpha = 1; g.letterSpacing = '0px';
+  } };
+});
+</script></body></html>

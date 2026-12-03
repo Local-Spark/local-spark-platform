@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<!--
+  S02 · morph-chart-barline — dados-infográfico (FACTS LOTE A, v3).
+  Barras que SE TRANSFORMAM em linha e voltam, sem trocar de cena: título, eixos e
+  rótulos parados; só a geometria dos dados muda. Estados: barras crescem do eixo em
+  stagger (0–0,78 s, valores contando em tabular) → hold → cada barra colapsa no vértice
+  da polilinha → hold na linha → CLÍMAX: o último dado ganha a cor de clímax e o valor
+  cresce, com push de câmera 1,08× (âncora entre o centro do gráfico e o dado, eixos e selo
+  seguem em quadro) → hold → volta às barras → hold → barras descem ao eixo. Por isso
+  seek(0) e seek(DURATION) são o MESMO quadro (loop verificado por md5).
+  "Nothing fades out and gets replaced". Selo "DADOS ILUSTRATIVOS" em todos os frames.
+  Desenhado em CANVAS 2D (redesenho completo a cada seek): no DOM, o push por transform
+  deixava o pixel depender do quadro pintado antes. Números tabulares desenhados em células
+  de largura fixa. Função pura de t via window.seek(t); easings fechados (0 e 1 exatos).
+-->
+<style>
+  @font-face { font-family: "SpaceGrotesk"; src: url("../_fonts/SpaceGrotesk.ttf") format("truetype"); font-weight: 300 700; }
+  @font-face { font-family: "Inter"; src: url("../_fonts/Inter.ttf") format("truetype"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f4efe6; }
+  canvas { position: absolute; left: 0; top: 0; }
+</style></head>
+<body>
+<canvas id="cv" width="1920" height="1080"></canvas>
+<script src="../../engine/lib.js"></script>
+<script>
+(async function () {
+  const { clamp, lerp, inv, easeInOut, rand, sp, P } = window.CM;
+  const D = {
+    duration: 7.6,
+    title: "Adoção de agentes de IA",
+    subtitle: "empresas que usam agentes no dia a dia",
+    chip: "DADOS ILUSTRATIVOS",
+    cats: ["jan", "fev", "mar", "abr", "mai", "jun", "jul"],
+    values: [12, 18, 26, 31, 42, 55, 68],
+    ymax: 80, yticks: [0, 20, 40, 60, 80],
+    unit: "%",
+    paper: "#f4efe6", ink: "#2b2521", muted: "#8d8375", bar: "#a99f90", accent: "#c65a32", climax: "#cf9a22",
+    grid: "#ddd4c4", axis: "#b9b0a2",
+    climax_index: -1,               // dado-clímax (−1 = último)
+    t_climax: 3.07, push: 1.08, t_push_back: 4.42,   // push 3,07–3,87 · hold · volta 4,55–5,25
+    t_grow: 0.02, grow_stagger: 0.06, grow_dur: 0.40,   // barras nascem do eixo (0–0,78 s)
+    t_morph1: 1.4, t_morph2: 4.95,  // início do vai e do volta
+    stagger: 0.07, seg: 0.62,       // atraso por barra e duração do colapso
+    t_shrink: 6.58                  // barras voltam ao eixo (a última assenta em 7,34 s: fecha o loop)
+  };
+  const C = Object.assign({}, D, window.CFG || {});
+  window.DURATION = C.duration;
+
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  await Promise.all([document.fonts.load('640 58px "SpaceGrotesk"'), document.fonts.load('680 34px "Inter"'),
+                     document.fonts.load('460 32px "Inter"'), document.fonts.load('640 28px "Inter"'), document.fonts.load('500 28px "Inter"')]);
+  await document.fonts.ready;
+
+  // textura de papel ESTÁTICA (sem clock) para o loop fechar pixel-perfeito
+  const pcv = document.createElement('canvas'); pcv.width = 1920; pcv.height = 1080;
+  { const px = pcv.getContext('2d'), pid = px.createImageData(1920, 1080);
+    for (let i = 0; i < pid.data.length; i += 4) {
+      const v = 244 + Math.floor(rand(i * 0.25 + 1.7) * 5 - 2.5);
+      pid.data[i] = v; pid.data[i + 1] = v - 3; pid.data[i + 2] = v - 10; pid.data[i + 3] = Math.round(26 * 0.5);
+    }
+    px.putImageData(pid, 0, 0); }
+
+  // geometria do gráfico
+  const L = 200, R = 1720, TOP = 300, AXIS = 906;
+  const n = C.values.length;
+  const slot = (R - L) / n;
+  const bw = Math.min(96, slot * 0.52);
+  const xs = C.values.map((_, i) => L + slot * (i + 0.5));
+  const ys = C.values.map(v => AXIS - (v / C.ymax) * (AXIS - TOP));
+  const segLen = xs.map((x, i) => i ? Math.hypot(x - xs[i - 1], ys[i] - ys[i - 1]) : 0);
+  const lineLen = segLen.reduce((a, b) => a + b, 0);
+  const decimals = C.values.map(v => (String(v).split('.')[1] || '').length);
+  const CI = C.climax_index < 0 ? n + C.climax_index : Math.min(n - 1, C.climax_index);
+  const AX = ((L + R) / 2 + xs[CI]) / 2, AY = ((TOP + AXIS) / 2 + ys[CI]) / 2;   // âncora do push
+
+  function hex2rgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+  const barRGB = hex2rgb(C.bar), accRGB = hex2rgb(C.accent);
+  const E = u => easeInOut(clamp(u));                         // fechado (0 e 1 exatos) — loop
+  const EO = u => { u = clamp(u); return 1 - Math.pow(1 - u, 3); };
+  const FS = u => { u = clamp(u); return u < 0.5 ? 16 * u ** 5 : 1 - Math.pow(-2 * u + 2, 5) / 2; };
+  const spS = (t, t0, settle) => (t - t0 >= settle ? 1 : clamp(sp(t, t0, P.FAST)));
+  function growOf(i, t) {
+    const up = EO(inv(C.t_grow + i * C.grow_stagger, C.t_grow + i * C.grow_stagger + C.grow_dur, t));
+    const j = n - 1 - i;                                      // desce da direita para a esquerda
+    const dn = E(inv(C.t_shrink + j * C.grow_stagger, C.t_shrink + j * C.grow_stagger + C.grow_dur, t));
+    return up * (1 - dn);
+  }
+  // números tabulares: cada dígito numa célula de largura fixa, texto centrado em cx
+  function drawTab(g, txt, cx, base, px) {
+    g.font = `680 ${px}px "Inter"`; g.letterSpacing = '0px';
+    const cell = Math.max(...'0123456789'.split('').map(d => g.measureText(d).width));
+    const parts = [...txt].map(ch => ({ ch, w: /[0-9]/.test(ch) ? cell : g.measureText(ch).width }));
+    const total = parts.reduce((a, p) => a + p.w, 0);
+    let x = cx - total / 2;
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    for (const p of parts) { g.fillText(p.ch, x + p.w / 2, base); x += p.w; }
+    g.textAlign = 'left';
+  }
+  // chip medido
+  ctx.font = '640 28px "Inter"'; ctx.letterSpacing = '3.92px';
+  const chipW = ctx.measureText(C.chip).width - 3.92 + 44 + 4, chipH = 28 + 25 + 4;
+  const CHIP_X = 1920 - 200 - chipW, CHIP_Y = 86;
+
+  window.seek = function (t) {
+    const g = ctx;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none';
+    g.fillStyle = C.paper; g.fillRect(0, 0, 1920, 1080);
+    g.drawImage(pcv, 0, 0);
+
+    // câmera: push 1,08× durante o estado de linha, volta a 1,0 (loop exato)
+    const pz = 1 + (C.push - 1) * (FS(inv(C.t_climax, C.t_climax + 0.8, t)) - FS(inv(C.t_push_back, C.t_push_back + 0.7, t)));
+    g.setTransform(pz, 0, 0, pz, AX * (1 - pz), AY * (1 - pz));
+
+    // título, subtítulo e selo (parados)
+    g.textAlign = 'left'; g.textBaseline = 'top';
+    g.font = '640 58px "SpaceGrotesk"'; g.letterSpacing = '-1.16px'; g.fillStyle = C.ink; g.fillText(C.title, 200, 76);
+    g.font = '460 32px "Inter"'; g.letterSpacing = '0px'; g.fillStyle = C.muted; g.fillText(C.subtitle, 200, 156);
+    g.strokeStyle = '#cfc6b6'; g.lineWidth = 2; g.beginPath(); g.roundRect(CHIP_X + 1, CHIP_Y + 1, chipW - 2, chipH - 2, chipH / 2); g.stroke();
+    g.font = '640 28px "Inter"'; g.letterSpacing = '3.92px'; g.fillStyle = C.muted; g.textBaseline = 'middle';
+    g.fillText(C.chip, CHIP_X + 24, CHIP_Y + chipH / 2 + 1);
+
+    // grade, eixo e rótulos (parados)
+    g.lineCap = 'round';
+    C.yticks.forEach(v => {
+      const y = AXIS - (v / C.ymax) * (AXIS - TOP);
+      g.strokeStyle = v === 0 ? C.axis : C.grid; g.lineWidth = v === 0 ? 3 : 2;
+      g.setLineDash(v === 0 ? [] : [2, 10]); g.beginPath(); g.moveTo(L, y); g.lineTo(R, y); g.stroke();
+      g.setLineDash([]);
+      g.font = '500 28px "Inter"'; g.letterSpacing = '0px'; g.fillStyle = '#a89e8e'; g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+      g.fillText(v + C.unit, L - 24, y + 10);
+    });
+    g.font = '500 32px "Inter"'; g.fillStyle = C.muted; g.textAlign = 'center';
+    C.cats.forEach((c, i) => g.fillText(c, xs[i], AXIS + 52));
+    g.textAlign = 'left';
+
+    // linha: desenho parcial acompanha a onda de colapso (ida) e recua (volta)
+    const wave = n * C.stagger + C.seg;
+    const reveal = E(inv(C.t_morph1 + 0.12, C.t_morph1 + wave, t)) - E(inv(C.t_morph2 + 0.12, C.t_morph2 + wave, t));
+    if (reveal > 0.001) {
+      let left = lineLen * reveal;
+      g.strokeStyle = C.accent; g.lineWidth = 6; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(xs[0], ys[0]);
+      for (let i = 1; i < n && left > 0; i++) {
+        const f = Math.min(1, left / segLen[i]);
+        g.lineTo(lerp(xs[i - 1], xs[i], f), lerp(ys[i - 1], ys[i], f)); left -= segLen[i];
+      }
+      g.stroke();
+    }
+
+    // clímax: ponto e halo na cor de clímax (antes das barras/pontos para ficar por cima da linha)
+    const cu = spS(t, C.t_climax + 0.05, 0.45) * (1 - FS(inv(C.t_push_back, C.t_push_back + 0.3, t)));
+
+    // barras (viram pontos) + valores presos ao ponto de dado
+    for (let i = 0; i < n; i++) {
+      const a = E(inv(C.t_morph1 + i * C.stagger, C.t_morph1 + i * C.stagger + C.seg, t));
+      const b = E(inv(C.t_morph2 + (n - 1 - i) * C.stagger, C.t_morph2 + (n - 1 - i) * C.stagger + C.seg, t));
+      const M = a - b, gr = growOf(i, t);
+      if (gr > 0.0005) {
+        const w = lerp(bw, 16, M), h = Math.max(0.01, lerp((AXIS - ys[i]) * gr, 16, M));
+        const top = lerp(AXIS - (AXIS - ys[i]) * gr, ys[i] - 8, M);
+        const c = barRGB.map((v, k) => Math.round(lerp(v, accRGB[k], M)));
+        g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+        g.beginPath(); g.roundRect(xs[i] - w / 2, top, w, h, Math.min(lerp(6, 8, M), w / 2, h / 2)); g.fill();
+      }
+      if (i === CI && cu > 0.002) {
+        g.strokeStyle = C.climax; g.lineWidth = 4; g.globalAlpha = 0.35 * cu;
+        g.beginPath(); g.arc(xs[i], ys[i], 20 + 16 * cu, 0, Math.PI * 2); g.stroke();
+        g.globalAlpha = 1; g.fillStyle = C.climax; g.beginPath(); g.arc(xs[i], ys[i], 8 + 12 * cu, 0, Math.PI * 2); g.fill();
+      }
+      const op = clamp(inv(0.15, 0.55, gr));
+      if (op > 0) {
+        const y = lerp(AXIS - (AXIS - ys[i]) * gr, ys[i], M) - 22 - (i === CI ? 14 * cu : 0);
+        g.globalAlpha = op; g.fillStyle = C.ink;
+        drawTab(g, (C.values[i] * gr).toFixed(decimals[i]) + C.unit, xs[i], y, 34 + (i === CI ? 12 * cu : 0));
+        g.globalAlpha = 1;
+      }
+    }
+  };
+
+  window.seek(0);
+  window.READY = true;
+})();
+</script>
+</body></html>
